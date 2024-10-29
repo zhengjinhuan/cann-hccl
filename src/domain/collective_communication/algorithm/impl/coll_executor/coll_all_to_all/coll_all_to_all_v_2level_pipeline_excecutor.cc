@@ -131,7 +131,7 @@ HcclOpMetaInfo CollRunAlltoAllVTwoLevelPipeline::GetOpMeta(HcclCMDType opType, c
 
 HcclResult CollRunAlltoAllVTwoLevelPipeline::KernelRun(const OpParam &param, ExecMem &execMem)
 {
-    HCCL_INFO("[CollRunAlltoAllVTwoLevelPipeline][KernelRun] alltoall two level pipeline start");
+    HCCL_INFO("[CollRunAlltoAllVTwoLevelPipeline][KernelRun] alltoall two-level pipeline starts.");
 
     bool cclEnough = true;
     if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE &&
@@ -172,7 +172,7 @@ HcclResult CollRunAlltoAllVTwoLevelPipeline::KernelRun(const OpParam &param, Exe
         const_cast<Stream&>(param.stream), algResResp_->slaveStreams,
         algResResp_->notifiesM2S, algResResp_->notifiesS2M));
     CHK_RET(alltoallPipe->RunAsync());
-    HCCL_INFO("[CollRunAlltoAllVTwoLevelPipeline][kernelRun] alltoall two level pipeline exec end");
+    HCCL_INFO("[CollRunAlltoAllVTwoLevelPipeline][kernelRun] alltoall two-level pipeline exec success!");
     return HCCL_SUCCESS;
 }
 

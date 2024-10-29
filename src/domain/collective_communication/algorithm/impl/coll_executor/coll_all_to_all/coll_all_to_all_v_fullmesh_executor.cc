@@ -21,7 +21,8 @@ CollRunAlltoAllVFullMesh::CollRunAlltoAllVFullMesh(const HcclDispatcher dispatch
 
 HcclResult CollRunAlltoAllVFullMesh::CalcStreamNum(u32& streamNum)
 {
-    if (SatisfyIntraSuperPod(topoAttr_.deviceType, topoAttr_.userRankSize, topoAttr_.useSuperPodMode)) {
+    if (SatisfyIntraSuperPod(topoAttr_.deviceType, topoAttr_.userRankSize, topoAttr_.useSuperPodMode,
+                             topoAttr_.superPodNum)) {
         streamNum = topoAttr_.userRankSize - 1;
     } else {
         streamNum = 0;
@@ -87,7 +88,7 @@ HcclResult CollRunAlltoAllVFullMesh::CalcCommInfo(std::vector<LevelNSubCommTrans
 
 HcclResult CollRunAlltoAllVFullMesh::KernelRun(const OpParam &param, ExecMem &execMem)
 {
-    HCCL_INFO("[CollRunAlltoAllVFullMesh][KernelRun] alltoall fullmesh start");
+    HCCL_INFO("[CollRunAlltoAllVFullMesh][KernelRun] alltoall fullmesh starts.");
     bool opbaseCopyMode = workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE &&
         isAlltoAllZCopyMode_;
 
@@ -110,7 +111,7 @@ HcclResult CollRunAlltoAllVFullMesh::KernelRun(const OpParam &param, ExecMem &ex
         GetExternalInputHcclAlgoConfig(HcclCMDType::HCCL_CMD_ALLTOALL)[0] == HcclAlgoType::HCCL_ALGO_TYPE_NA &&
         GetExternalInputHcclAlgoConfig(HcclCMDType::HCCL_CMD_ALLTOALL)[1] == HcclAlgoType::HCCL_ALGO_TYPE_PAIRWISE;
     if (SatisfyIntraSuperPod(topoAttr_.deviceType, topoAttr_.userRankSize,
-        topoAttr_.useSuperPodMode) && !usePairwiseAlgorithm) {
+        topoAttr_.useSuperPodMode, topoAttr_.superPodNum) && !usePairwiseAlgorithm) {
         HCCL_INFO("[CollRunAlltoAllVFullMesh] one level read only algo");
 
         if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB) {
@@ -186,7 +187,7 @@ HcclResult CollRunAlltoAllVFullMesh::KernelRun(const OpParam &param, ExecMem &ex
         HCCL_ERROR("[hcclImpl][RunAlltoAllVFullMesh]work flow mode is invalid");
         return HCCL_E_PARA;
     }
-    HCCL_INFO("[CollRunAlltoAllVFullMesh] excutor run success");
+    HCCL_INFO("[CollRunAlltoAllVFullMesh] excutor run success!");
 
     return HCCL_SUCCESS;
 }

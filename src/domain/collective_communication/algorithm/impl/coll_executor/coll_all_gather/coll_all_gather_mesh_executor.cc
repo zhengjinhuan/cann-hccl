@@ -22,8 +22,7 @@ HcclResult CollAllGatherMeshExecutor::CalcStreamNum(u32& streamNum)
 {
     u32 totalStreamNum = topoAttr_.deviceNumPerAggregation > 1U ? topoAttr_.deviceNumPerAggregation - 1U : 1U;
     streamNum = totalStreamNum - 1U;
-    HCCL_INFO("[CollAllGatherMeshExecutor][CalcStreamNum] tag[%s] streamNum[%u]",
-        tag_.c_str(), streamNum);
+    HCCL_INFO("[CollAllGatherMeshExecutor][CalcStreamNum] tag[%s] streamNum[%u]", tag_.c_str(), streamNum);
     return HCCL_SUCCESS;
 }
 
@@ -162,7 +161,7 @@ HcclResult CollAllGatherMeshExecutor::KernelRun(const OpParam &param, ExecMem &e
 
     CHK_RET(RunTemplate(innerExecutor, innerCommInfo));
 
-    HCCL_INFO("all gather mesh HD inner run success");
+    HCCL_INFO("all gather mesh HD inner run success.");
     return HCCL_SUCCESS;
 }
 

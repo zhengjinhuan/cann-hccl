@@ -37,11 +37,12 @@ public:
     virtual ~CommAHCBaseInfo();
 
     static HcclResult CheckSubGroups(std::vector<std::vector<u32>> &subGroups);
+    virtual HcclResult Init();
 
     virtual HcclResult InitDstRanks(u32 rank, std::set<u32> &dstRanks);
-    virtual HcclResult CalcIntraSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u32 count,
+    virtual HcclResult CalcIntraSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u64 count,
         const std::vector<LINK> &links, std::vector<LINK> &intraLinks, std::vector<Slice> &intraSlices);
-    virtual HcclResult CalcInterSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u32 count,
+    virtual HcclResult CalcInterSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u64 count,
         const std::vector<LINK> &links, std::vector<std::vector<LINK>> &interLinksVector,
         std::vector<std::vector<Slice>> &interSlicesVector, std::vector<u32> &logicCardList);
     virtual bool IsNeedInterProc(const u32 rank);
@@ -74,11 +75,12 @@ class CommBrokeAlignInfo : public CommAHCBaseInfo {
 public:
     explicit CommBrokeAlignInfo(const std::vector<std::vector<u32>> &subGroups);
     ~CommBrokeAlignInfo();
+    HcclResult Init() override;
 
     bool IsNeedInterProc(const u32 rank) override;
-    HcclResult CalcIntraSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u32 count,
+    HcclResult CalcIntraSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u64 count,
         const std::vector<LINK> &links, std::vector<LINK> &intraLinks, std::vector<Slice> &intraSlices) override;
-    HcclResult CalcInterSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u32 count,
+    HcclResult CalcInterSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u64 count,
         const std::vector<LINK> &links, std::vector<std::vector<LINK>> &interLinksVector,
         std::vector<std::vector<Slice>> &interSlicesVector, std::vector<u32> &logicCardList) override;
 private:
@@ -88,10 +90,11 @@ class CommAHCAlignInfo : public CommAHCBaseInfo {
 public:
     explicit CommAHCAlignInfo(const std::vector<std::vector<u32>> &subGroups);
     ~CommAHCAlignInfo();
+    HcclResult Init() override;
 
-    HcclResult CalcIntraSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u32 count,
+    HcclResult CalcIntraSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u64 count,
         const std::vector<LINK> &links, std::vector<LINK> &intraLinks, std::vector<Slice> &intraSlices) override;
-    HcclResult CalcInterSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u32 count,
+    HcclResult CalcInterSlicesAndLinks(const u32 rank, const u32 dataUnitSize, const u64 count,
         const std::vector<LINK> &links, std::vector<std::vector<LINK>> &interLinksVector,
         std::vector<std::vector<Slice>> &interSlicesVector, std::vector<u32> &logicCardList) override;
 private:
@@ -115,7 +118,7 @@ private:
     std::map<u32, std::vector<u32>> rankLogicCardMap_; // rank 号到逻辑同号卡的映射
     std::map<u32, std::vector<u32>> rankLogicCardOrderMap_; // rank 号到并发流执行的多个非对称同号卡序列映射
     std::vector<u32> logicCardSliceOffset_; // 逻辑同号卡对齐后的边界数组
-    u32 totalSliceSegment_; // 切片总大小，分组数的最小公倍数
+    u32 totalSliceSegment_ = 0; // 切片总大小，分组数的最小公倍数
 };
 
 class AHCExecutorBase : public ExecutorBase {

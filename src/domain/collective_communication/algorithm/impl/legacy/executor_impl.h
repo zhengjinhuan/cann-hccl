@@ -11,7 +11,7 @@
 #ifndef EXECUTOR_IMPL_H
 #define EXECUTOR_IMPL_H
 
-/* * 节点间的集合通信操作汇总 */
+/* 节点间的集合通信操作汇总 */
 #include "aligned_reduce_scatter_double_ring_with_serial_local_copy_pub.h"
 #include "aligned_reduce_scatter_double_ring_pub.h"
 #include "aligned_all_gather_double_ring_pub.h"
@@ -89,8 +89,10 @@
 #include "allltoall_pipeline_base_pub.h"
 #include "alltoallv_mesh_read_only_pub.h"
 #include "alltoallv_direct_fullmesh_pub.h"
+#include "all_reduce_hd_optim_pub.h"
+#include "broadcast_oneshot_pub.h"
 
 namespace hccl {
 }
 
-#endif /* * EXECUTOR_IMPL_H */
+#endif /* EXECUTOR_IMPL_H */

@@ -969,6 +969,7 @@ HcclResult hcclComm::GetHccsLinkNum(u32 &numHccsLink)
 
 HcclResult hcclComm::GetDeviceId(s32 &deviceId)
 {
+    CHK_SMART_PTR_NULL(communicator_);
     CHK_RET(communicator_->GetDeviceId(deviceId));
 
     return HCCL_SUCCESS;
@@ -1042,6 +1043,18 @@ bool hcclComm::GetCommResource(const std::string &tag, void **commContext)
     HCCL_INFO("HCCL_KEY_INFO: GetCommResource commContext[%p]", commContext);
 
     return (communicator_->GetCommResource(tag, commContext));
+}
+
+bool hcclComm::GetCommResource(void *&commContext)
+{
+    HCCL_INFO("HCCL_KEY_INFO: GetCommResource commContext[%p]", commContext);
+    return communicator_->GetCommResource(commContext);
+}
+
+HcclResult hcclComm::AllocComResourceByTiling(const std::string &algConfig,
+    const std::string &tag, uint32_t opType, uint32_t reduceType, rtStream_t stream)
+{
+    return communicator_->AllocComResourceByTiling(algConfig, tag, opType, reduceType, stream);
 }
 
 HcclResult hcclComm::CreateCommResource(const std::string &tag, rtStream_t aiCpuStream, bool isOpbaseMode,

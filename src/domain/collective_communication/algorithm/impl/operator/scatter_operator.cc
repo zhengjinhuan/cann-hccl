@@ -67,7 +67,9 @@ HcclResult ScatterOperator::SelectAlg(const std::string& tag, const OpParam& par
     bool isRingTopo = topoType_ == TopoType::TOPO_TYPE_NP_SINGLE_RING || topoType_ == TopoType::TOPO_TYPE_8P_RING ||
         topoType_ == TopoType::TOPO_TYPE_NP_DOUBLE_RING;
 
-    if (isMeshTopo) {
+    if (multiModuleDiffDeviceNumMode_ || multiSuperPodDiffServerNumMode_) {
+        algName = "ScatterCommExecutor";
+    } else if (isMeshTopo) {
         algName = "ScatterMeshExecutor";
     } else if (isRingTopo) {
         if (deviceType_ == DevType::DEV_TYPE_910_93) {
@@ -82,6 +84,8 @@ HcclResult ScatterOperator::SelectAlg(const std::string& tag, const OpParam& par
         newTag = newTag + algName;
         HCCL_INFO("[SelectAlg] Scatter newTag is [%s] algName is [%s]", newTag.c_str(), algName.c_str());
     }
+    newTag += (param.aicpuUnfoldMode ? "_device" : "_host");
+    HCCL_INFO("[SelectAlg] Scatter newTag is [%s]", newTag.c_str());
     return HCCL_SUCCESS;
 }
 

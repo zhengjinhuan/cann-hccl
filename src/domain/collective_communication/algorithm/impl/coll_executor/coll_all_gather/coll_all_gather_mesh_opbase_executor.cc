@@ -74,6 +74,7 @@ bool CollAllGatherMeshOpbaseExecutor::IsHugeData(const u64 curSize)
 
 HcclResult CollAllGatherMeshOpbaseExecutor::KernelRun(const OpParam &param, ExecMem &execMem)
 {
+    HCCL_INFO("[CollAllGatherMeshOpbaseExecutor][KernelRun]all gather mesh opbase starts.");
     u8 *curInputPtr = static_cast<u8 *>(execMem.inputPtr);
     u8 *curOutputPtr = static_cast<u8 *>(execMem.outputPtr);
     CHK_PTR_NULL(curInputPtr);
@@ -114,7 +115,7 @@ HcclResult CollAllGatherMeshOpbaseExecutor::KernelRun(const OpParam &param, Exec
 
     CHK_RET(RunTemplate(outerExecutor, outerCommInfo));
 
-    HCCL_INFO("all gather mesh outer run success");
+    HCCL_INFO("[CollAllGatherMeshOpbaseExecutor][KernelRun]all gather mesh opbase ends.");
     return HCCL_SUCCESS;
 }
 
