@@ -127,11 +127,12 @@ void hcclImpl::SetAlgoAttr(HcclAlgoAttr &algoAttr)
 void hcclImpl::SetTopoAttr(HcclTopoAttr &topoAttr)
 {
     serverNum_= topoAttr.serverNum;
-    devNumInLevel2_ = topoAttr.devNumInLevel2;
+    superPodNum_ = topoAttr.superPodNum;
     moduleNum_ = topoAttr.moduleNum;
     deviceNumPerServer_ = topoAttr.deviceNumPerServer;
     deviceNumPerAggregation_ = topoAttr.deviceNumPerAggregation;
     multiModuleDiffDeviceNumMode_ = topoAttr.multiModuleDiffDeviceNumMode;
+    multiSuperPodDiffServerNumMode_ = topoAttr.multiSuperPodDiffServerNumMode;
 
     meshAggregationRankSize_ = topoAttr.meshAggregationRankSize;
     isDiffDeviceModule_ = topoAttr.isDiffDeviceModule;
@@ -469,10 +470,6 @@ HcclResult hcclImpl::InitMultiStreamResource(const std::string &tag, innerStream
     } else {
         // 批量send/recv需要2条流
         streamInfo.ringNum = 2;
-    }
-
-    if (GetExternalInputEnableRdmaSdmaConcurrent() && deviceType_ == DevType::DEV_TYPE_910_93) {
-        streamInfo.ringNum += RDMA_PLANE_NUM_IN_NPRING_DOUBLE * STREAM_NUM_FOR_DMAREDUCE_ONE_RING;
     }
 
     if (piplineSliceNum_ > 0) {

@@ -100,10 +100,11 @@ void CollAlgOperator::SetTopoAttr(AlgConfigurator* algConfigurator)
     const HcclTopoAttr& topoAttr = algConfigurator->GetTopoAttr();
     serverNum_= topoAttr.serverNum;
     moduleNum_ = topoAttr.moduleNum;
-    devNumInLevel2_ = topoAttr.devNumInLevel2;
+    superPodNum_ = topoAttr.superPodNum;
     deviceNumPerServer_ = topoAttr.deviceNumPerServer;
     deviceNumPerAggregation_ = topoAttr.deviceNumPerAggregation;
     multiModuleDiffDeviceNumMode_ = topoAttr.multiModuleDiffDeviceNumMode;
+    multiSuperPodDiffServerNumMode_ = topoAttr.multiSuperPodDiffServerNumMode;
 
     meshAggregationRankSize_ = topoAttr.meshAggregationRankSize;
     isDiffDeviceModule_ = topoAttr.isDiffDeviceModule;

@@ -79,7 +79,7 @@ HcclResult BroadcastRing::RunAsync(const u32 rank, const u32 rankSize,
         DeviceMem localSrc;
 
         u64 sizeResidue = count_ * unitSize;
-        for (u32 round = 0; round < rankSize; round++, sizeResidue -= sizePerRound) {  // 固定循环次数，避免子图复用出错
+        for (u32 round = 0; round < rankSize; round++, sizeResidue -= sizePerRound) {
             sizePerRound = (sizeResidue > sizePerSlice) ? sizePerSlice : sizeResidue;
             localSrc = scratch_.range(count_ * unitSize - sizeResidue, sizePerRound);
 
@@ -100,7 +100,7 @@ HcclResult BroadcastRing::RunAsync(const u32 rank, const u32 rankSize,
         DeviceMem localSrc;
 
         u64 sizeResidue = count_ * unitSize;
-        for (u32 round = 0; round < rankSize; round++, sizeResidue -= sizePerRound) {  // 固定循环次数，避免子图复用出错
+        for (u32 round = 0; round < rankSize; round++, sizeResidue -= sizePerRound) {
             sizePerRound = (sizeResidue > sizePerSlice) ? sizePerSlice : sizeResidue;
             localSrc = scratch_.range(count_ * unitSize - sizeResidue, sizePerRound);
             // 从前一节点接收数据
@@ -123,7 +123,7 @@ HcclResult BroadcastRing::RunAsync(const u32 rank, const u32 rankSize,
         DeviceMem localSrc;
 
         u64 sizeResidue = count_ * unitSize;
-        for (u32 round = 0; round < rankSize; round++, sizeResidue -= sizePerRound) {  // 固定循环次数，避免子图复用出错
+        for (u32 round = 0; round < rankSize; round++, sizeResidue -= sizePerRound) {
             sizePerRound = (sizeResidue > sizePerSlice) ? sizePerSlice : sizeResidue;
             // 需要从前一节点接收数据
             localSrc = scratch_.range(count_ * unitSize - sizeResidue, sizePerRound);

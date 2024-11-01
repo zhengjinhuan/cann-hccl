@@ -642,18 +642,9 @@ HcclResult TopoinfoRanktableConcise::CheckSuperPodInfo(RankTable_t &clusterInfo)
         }
     }
 
-    u32 serverNumPerPod = 0;
     u32 serverNumTotal = 0;
     for (auto it = superPodMap.begin(); it != superPodMap.end(); ++it) {
-        if (it == superPodMap.begin()) {
-            serverNumPerPod = it->second.size();
-        }
-        // 校验每个超节点的server数相等
-        CHK_PRT_RET(serverNumPerPod != it->second.size(),
-            HCCL_ERROR("[Get][SuperPodList]serverNum[%u] in superPodId[%s] is not equal to serverNum[%u] "\
-            "in superPodId[%s]", serverNumPerPod, it->first.c_str(), it->second.size(),
-            superPodMap.begin()->first.c_str()), HCCL_E_PARA);
-        serverNumTotal += serverNumPerPod;
+        serverNumTotal += it->second.size();
     }
 
     // 校验super_pod_list和原有server_list的server数量一致

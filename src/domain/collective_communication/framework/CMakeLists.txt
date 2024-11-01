@@ -44,6 +44,7 @@ if(BUILD_OPEN_PROJECT)
         ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef/common/util/error_manager/
         ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/msprof/
         ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/runtime/
+        ${ASCEND_CANN_PACKAGE_PATH}/include/ascendc/highlevel_api/
         ${THIRD_PARTY_NLOHMANN_PATH}
     )
 
@@ -89,16 +90,30 @@ target_include_directories(hccl PRIVATE
     ${hccl_include_list}
 )
 
-target_link_libraries(hccl
-        -Wl,--no-as-needed
-        c_sec
-        hccl_alg
-        hccl_plf
-        -Wl,--as-needed
-        -lrt
-        -ldl
-        -lpthread
-)
+if(BUILD_OPEN_PROJECT)
+    target_link_libraries(hccl
+            -Wl,--no-as-needed
+            c_sec
+            hccl_alg
+            hccl_plf
+            -Wl,--as-needed
+            -lrt
+            -ldl
+            -lpthread
+    )
+else()
+    target_link_libraries(hccl
+            $<BUILD_INTERFACE:kernel_tiling_headers>
+            -Wl,--no-as-needed
+            c_sec
+            hccl_alg
+            hccl_plf
+            -Wl,--as-needed
+            -lrt
+            -ldl
+            -lpthread
+    )
+endif()
 
 add_subdirectory(common)
 add_subdirectory(communicator)

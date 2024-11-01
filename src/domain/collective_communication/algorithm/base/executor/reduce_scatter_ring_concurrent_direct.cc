@@ -415,7 +415,6 @@ HcclResult ReduceScatterRingConcurrentDirect::RunSubStream(const u32 step, std::
 HcclResult ReduceScatterRingConcurrentDirect::RunReduceScatter(const u32 rank, const u32 rankSize)
 {
     HCCL_INFO("ReduceScatterRingConcurrentDirect starts, the input param rank[%u]", rank);
-
     CHK_RET(ExecutorBase::ExecEmptyTask(inputMem_, outputMem_, stream_, dispatcher_));
 
     CHK_RET(RunInitStep(rank, rankSize));

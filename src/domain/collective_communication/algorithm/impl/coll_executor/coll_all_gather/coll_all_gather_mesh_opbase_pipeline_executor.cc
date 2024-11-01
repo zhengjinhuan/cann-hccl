@@ -83,7 +83,7 @@ bool CollAllGatherMeshOpbasePipelineExecutor::IsHugeData(const u64 curSize)
 
 HcclResult CollAllGatherMeshOpbasePipelineExecutor::KernelRun(const OpParam &param, ExecMem &execMem)
 {
-    HCCL_INFO("[CollAllGatherMeshOpbasePipelineExecutor][KernelRun]AllGatherMeshOpbasePipelineExecutor begins.");
+    HCCL_INFO("[CollAllGatherMeshOpbasePipelineExecutor][KernelRun]AllGatherMeshOpbasePipelineExecutor starts.");
 
     // step 1 先获取 comm inner \ comm outer 的value
     CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0 + 1));
@@ -104,6 +104,7 @@ HcclResult CollAllGatherMeshOpbasePipelineExecutor::KernelRun(const OpParam &par
         outerCommInfo, innerCommInfo, const_cast<Stream&>(param.stream),
         algResResp_->slaveStreams, algResResp_->notifiesM2S, algResResp_->notifiesS2M));
     CHK_RET(executor->RunAsync());
+    HCCL_INFO("[CollAllGatherMeshOpbasePipelineExecutor][KernelRun]AllGatherMeshOpbasePipelineExecutor ends.");
     return HCCL_SUCCESS;
 }
 

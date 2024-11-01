@@ -79,10 +79,11 @@ protected:
 
     u32 serverNum_;
     u32 moduleNum_;
-    u32 devNumInLevel2_;
+    u32 superPodNum_;
     u32 deviceNumPerServer_;
     u32 deviceNumPerAggregation_;
     bool multiModuleDiffDeviceNumMode_;
+    bool multiSuperPodDiffServerNumMode_;
     u32 meshAggregationRankSize_;
     bool isDiffDeviceModule_;
     bool isSingleMeshAggregation_ = false;

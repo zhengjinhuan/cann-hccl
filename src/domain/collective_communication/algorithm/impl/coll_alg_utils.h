@@ -15,6 +15,7 @@
 #include "hccl_common.h"
 #include "common.h"
 #include "device_capacity.h"
+#include "coll_alg_param.h"
 
 namespace hccl {
 constexpr u64 MAX_ALLTOALL_MESH_ALGO_RANK_INTRA_MESH = 32;
@@ -38,6 +39,7 @@ bool UseInterServerAHCBrokeAlgo(AlgType algType);
 bool UseInterServerNBAlgo(AlgType algType);
 bool UseInterServerPipelineAlgo(AlgType algType);
 bool UseLevel2RingAlgo(AlgType algType);
+bool UseWholeRingAlgo(AlgType algType);
 
 HcclResult SetInterServerNHRAlgo(AlgType &algType);
 HcclResult SetInterServerHDAlgo(AlgType &algType);
@@ -45,10 +47,11 @@ HcclResult SetInterServerRingAlgo(AlgType &algType);
 
 bool IsAlgTypeLevel0Mesh(AlgTypeLevel0 &originalAlgTypeLevel0);
 
-bool IsSupportDirectFullmeshFor91093(const HcclCMDType &opType, DevType deviceType, u32 devNumInLevel2,
-    bool useSuperPodMode, u32 serverNum);
+bool IsAlltoAllvcSatisfyBufferSize(const OpParam& param, u32 userRankSize);
+bool IsSupportDirectFullmeshForAlltoallv(const OpParam& param, DevType deviceType, bool useSuperPodMode, u32 serverNum,
+    bool isSingleMeshAggregation, u32 userRankSize);
 bool FullmeshPairwiseSatisfyHighPerfAlltoallMeshCondition(DevType deviceType, u32 rankSize, bool useSuperPodMode);
-bool SatisfyIntraSuperPod(DevType deviceType, u32 rankSize, bool useSuperPodMode);
+bool SatisfyIntraSuperPod(DevType deviceType, u32 rankSize, bool useSuperPodMode, u32 superPodNum = 1);
 u64 GetGlobalMaxUserInSize(const std::vector<SendRecvInfo> &allMeshAggregationSendRecvInfo);
 
 std::string AlgTypeToStr(const AlgType algType);
