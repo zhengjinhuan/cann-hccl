@@ -31,11 +31,15 @@
 #include "mem_host_pub.h"
 #include "hcom_common.h"
 #include "comm_config_pub.h"
+#include "kernel_tiling/kernel_tiling.h"
 
 #define DOUBLE_SIZE 2
 
 using namespace std;
 using namespace hccl;
+
+const int32_t MC2_TILING_VERSION_DEFAULT = 1;
+const int64_t MC2_TILING_OFFSET = 1;
 const std::string HCCL_ALLTOALL = "ALLTOALL";
 const std::string HCCL_ALLTOALLV = "ALLTOALLV";
 const std::string HCCL_ALLTOALLVC = "ALLTOALLVC";
@@ -892,6 +896,11 @@ HcclResult HcclSetConfig(HcclConfig config, HcclConfigValue configValue)
             HCCL_WARNING("[HcclSetConfig] HCCL_DETERMINISTIC has been setted by Env, so will not be reseted again");
             return HCCL_SUCCESS;
         }
+        HcclOpInfoCtx& opBaseInfo = GetHcclOpInfoCtx();
+        // 遍历所有的通信域设置其确定性计算配置参数
+        for (auto it = opBaseInfo.opGroup2CommMap.begin(); it != opBaseInfo.opGroup2CommMap.end(); it++) {
+           CHK_RET(it->second->SetDeterministicConfig(configValue.value));
+        }
     }
     return HCCL_SUCCESS;
 }
@@ -1496,14 +1505,15 @@ HcclResult HcclCommDestroy(HcclComm comm)
 
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
     CHK_RET(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE));
+
+    s32 logicDeviceId = 0;
+    hcclComm->GetDeviceId(logicDeviceId);
+    g_hcclDeviceId = logicDeviceId;
     if (hcclComm->IsNeedResetDevice()) {
         HCCL_RUN_INFO("op_base com destroy, com is not global com");
-        s32 logicDeviceId = 0;
-        hcclComm->GetDeviceId(logicDeviceId);
         HCCL_RUN_INFO("[HcclCommDestroy] reset logicDeviceId[%d]", logicDeviceId);
         CHK_PRT_RET(hrtResetDevice(logicDeviceId) != HCCL_SUCCESS,
             HCCL_ERROR("[HcclCommDestroy] reset fail logicDeviceId[%d]", logicDeviceId), HCCL_E_INTERNAL);
-        g_hcclDeviceId = logicDeviceId;
     }
 
     HcclOpInfoCtx& opBaseHcom = GetHcclOpInfoCtx();
@@ -2415,6 +2425,60 @@ HcclResult HcclAllocComResource(HcclComm comm, u32 streamMode, void** commContex
     // 切换线程后获取不到hcom上下文，需重新刷新一次线程操作的deviceid
 
     CHK_RET(HcclCreateComResourceByComm(comm, streamMode, true, commContext));
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclAllocComResourceByTiling(HcclComm comm, void* stream, void* Mc2Tiling, void** commContext)
+{
+    // 校验
+    CHK_PTR_NULL(comm);
+    CHK_PTR_NULL(stream);
+    CHK_PTR_NULL(Mc2Tiling);
+    CHK_PTR_NULL(commContext);
+
+    // 获取streamMode
+    uint64_t streamMode = 0;
+    CHK_RET(hrtStreamGetMode(stream, &streamMode));
+    HCCL_INFO("[%s] streamMode=[%u]", __func__, streamMode);
+
+    // 兼容老版本
+    uint32_t *pVersion = reinterpret_cast<uint32_t *>(Mc2Tiling);
+    HCCL_INFO("[%s] version ptr=[%p], val=[%u]", __func__, pVersion, *pVersion);
+    if (*pVersion <= MC2_TILING_VERSION_DEFAULT) {
+        return HcclAllocComResource(comm, streamMode, commContext);
+    }
+
+    hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
+    string commIdentifier = hcclComm->GetIdentifier();
+    HCCL_INFO("[%s] commIdentifier=[%s]", __func__, commIdentifier.c_str());
+
+    // 根据streamMode创建aicpuStream
+    rtStream_t aicpuStream{};
+    CHK_RET(hcclComm->Mc2AiCpuStreamAllocAndGet(streamMode, aicpuStream));
+
+    // 遍历MC2Tiling中的Mc2HcommCfg, 将其中hcomId于commHandle->indetifier_进行对比, 如一致则根据该 Mc2HcommCfg 创建通信资源
+    uint32_t *pMc2HcommCnt = pVersion + MC2_TILING_OFFSET;
+    HCCL_INFO("[%s] mc2HcommCnt ptr=[%p], val=[%u]", __func__, pMc2HcommCnt, *pMc2HcommCnt);
+
+    Mc2ServerCfg *pServerCfg = reinterpret_cast<Mc2ServerCfg *>(pMc2HcommCnt + MC2_TILING_OFFSET);
+    HCCL_INFO("[%s] serverCfg ptr=[%p], size=[%u]", __func__, pServerCfg, sizeof(Mc2ServerCfg));
+
+    Mc2HcommCfg *pCfg = reinterpret_cast<Mc2HcommCfg *>(pServerCfg + MC2_TILING_OFFSET);
+    for (uint64_t i = 0; i < *pMc2HcommCnt; i++) {
+        Mc2HcommCfg &cfg = pCfg[i];//cfgi
+        HCCL_INFO("[%s] cfg[%u] ptr=[%p], size=[%u] groupName=[%s]",
+            __func__, i, &cfg, sizeof(Mc2HcommCfg), cfg.groupName);
+        if (string(cfg.groupName) == commIdentifier) {//创建通信资源
+            HCCL_INFO("[%s] cfg[%u] match commIdentifier", __func__, i);
+            string algConfig(cfg.algConfig);
+            string tag = string(cfg.groupName) + to_string(cfg.opType);
+            CHK_RET(hcclComm->AllocComResourceByTiling(algConfig, tag, cfg.opType, cfg.reduceType, aicpuStream));
+        }
+    }
+
+    // 获取 commContext
+    hcclComm->GetCommResource(*commContext);
+
     return HCCL_SUCCESS;
 }
 #ifdef __cplusplus

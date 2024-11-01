@@ -239,20 +239,21 @@ HcclResult AlignedReduceScatterDoubleRingWithSerialLocalCopy::RunAllStreams(cons
 HcclResult AlignedReduceScatterDoubleRingWithSerialLocalCopy::RunReduceScatter(const u32 rank, const u32 rankSize)
 {
     HCCL_INFO("AlignedReduceScatterDoubleRingWithSerialLocalCopy starts, the input param rank[%u]", rank);
-
     CHK_RET(ExecutorBase::ExecEmptyTask(inputMem_, outputMem_, stream_, dispatcher_));
     // 先完成主环主流操作
-    CHK_RET(RunMainInitStep(rank, rankSize));
     CHK_RET(RunMainRingSubStream(rank, rankSize));
-    // 主环主流通知从环主流开始通信
-    CHK_RET(MainRecordSub());
-    // 从环主流等待主环主流通知
-    CHK_RET(SubWaitMain());
-    CHK_RET(RunSubInitStep(rank, rankSize));
-    // 从流通知主流通信完成
-    CHK_RET(SubRecordMain());
-    // 主流等待从流通知
-    CHK_RET(MainWaitSub());
+    if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB) {
+        CHK_RET(RunMainInitStep(rank, rankSize));
+        // 主环主流通知从环主流开始通信
+        CHK_RET(MainRecordSub());
+        // 从环主流等待主环主流通知
+        CHK_RET(SubWaitMain());
+        CHK_RET(RunSubInitStep(rank, rankSize));
+        // 从流通知主流通信完成
+        CHK_RET(SubRecordMain());
+        // 主流等待从流通知
+        CHK_RET(MainWaitSub());
+    }
     // 主环主流通知从环主流开始通信
     CHK_RET(MainRecordSub());
     // 从环主流等待主环主流通知

@@ -71,6 +71,12 @@ bool UseInterServerNBAlgo(AlgType algType)
     return GetLevel1AlgType(algType) == AlgTypeLevel1::ALG_LEVEL1_NB;
 }
 
+bool UseWholeRingAlgo(AlgType algType)
+{
+    return GetLevel0AlgType(algType) == AlgTypeLevel0::ALG_LEVEL0_WHOLE_RING &&
+           GetLevel1AlgType(algType) == AlgTypeLevel1::ALG_LEVEL1_WHOLE_RING;
+}
+
 bool UseInterServerPipelineAlgo(AlgType algType)
 {
     return GetLevel1AlgType(algType) == AlgTypeLevel1::ALG_LEVEL1_PIPELINE;
@@ -241,25 +247,61 @@ bool IsAlgTypeLevel0Mesh(AlgTypeLevel0 &originalAlgTypeLevel0)
            originalAlgTypeLevel0 == AlgTypeLevel0::ALG_LEVEL0_1P_MESH;
 }
 
-bool IsSupportDirectFullmeshFor91093(const HcclCMDType &opType, DevType deviceType, u32 devNumInLevel2,
-    bool useSuperPodMode, u32 serverNum)
-{
-    bool isDevice91093 = (deviceType == DevType::DEV_TYPE_910_93);
-    bool isSingleSuperPod = (devNumInLevel2 <= 1);
-    bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    bool isHCCS = (serverNum > 1) ?
-        (!GetExternalInputInterHccsDisable() && useSuperPodMode) : (!GetExternalInputInterHccsDisable());
-    HCCL_DEBUG("[IsSupportDirectFullmeshFor91093]isDevice91093[%u] isSingleSuperPod[%u], isOpbase[%u], isHCCS[%u]",
-        isDevice91093, isSingleSuperPod, isOpbase, isHCCS);
-    return isDevice91093 && isSingleSuperPod && isOpbase && isHCCS;
+bool IsAlltoAllvcSatisfyBufferSize(const OpParam& param, u32 userRankSize) {
+    for (u32 i = 0; i < userRankSize; i++) {
+        u64 maxSendLength = 0;
+        u64 maxRecvLength = 0;
+        // 计算每个rank需使用的中转内存大小是否满足cclbuffer大小
+        for (u32 j = 0; j < userRankSize; j++) {
+            u64 curSendCounts =
+                *(static_cast<const u64 *>(param.All2AllDataDes.sendCountMatrix) + i * userRankSize + j);
+            u64 curSendLength = curSendCounts * SIZE_TABLE[param.All2AllDataDes.sendType];
+
+            u64 curRecvCounts =
+                *(static_cast<const u64 *>(param.All2AllDataDes.sendCountMatrix) + i + userRankSize * j);
+            u64 curRecvLength = curRecvCounts * SIZE_TABLE[param.All2AllDataDes.recvType];
+
+            maxSendLength += curSendLength;
+            maxRecvLength += curRecvLength;
+        }
+        if ((maxSendLength <= GetExternalInputCCLBuffSize()) || (maxRecvLength <= GetExternalInputCCLBuffSize())) {
+            return false;
+        }
+    }
+    return true;
 }
 
-bool SatisfyIntraSuperPod(DevType deviceType, u32 rankSize, bool useSuperPodMode)
+bool IsSupportDirectFullmeshForAlltoallv(const OpParam& param, DevType deviceType, bool useSuperPodMode, u32 serverNum,
+    bool isSingleMeshAggregation, u32 userRankSize)
+{
+    bool isDeviceType = (deviceType == DevType::DEV_TYPE_910_93 || deviceType == DevType::DEV_TYPE_910B);
+    bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
+    bool isHCCS = false;
+    bool isSatisfyBuffer = true;
+    if (deviceType == DevType::DEV_TYPE_910_93) {
+        isHCCS = (serverNum > 1) ?
+            (!GetExternalInputInterHccsDisable() && useSuperPodMode) : (!GetExternalInputInterHccsDisable());
+    } else if (deviceType == DevType::DEV_TYPE_910B) {
+        isHCCS = (isSingleMeshAggregation) ? (true) : (false);
+        if (isHCCS && (param.opType == HcclCMDType::HCCL_CMD_ALLTOALLVC ||
+                       param.opType == HcclCMDType::HCCL_CMD_ALLTOALL)) {
+            // 910B场景下alltoall和alltoallvc需满足数据量大于cclbuffer大小条件
+            isSatisfyBuffer = IsAlltoAllvcSatisfyBufferSize(param, userRankSize);
+        }
+    }
+    HCCL_DEBUG("[IsSupportDirectFullmeshForAlltoallv]isDevice91093[%u], isOpbase[%u], isHCCS[%u], isSatisfyBuffer[%u]",
+        isDeviceType, isOpbase, isHCCS, isSatisfyBuffer);
+    return isDeviceType && isOpbase && isHCCS && isSatisfyBuffer;
+}
+
+bool SatisfyIntraSuperPod(DevType deviceType, u32 rankSize, bool useSuperPodMode, u32 superPodNum)
 {
     bool rankSizeSupport = (rankSize <= MAX_ALLTOALL_MESH_ALGO_RANK_INTRA_MESH);
     bool isDevice91093 = (deviceType == DevType::DEV_TYPE_910_93);
     bool isHCCS = !GetExternalInputInterHccsDisable() && useSuperPodMode;
-    return (isDevice91093 && rankSizeSupport && isHCCS);
+    bool isSingleSuperPod = superPodNum == 1;
+    bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
+    return (isDevice91093 && rankSizeSupport && isHCCS && isSingleSuperPod && isOpbase);
 }
 
 bool FullmeshPairwiseSatisfyHighPerfAlltoallMeshCondition(DevType deviceType, u32 rankSize, bool useSuperPodMode)

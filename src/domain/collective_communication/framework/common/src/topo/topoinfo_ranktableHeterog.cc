@@ -168,6 +168,15 @@ HcclResult TopoinfoRanktableHeterog::GetRanktableInfo(RankTable_t &clusterInfo)
     std::string version;
     std::string mode;
 
+    std::string heterogSubVersion;
+    // 解析91093-ES专属标志
+    if (fileContent_.find("heterog_sub_version") != fileContent_.end()) {
+        CHK_RET(GetJsonProperty(fileContent_, "heterog_sub_version", heterogSubVersion));
+        CHK_RET(CheckHeterogSubVersion(heterogSubVersion));
+        HCCL_DEBUG("[Get][RanktableInfo] heterog_sub_version exists!");
+        is91093_ = true;
+    }
+
     CHK_RET(GetJsonProperty(fileContent_, "collective_id", collective_id));
     if (collective_id.length() > COLLECTIVEID_MAX_LEN) {
         HCCL_ERROR("[Get][RanktableInfo]errNo[0x%016llx] collectiveId length is over than %d bytes.",
@@ -230,6 +239,17 @@ HcclResult TopoinfoRanktableHeterog::CheckMode(std::string &mode) const
     return HCCL_E_PARA;
 }
 
+HcclResult TopoinfoRanktableHeterog::CheckHeterogSubVersion(std::string &subVersion) const
+{
+    if (subVersion == "1.2") {
+        return HCCL_SUCCESS;
+    }
+ 
+    HCCL_ERROR("[Get][RanktableInfo]errNo[0x%016llx] subVersion[%s] is not supported, support for 1.2",
+        HCOM_ERROR_CODE(HCCL_E_PARA), subVersion.c_str());
+    return HCCL_E_PARA;
+}
+
 HcclResult TopoinfoRanktableHeterog::GetHostPort(const u32 &localRank, u32 &hostPort)
 {
     u32 basePort = (GetExternalInputHcclIfBasePort() == HCCL_INVALIED_IF_BASE_PORT) ?
@@ -258,10 +278,18 @@ HcclResult TopoinfoRanktableHeterog::GetRanks(const nlohmann::json &NodeListObj,
     HCCL_DEBUG("[%s.json] -> rank_list: size:%zu", fileName_.c_str(), Ranks.size());
     CHK_PRT_RET(Ranks.size() == 0, HCCL_ERROR("[Get][Ranks]Ranks size is zero"), HCCL_E_PARA);
 
-    // 获取单rank信息
-    for (u32 index = 0; index < Ranks.size(); index++) {
-        CHK_RET(GetSingleRank(Ranks, index, clusterInfo, serverId, serverIdx, nodeIp));
+    // 91093的GetSingleRank单独操作
+    if (is91093_) {
+        for (u32 index = 0; index < Ranks.size(); index++) {
+            CHK_RET(GetSingleRank91093(Ranks, index, clusterInfo, serverId, serverIdx, nodeIp));
+        }
+    } else {
+        // 获取单rank信息
+        for (u32 index = 0; index < Ranks.size(); index++) {
+            CHK_RET(GetSingleRank(Ranks, index, clusterInfo, serverId, serverIdx, nodeIp));
+        }
     }
+
     // 重新分配host port
     for (auto &rankInfo : clusterInfo.rankList) {
         if (rankInfo.hostPort == HCCL_INVALIED_IF_BASE_PORT) {
@@ -297,6 +325,83 @@ HcclResult TopoinfoRanktableHeterog::GetSingleNode(const nlohmann::json &NodeLis
     ret = GetRanks(NodeListObj, objIndex, clusterInfo, serverId, serverIdx, nodeIp);
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[Get][GetRanks]get rank list error:nodeAddr:[%s]", serverId.c_str()), ret);
+    return HCCL_SUCCESS;
+}
+
+// 91093暂定所有字段都是必选字段。除了ranks里面的 bind_device_id
+HcclResult TopoinfoRanktableHeterog::GetSingleRank91093(const nlohmann::json &ranksObj, u32 objIndex,
+    RankTable_t &clusterInfo, std::string &serverId, u32 &serverIdx, HcclIpAddress &nodeIp)
+{
+    HCCL_INFO("Entry-GetSingleRank91093");
+    std::string rankId;
+    CHK_RET(GetJsonArrayMemberProperty(ranksObj, objIndex, "rank_id", rankId));
+ 
+    s32 devicePhyId = 0;
+    std::string devPhyIdStr;
+    CHK_RET(GetJsonArrayMemberProperty(ranksObj, objIndex, "device_id", devPhyIdStr));
+    CHK_RET(SalStrToInt(devPhyIdStr, HCCL_BASE_DECIMAL, devicePhyId));
+ 
+    s32 port = 0;
+    std::string portStr;
+    CHK_RET(GetJsonArrayMemberProperty(ranksObj, objIndex, "port", portStr));
+    CHK_RET(SalStrToInt(portStr, HCCL_BASE_DECIMAL, port));
+ 
+    // 如果device没有网卡，则缺省，通信使用node_addr
+    HcclIpAddress rankIp;
+    std::string rankIpStr;
+    CHK_RET(GetJsonArrayMemberProperty(ranksObj, objIndex, "rank_ip", rankIpStr));
+    if (rankIpStr.empty()) {
+        rankIp = nodeIp;
+    } else {
+        CHK_RET(ConvertIpAddress(rankIpStr, rankIp));
+    }
+ 
+    s32 sdid = 0;
+    std::string sdidStr;
+    CHK_RET(GetJsonArrayMemberProperty(ranksObj, objIndex, "sdid", sdidStr));
+    CHK_RET(SalStrToInt(sdidStr, HCCL_BASE_DECIMAL, sdid));
+ 
+    // 如果deviceId == -1, 则去获取可选字段
+    s32 bindDeviceId = -1;
+    std::string bindDeviceIdStr;
+    if (devicePhyId == HOST_DEVICE_ID) {
+        CHK_RET(GetJsonArrayMemberProperty(ranksObj, objIndex, "bind_device_id", bindDeviceIdStr));
+        CHK_RET(SalStrToInt(bindDeviceIdStr, HCCL_BASE_DECIMAL, bindDeviceId));
+    }
+ 
+    // rankList
+    RankInfo_t rankInfo;
+    rankInfo.localRank = objIndex;
+    rankInfo.serverId = serverId;
+    rankInfo.serverIdx = serverIdx;
+    rankInfo.hostIp = nodeIp;
+    rankInfo.superDeviceId = sdid;
+    rankInfo.bindDeviceId = bindDeviceId;
+    rankInfo.deviceInfo.devicePhyId = devicePhyId;
+    rankInfo.deviceInfo.port = port;
+    rankInfo.deviceInfo.deviceIp.push_back(rankIp);
+ 
+    if (SalStrToULong(rankId, HCCL_BASE_DECIMAL, rankInfo.rankId) != HCCL_SUCCESS) {
+        RPT_INPUT_ERR(true, "EI0004", std::vector<std::string>({ "error_reason", "ranktable_path" }),
+            std::vector<std::string>({ "The rankid in ranktable is invalid. Please check ranktable",
+            "The ranktable path configured in the training can be found in the plogs." }));
+        HCCL_ERROR("[Get][SingleRank]errNo[0x%016llx] rankid[%s] is invalid",
+            HCOM_ERROR_CODE(HCCL_E_PARA), rankId.c_str());
+        return HCCL_E_PARA;
+    }
+ 
+    rankInfo.podName = "";  // podname在新场景下置空
+    // ranktable中port无效，设置为环境变量HCCL_IF_BASE_PORT+该rank的local_rank_id,否则按照配置的port使用
+    if (port == 0) {
+        rankInfo.hostPort = HCCL_INVALIED_IF_BASE_PORT;
+    } else {
+        rankInfo.hostPort = port;
+        hostPortMap_[rankInfo.hostPort] = HOST_PORT_USED;
+    }
+    clusterInfo.rankList.push_back(rankInfo);
+    HCCL_DEBUG("[%s.json]->rankId[%u], nodeAddr[%s]", fileName_.c_str(),
+        rankInfo.rankId, rankInfo.serverId.c_str());
+ 
     return HCCL_SUCCESS;
 }
 

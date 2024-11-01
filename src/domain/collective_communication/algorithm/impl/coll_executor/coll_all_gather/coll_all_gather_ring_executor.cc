@@ -212,6 +212,7 @@ HcclResult CollAllGatherRingExecutor::KernelRun(const OpParam &param, ExecMem &e
 
         HCCL_INFO("all gather 8PringHD inner chunk run success");
     }
+    HCCL_INFO("[CollAllGatherRingExecutor][KernelRun]The AllGatherRingExecutor ends.");
     return HCCL_SUCCESS;
 }
 

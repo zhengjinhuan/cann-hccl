@@ -48,6 +48,7 @@ HcclResult CollAlltoAllSingleRankExecutor::Orchestrate(OpParam& param, AlgResour
 
 HcclResult CollAlltoAllSingleRankExecutor::KernelRun(const OpParam &param, ExecMem &execMem)
 {
+    HCCL_INFO("[CollAlltoAllSingleRankExecutor][KernelRun] alltoall with single rank starts.");
     u64 sendCount  = 0 ;
     u64 totalSize = 0 ;
     u64 unitSize = SIZE_TABLE[param.All2AllDataDes.sendType] ;
@@ -70,6 +71,7 @@ HcclResult CollAlltoAllSingleRankExecutor::KernelRun(const OpParam &param, ExecM
         CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dstMem, srcMem, const_cast<Stream&>(param.stream)));
     } 
     CHK_RET(LaunchTaskExtend(dispatcher_, const_cast<Stream&>(param.stream), algResResp_->slaveStreams));
+    HCCL_INFO("[CollAlltoAllSingleRankExecutor][KernelRun] alltoall with single rank end.");
     return HCCL_SUCCESS;
 }
 

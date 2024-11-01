@@ -203,11 +203,12 @@ HcclResult HcclAlg::InitTopoInfo(HcclTopoInfo& topoInfo, HcclTopoAttr &topoAttr)
     topoInfo.nicList = topoAttr.nicList;
     topoInfo.isSingleMeshAggregation = topoAttr.isSingleMeshAggregation;
     topoInfo.deviceNumPerAggregation = topoAttr.deviceNumPerAggregation;
-    topoInfo.devNumInLevel2 = topoAttr.devNumInLevel2;
+    topoInfo.superPodNum = topoAttr.superPodNum;
     topoInfo.deviceType = topoAttr.deviceType;
     topoInfo.serverNum = topoAttr.serverNum;
     topoInfo.meshAggregationRankSize = topoAttr.meshAggregationRankSize;
     topoInfo.multiModuleDiffDeviceNumMode = topoAttr.multiModuleDiffDeviceNumMode;
+    topoInfo.multiSuperPodDiffServerNumMode = topoAttr.multiSuperPodDiffServerNumMode;
     topoInfo.pairLinkCounter = topoAttr.pairLinkCounter;
     topoInfo.isDiffDeviceModule = topoAttr.isDiffDeviceModule;
     topoInfo.realUserRank = topoAttr.realUserRank;
