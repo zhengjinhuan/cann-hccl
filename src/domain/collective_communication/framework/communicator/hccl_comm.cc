@@ -121,7 +121,7 @@ HcclResult hcclComm::init(HcclCommParams &params, const RankTable_t &rankTable)
         CHK_RET(communicator_->InitCCLbuffer(inCCLbufferSize_, outCCLbufferSize_));
     }
 
-    HCCL_RUN_INFO("hcclCommInitInfo:commId[%s], rank[%u], totalRanks[%u], serverId[%s], deviceType[%d]," \
+    HCCL_KEY_LOG("hcclCommInitInfo:commId[%s], rank[%u], totalRanks[%u], serverId[%s], deviceType[%d]," \
         "logicDevId[%d], identifier[%s]", params.id.internal, params.rank, params.totalRanks, params.serverId.c_str(),
         params.deviceType, params.logicDevId, params.identifier.c_str());
     return HCCL_SUCCESS;
@@ -134,7 +134,7 @@ HcclResult hcclComm::init(HcclCommParams &params, const std::vector<RankInfo> &r
     /* 强行将最后一个字符置0, 确保其可以做字符串操作 */
     params.id.internal[HCCL_ROOT_INFO_BYTES - 1] = '\0';
 
-    HCCL_INFO("rootInfo[%s], rank[%u], totalRanks[%u], chip[%d], logicDevId[%d]", params.id.internal,
+    HCCL_KEY_LOG("hcclSubCommInitInfo:commId[%s], rank[%u], totalRanks[%u], chip[%d], logicDevId[%d]", params.id.internal,
         params.rank, params.totalRanks, params.deviceType, params.logicDevId);
 
     HCCL_INFO("rootInfo init group workmode[%d]", params.commWorkMode);
@@ -239,7 +239,7 @@ HcclResult hcclComm::AllGather(const std::string &tag, void *inputPtr, void *out
                                HcclDataType dataType, HcclRtStream stream, HcomCollOpInfo *opInfo)
 {
     /* 增加输出日志关键字 */
-    HCCL_DEBUG("HCCL_KEY_INFO: tag[%s], count[%llu], data_type[%s]", tag.c_str(), inputPtr,
+    HCCL_KEY_INFO("Entry-HCCL: tag[%s], count[%llu], data_type[%s]", tag.c_str(), inputPtr,
         GetDataTypeEnumStr(dataType).c_str());
 
     /* * 入参检查 */
@@ -282,7 +282,7 @@ HcclResult hcclComm::AllReduce(const std::string &tag, void *inputPtr, void *out
     HcclDataType dataType, HcclReduceOp op, HcclRtStream stream, SyncMode syncMode)
 {
     /* 增加输出日志关键字 */
-    HCCL_DEBUG("HCCL_KEY_INFO: tag[%s], input_ptr[%p], output_ptr[%p], count[%llu], data_type[%s], op[%s]",
+    HCCL_KEY_INFO("Entry-HCCL: tag[%s], input_ptr[%p], output_ptr[%p], count[%llu], data_type[%s], op[%s]",
                tag.c_str(), inputPtr, outputPtr, count, GetDataTypeEnumStr(dataType).c_str(),
                GetReduceOpEnumStr(op).c_str());
 
@@ -331,6 +331,7 @@ HcclResult hcclComm::AlltoAllV(const void *sendBuf, const void *sendCounts, cons
                                const void *recvBuf, const void *recvCounts, const void *rdispls, HcclDataType recvType,
                                rtStream_t stream, const std::string &tag)
 {
+
     /* * 入参检查 */
     CHK_PTR_NULL(stream);
     CHK_PTR_NULL(sendCounts);
@@ -438,7 +439,7 @@ HcclResult hcclComm::Broadcast(const std::string &tag, void *ptr, u64 count, Hcc
                                HcclRtStream stream)
 {
     /* 增加输出日志关键字 */
-    HCCL_DEBUG("HCCL_KEY_INFO:tag[%s], ptr[%p], count[%llu], data_type[%s], root[%u]",
+    HCCL_KEY_INFO("Entry-HCCL: tag[%s], ptr[%p], count[%llu], data_type[%s], root[%u]",
                tag.c_str(), ptr, count, GetDataTypeEnumStr(dataType).c_str(), root);
 
     /* * 入参检查 */
@@ -513,7 +514,7 @@ HcclResult hcclComm::ReduceScatter(const std::string &tag, void *inputPtr, void 
                                    HcclDataType dataType, HcclReduceOp op, HcclRtStream stream)
 {
     /* 增加输出日志关键字 */
-    HCCL_DEBUG("HCCL_KEY_INFO: tag[%s], input_ptr[%p], output_ptr[%p], count[%llu], data_type[%s], "
+    HCCL_KEY_INFO("Entry-HCCL: tag[%s], input_ptr[%p], output_ptr[%p], count[%llu], data_type[%s], "
                "op[%s]", tag.c_str(), inputPtr, outputPtr, count, GetDataTypeEnumStr(dataType).c_str(),
                GetReduceOpEnumStr(op).c_str());
 
@@ -564,7 +565,7 @@ HcclResult hcclComm::Reduce(const std::string &tag, void *inputPtr, void *output
                             HcclDataType dataType, HcclReduceOp op, u32 root, HcclRtStream stream)
 {
     /* 增加输出日志关键字 */
-    HCCL_DEBUG("HCCL_KEY_INFO: tag[%s], input_ptr[%p], output_ptr[%p], count[%llu], data_type[%s], op[%s], root[%u]",\
+    HCCL_KEY_INFO("Entry-HCCL: tag[%s], input_ptr[%p], output_ptr[%p], count[%llu], data_type[%s], op[%s], root[%u]",\
                tag.c_str(), inputPtr, outputPtr, count, GetDataTypeEnumStr(dataType).c_str(),
                GetReduceOpEnumStr(op).c_str(), root);
 
@@ -630,7 +631,7 @@ HcclResult hcclComm::send(const std::string &tag, void *inputPtr, u64 count, Hcc
                           u32 destRank, rtStream_t stream)
 {
     /* 增加输出日志关键字 */
-    HCCL_DEBUG("HCCL_KEY_INFO: tag[%s], input_ptr[%p], count[%llu], data_type[%s], destRank[%u]",
+    HCCL_KEY_INFO("Entry-HCCL:  tag[%s], input_ptr[%p], count[%llu], data_type[%s], destRank[%u]",
         tag.c_str(), inputPtr, count, GetDataTypeEnumStr(dataType).c_str(), destRank);
 
     /* 入参检查 */
@@ -696,7 +697,7 @@ HcclResult hcclComm::receive(const std::string &tag, void *outputPtr, u64 count,
                              u32 srcRank, rtStream_t stream)
 {
     /* 增加输出日志关键字 */
-    HCCL_DEBUG("HCCL_KEY_INFO: tag[%s], output_ptr[%p], count[%llu], data_type[%s], srcRank[%u]",
+    HCCL_KEY_INFO("Entry-HCCL:  tag[%s], output_ptr[%p], count[%llu], data_type[%s], srcRank[%u]",
                tag.c_str(), outputPtr, count, GetDataTypeEnumStr(dataType).c_str(), srcRank);
 
     /* * 入参检查 */
