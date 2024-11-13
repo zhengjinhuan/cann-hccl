@@ -1018,6 +1018,9 @@ HcclResult HcclAllReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataT
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
 
     std::string logInfo = "Entry-HcclAllReduce: " + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
 
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
@@ -1082,6 +1085,9 @@ HcclResult HcclBarrier(HcclComm comm, aclrtStream stream)
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclBarrier:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
 
     CHK_RET_AND_PRINT_IDE(hcclComm->CreateBarrierMemory(), tag.c_str());
@@ -1155,6 +1161,9 @@ HcclResult HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint3
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclBroadcast:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
 
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
@@ -1223,6 +1232,9 @@ HcclResult HcclReduceScatter(void *sendBuf, void *recvBuf, uint64_t recvCount, H
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclReduceScatter:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
 
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
@@ -1306,6 +1318,9 @@ HcclResult HcclScatter(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDat
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclScatter:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
 
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
@@ -1368,6 +1383,9 @@ HcclResult HcclAllGather(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclD
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclAllGather:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
 
@@ -1437,6 +1455,9 @@ HcclResult HcclSend(void* sendBuf, uint64_t count, HcclDataType dataType, uint32
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclSend:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
 
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
@@ -1511,6 +1532,9 @@ HcclResult HcclRecv(void* recvBuf, uint64_t count, HcclDataType dataType, uint32
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclRecv:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
 
@@ -1816,6 +1840,9 @@ HcclResult HcclAlltoAll(const void *sendBuf, uint64_t sendCount, HcclDataType se
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclAlltoAll:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
 
@@ -1907,6 +1934,9 @@ HcclResult HcclAlltoAllV(const void *sendBuf, const void *sendCounts, const void
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclAlltoAllV:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
 
@@ -2005,6 +2035,9 @@ HcclResult HcclAlltoAllVC(const void *sendBuf, const void *sendCountMatrix,
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclAlltoAllVC:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
 
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
@@ -2097,6 +2130,9 @@ HcclResult HcclReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclReduce:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
 
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
@@ -2237,6 +2273,9 @@ HcclResult HcclGatherAlltoAllV(HcomGatherAllToAllVParams params, HcclComm comm, 
 
     CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, tag[%s].", tag.c_str()));
     std::string logInfo = "Entry-HcclGatherAlltoAllV:" + std::string(stackLogBuffer);
+    if (GetExternalInputHcclEnableEntryLog()){
+        HCCL_KEY_INFO("%s", logInfo.c_str());
+    }
     CHK_RET_AND_PRINT_IDE(hcclComm->SaveOpbaseKeyTraceInfo(logInfo), tag.c_str());
 
     // 执行gather
