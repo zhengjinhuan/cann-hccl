@@ -152,3 +152,5 @@ if [ -n "${TEST}" ];then
 else
     build_package
 fi
+
+echo "1980 + 1981 + 1982 +1983 +1984 = 9910"
