@@ -29,6 +29,71 @@ CCLBufferManager::~CCLBufferManager()
     ReleaseCommAIVbuffer();
 }
 
+HcclResult Cleanbuffer(void *bufferPtr, u64 size)
+{
+    // 从bufferPtr开始将之后的size M空间置为全零
+    int32_t count = size / sizeof(int32_t);
+    int32_t zeroMemTmp[count];
+    for (int32_t i = 0; i < count; i) {
+        zeroMemTmp[i] = 0;
+    }
+    CHK_RET(hrtMemSyncCopy(bufferPtr, size, zeroMemTmp, size,
+        HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_HOST_TO_DEVICE));
+    return HCCL_SUCCESS;
+}
+
+HcclResult CCLBufferManager::CreateCCLExpBuffer(u64 size, DeviceMem &buffer, u64 &expSize, DeviceMem &expBuffer)
+{
+    CHK_PRT_RET(!size, HCCL_INFO("[CCLBufferManager][CreateCCLbuffer]buffer size is zero. not need to malloc memory"),
+        HCCL_SUCCESS);
+
+    CHK_PRT_RET((size > ULONG_MAX),
+        HCCL_ERROR("[CCLBufferManager][CreateCCLbuffer]buffer size is greater than %llu", ULONG_MAX), HCCL_E_PARA);
+
+    expSize = size  CCLBUF_EXP_SIZE;
+    expBuffer = DeviceMem::alloc(expSize);
+
+    buffer = expBuffer.range(0, size);
+    HCCL_INFO("[CreateCCLbuffer] buffer ptr[%p], size[%llu]", buffer.ptr(), buffer.size());
+    CHK_PRT_RET(size && !buffer, HCCL_ERROR("[CCLBufferManager][CreateCCLbuffer]Create ccl buffer size[%llu] fail,"
+        "please check environmental variable HCCL_BUFFSIZE.", size), HCCL_E_PTR);
+    HCCL_RUN_INFO("[HCCL_TRACE][CreateCCLbuffer]Create ccl buffer success. buffer ptr[%p], size[%llu], expSize[%llu]",
+        buffer.ptr(), buffer.size(), expBuffer.size());
+
+    CHK_RET(Cleanbuffer(static_cast<u8 *>(expBuffer.ptr())  size, CCLBUF_EXP_SIZE));
+    return HCCL_SUCCESS;
+}
+
+HcclResult CCLBufferManager::GetInCCLExpBuffer(void* &buffer, u64 &size)
+{
+    buffer = GetCCLbufferAddr(inCCLExpBuffer_);
+    size = inCCLExpBufferSize_;
+    return HCCL_SUCCESS;
+}
+
+HcclResult CCLBufferManager::GetOutCCLExpBuffer(void* &buffer, u64 &size)
+{
+    buffer = GetCCLbufferAddr(outCCLExpBuffer_);
+    size = outCCLExpBufferSize_;
+    return HCCL_SUCCESS;
+}
+
+DeviceMem CCLBufferManager::GetCommRegExpMem(const DeviceMem &mem, MemAttr memAttr, bool aivMode)
+{
+    u64 commMemSize = 0;
+    if ((GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) && (!aivMode)) {
+        if (memAttr == MemAttr::IN_CCL_BUFFER) {
+            commMemSize = inCCLExpBufferSize_;
+        } else if (memAttr == MemAttr::OUT_CCL_BUFFER) {
+            commMemSize = outCCLExpBufferSize_;
+        }
+    } else {
+        commMemSize = mem.size();
+    }
+    DeviceMem commMem = DeviceMem::create(mem.ptr(), commMemSize);
+    return commMem;
+}
+
 HcclResult CCLBufferManager::CreateCCLbuffer(u64 size, DeviceMem &buffer)
 {
     CHK_PRT_RET(!size, HCCL_INFO("[CCLBufferManager][CreateCCLbuffer]buffer size is zero. not need to malloc memory"),
@@ -52,14 +117,14 @@ HcclResult CCLBufferManager::CreateCommCCLbuffer()
         if (inCCLbufferSize_ == 0) {
             inCCLbufferSize_ = GetExternalInputCCLBuffSize();
         }
-        CHK_RET(CreateCCLbuffer(inCCLbufferSize_, inCCLbuffer_));
+        CHK_RET(CreateCCLExpBuffer(inCCLbufferSize_, inCCLbuffer_, inCCLExpBufferSize_, inCCLExpBuffer_));
     }
 
     if (outCCLbuffer_.ptr() == nullptr) {
         if (outCCLbufferSize_ == 0) {
             outCCLbufferSize_ = GetExternalInputCCLBuffSize();
         }
-        CHK_RET(CreateCCLbuffer(outCCLbufferSize_, outCCLbuffer_));
+        CHK_RET(CreateCCLExpBuffer(outCCLbufferSize_, outCCLbuffer_, outCCLExpBufferSize_, outCCLExpBuffer_));
     }
     return HCCL_SUCCESS;
 }
@@ -100,12 +165,16 @@ HcclResult CCLBufferManager::ReleaseCommCCLbuffer()
     if (inCCLbuffer_.ptr() != nullptr ){
         HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release inCCLbuffer. buffer ptr[%p], size[%llu]",
         inCCLbuffer_.ptr(), inCCLbuffer_.size());
-        inCCLbuffer_.free();
+        inCCLbuffer_.ptr_ = nullptr;
+        inCCLbufferSize_ = 0;
+        inCCLExpBuffer_.free();
     }
     if (outCCLbuffer_.ptr() != nullptr) {
         HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release outCCLbuffer. buffer ptr[%p], size[%llu]",
         outCCLbuffer_.ptr(), outCCLbuffer_.size());
-        outCCLbuffer_.free();
+        outCCLbuffer_.ptr_ = nullptr;
+        outCCLbufferSize_ = 0;
+        outCCLExpBuffer_.free();
     }
     if (inCCLbuffer_.ptr() == nullptr && outCCLbuffer_.ptr() == nullptr) {
         HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release ccl buffer success.");

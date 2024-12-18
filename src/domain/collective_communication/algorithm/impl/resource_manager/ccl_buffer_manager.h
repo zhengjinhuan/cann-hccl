@@ -22,6 +22,7 @@ enum class MemAttr {
 
 constexpr s64 AIV_FLAG_SIZE = 1024 * 1024; // aiv算子需要的flag区域大小
 constexpr s64 AIV_DATA_SIZE = 33 * 1024 * 1024; // aiv算子需要的data区域大小
+constexpr u64 CCLBUF_EXP_SIZE = 1024 * 1024; // 扩展区域大小
 
 class CCLBufferManager {
 public:
@@ -45,7 +46,12 @@ public:
     DeviceMem& GetInAlltoAllvParaBuffer();
     DeviceMem& GetOutAlltoAllvParaBuffer();
     void ReleaseAlltoAllvParaBuffer();
+
+    HcclResult GetInCCLExpBuffer(void* &buffer, u64 &size);
+    HcclResult GetOutCCLExpBuffer(void* &buffer, u64 &size);
+    DeviceMem GetCommRegExpMem(const DeviceMem& mem, MemAttr memAttr, bool aivMode);
 private:
+    HcclResult CreateCCLExpBuffer(u64 size, DeviceMem &buffer, u64 &expSize, DeviceMem &expBuffer);
     HcclResult CreateCCLbuffer(u64 size, DeviceMem &buffer);
     void* GetCCLbufferAddr(const DeviceMem &buffer);
 
@@ -53,6 +59,10 @@ private:
     DeviceMem outCCLbuffer_;
     u64 inCCLbufferSize_;
     u64 outCCLbufferSize_;
+    DeviceMem inCCLExpBuffer_;
+    DeviceMem outCCLExpBuffer_;
+    u64 inCCLExpBufferSize_;
+    u64 outCCLExpBufferSize_;
     DeviceMem inAlltoAllvParaBuffer_;
     DeviceMem outAlltoAllvParaBuffer_;
     DeviceMem inAIVbuffer_ = DeviceMem();
