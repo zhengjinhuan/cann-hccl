@@ -34,7 +34,7 @@ HcclResult Cleanbuffer(void *bufferPtr, u64 size)
     // 从bufferPtr开始将之后的size M空间置为全零
     int32_t count = size / sizeof(int32_t);
     int32_t zeroMemTmp[count];
-    for (int32_t i = 0; i < count; i) {
+    for (int32_t i = 0; i < count; i++) {
         zeroMemTmp[i] = 0;
     }
     CHK_RET(hrtMemSyncCopy(bufferPtr, size, zeroMemTmp, size,
@@ -50,7 +50,7 @@ HcclResult CCLBufferManager::CreateCCLExpBuffer(u64 size, DeviceMem &buffer, u64
     CHK_PRT_RET((size > ULONG_MAX),
         HCCL_ERROR("[CCLBufferManager][CreateCCLbuffer]buffer size is greater than %llu", ULONG_MAX), HCCL_E_PARA);
 
-    expSize = size  CCLBUF_EXP_SIZE;
+    expSize = size + CCLBUF_EXP_SIZE;
     expBuffer = DeviceMem::alloc(expSize);
 
     buffer = expBuffer.range(0, size);
@@ -60,7 +60,7 @@ HcclResult CCLBufferManager::CreateCCLExpBuffer(u64 size, DeviceMem &buffer, u64
     HCCL_RUN_INFO("[HCCL_TRACE][CreateCCLbuffer]Create ccl buffer success. buffer ptr[%p], size[%llu], expSize[%llu]",
         buffer.ptr(), buffer.size(), expBuffer.size());
 
-    CHK_RET(Cleanbuffer(static_cast<u8 *>(expBuffer.ptr())  size, CCLBUF_EXP_SIZE));
+    CHK_RET(Cleanbuffer(static_cast<u8 *>(expBuffer.ptr()) + size, CCLBUF_EXP_SIZE));
     return HCCL_SUCCESS;
 }
 
