@@ -5515,8 +5515,13 @@ HcclResult HcclCommunicator::CreateCommAndStreamRes(const std::string &tag, Stre
         HCCL_ERROR("[HcclImplBase][CreateCommAndStreamRes]errNo[0x%016llx],create cclbuff failed",
             HCCL_ERROR_CODE(ret)), ret);
 
-    CHK_RET(cclBufferManager_.GetInCCLbuffer(commInputPtr, commInputSize));
-    CHK_RET(cclBufferManager_.GetOutCCLbuffer(commOutputPtr, commOutputSize));
+    if (Is310P3Common(isHaveCpuRank_, deviceType_)) {
+        CHK_RET(cclBufferManager_.GetInCCLbuffer(commInputPtr, commInputSize));
+        CHK_RET(cclBufferManager_.GetOutCCLbuffer(commOutputPtr, commOutputSize));
+    } else {
+        CHK_RET(cclBufferManager_.GetInCCLExpBuffer(commInputPtr, commInputSize));
+        CHK_RET(cclBufferManager_.GetOutCCLExpBuffer(commOutputPtr, commOutputSize));
+    }
     DeviceMem inputMem = DeviceMem::create(commInputPtr, commInputSize);
     DeviceMem outputMem = DeviceMem::create(commOutputPtr, commOutputSize);
     AlgType algType = AlgType::ALG_DEFAULT;
@@ -5603,6 +5608,7 @@ HcclResult HcclCommunicator::SetCommResource(u64 commBufferSize, void *commInPtr
     combinOpara_.signalInfo.aicpuNotify.rankId = curRankId;
     combinOpara_.rankNum = rankSize;
     combinOpara_.winSize = commBufferSize;
+    HCCL_DEBUG("SetCommResource winSize:%llu.", combinOpara_.winSize);
     combinOpara_.config.deterministic = GetDeterministicConfig();
     combinOpara_.config.notifyWaitTime =
         (GetExternalInputHcclExecTimeoutSet() != HcclExecTimeoutSet::HCCL_EXEC_TIMEOUT_NOT_SET) ?
@@ -5654,6 +5660,9 @@ HcclResult HcclCommunicator::SetCommResource(u64 commBufferSize, void *commInPtr
             combinOpara_.signalInfo.ipcNotifys[i + rankSize * txSigleBase].resId = INVALID_U64;
             combinOpara_.signalInfo.ipcNotifys[i + rankSize * rxSigleBase].resId = INVALID_U64;
         }
+
+        HCCL_DEBUG("SetCommResource windowsIn[%u]:0x%llx.", i, combinOpara_.windowsIn[i]);
+        HCCL_DEBUG("SetCommResource windowsOut[%u]:0x%llx.", i, combinOpara_.windowsOut[i]);
 
         combinOpara_.signalInfo.ipcNotifys[i].rankId = i;
         combinOpara_.signalInfo.ipcNotifys[i + rankSize].rankId = i;

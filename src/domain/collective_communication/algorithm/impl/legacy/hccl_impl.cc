@@ -633,8 +633,15 @@ HcclResult hcclImpl::CreateComm(const std::string &tag, DeviceMem &inputMem, Dev
     commInfo.reset(new (std::nothrow) CommInfo);
     CHK_SMART_PTR_NULL(commInfo);
 
-    DeviceMem inputMemComm = cclBufferManager_.GetCommRegMem(inputMem, MemAttr::IN_CCL_BUFFER, aivMode);
-    DeviceMem outputMemComm = cclBufferManager_.GetCommRegMem(outputMem, MemAttr::OUT_CCL_BUFFER, aivMode);
+    DeviceMem inputMemComm;
+    DeviceMem outputMemComm;
+    if (Is310P3Common(isHaveCpuRank_, deviceType_)) {
+        inputMemComm = cclBufferManager_.GetCommRegMem(inputMem, MemAttr::IN_CCL_BUFFER, aivMode);
+        outputMemComm = cclBufferManager_.GetCommRegMem(outputMem, MemAttr::OUT_CCL_BUFFER, aivMode);
+    } else {
+        inputMemComm = cclBufferManager_.GetCommRegExpMem(inputMem, MemAttr::IN_CCL_BUFFER, aivMode);
+        outputMemComm = cclBufferManager_.GetCommRegExpMem(outputMem, MemAttr::OUT_CCL_BUFFER, aivMode);
+    }
 
     if (isP2p) {
         CHK_RET(CreateP2pComm(tag, *commInfo, inputMemComm, root));
