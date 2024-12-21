@@ -248,11 +248,11 @@ HcclResult AlignedAllGatherDoubleRing::RunAllStreams(const u32 step, const u32 r
     CHK_RET(PrepareRunMainStream(ALIGNED_MAIN_RING_INDEX, mainStream, mainPreLink, mainNextLink));
     CHK_RET(PrepareRunMainStream(ALIGNED_SUB_RING_INDEX, subStream, subPreLink, subNextLink));
 
-    CHK_RET(mainPreLink->TxAck(mainStream));
-    CHK_RET(subPreLink->TxAck(subStream));
+    CHK_RET(mainNextLink->TxAck(mainStream));
+    CHK_RET(subNextLink->TxAck(subStream));
 
-    CHK_RET(mainNextLink->RxAck(mainStream));
-    CHK_RET(subNextLink->RxAck(subStream));
+    CHK_RET(mainPreLink->RxAck(mainStream));
+    CHK_RET(subPreLink->RxAck(subStream));
     u32 sliceSize = multRingsSlices_[ALIGNED_MAIN_RING_INDEX].size() / rankSize;
     for (u32 memIdx = 0; memIdx < sliceSize; memIdx++) {
         CHK_RET(RxAsyncMemcpy(step, ALIGNED_SUB_RING_INDEX, subRxMems[memIdx], subStream, subPreLink));
@@ -260,11 +260,11 @@ HcclResult AlignedAllGatherDoubleRing::RunAllStreams(const u32 step, const u32 r
         CHK_RET(LocalMemcpy(ALIGNED_SUB_RING_INDEX, subLocalSrcMems[memIdx], subLocalDstMems[memIdx]));
         CHK_RET(RxAsyncMemcpy(step, ALIGNED_MAIN_RING_INDEX, mainRxMems[memIdx], mainStream, mainPreLink));
     }
-    CHK_RET(mainNextLink->TxDataSignal(mainStream));
-    CHK_RET(subNextLink->TxDataSignal(subStream));
+    CHK_RET(mainPreLink->TxDataSignal(mainStream));
+    CHK_RET(subPreLink->TxDataSignal(subStream));
 
-    CHK_RET(mainPreLink->RxDataSignal(mainStream));
-    CHK_RET(subPreLink->RxDataSignal(subStream));
+    CHK_RET(mainNextLink->RxDataSignal(mainStream));
+    CHK_RET(subNextLink->RxDataSignal(subStream));
     return HCCL_SUCCESS;
 }
 

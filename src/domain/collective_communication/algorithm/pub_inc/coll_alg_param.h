@@ -48,6 +48,12 @@ enum DeviceMode {
     AICPU = 1
 };
 
+enum class TransportStatus {
+    INIT,
+    READY,
+    STOP
+};
+
 struct TransportRequest {
     bool isValid = false;
     RankId localUserRank = 0;
@@ -60,6 +66,7 @@ struct TransportRequest {
 struct SingleSubCommTransport {
     std::vector<TransportRequest> transportRequests;
     std::vector<LINK> links;
+    std::vector<TransportStatus> status; // 代表该transport是否ready, stop后为stop, 建链后为ready
     u64 taskNum = 0;
     std::map<u32, u32> userRank2subCommRank;
     std::map<u32, u32> subCommRank2UserRank;
@@ -101,7 +108,8 @@ struct AlgResourceResponse {
     std::vector<std::shared_ptr<LocalNotify> > notifiesS2M;  // 大小等同于slaveStreams
     std::vector<std::shared_ptr<LocalNotify> > notifiesDevM2S;  // 大小等同于slaveStreams
     std::vector<std::shared_ptr<LocalNotify> > notifiesDevS2M;  // 大小等同于slaveStreams
-    OpCommTransport opTransportResponse;
+    OpCommTransport opTransportResponse; // 默认的Transport资源
+    OpCommTransport opTransportResponseBackUp;  // Transport备资源 (借轨场景使用)
     std::vector<std::shared_ptr<ThreadManage>> threadManage;
 };
 
@@ -110,6 +118,20 @@ enum class BatchSendRecvCurMode {
     RECV = 1,
     SEND_RECV = 2,
     SEND_RECV_RESERVED
+};
+
+// InplaceSupportRetry算法枚举
+enum class InplaceSupportRetryStatus {
+    AG_BD_CASE = 0,
+    RETRY_1_ALLOW_NO_DMA_REDUCE_CASE1 = 1, // executor需要成非DMA削减模式
+    RETRY_0_NOT_ALLOW_NO_DMA_REDUCE_CASE1 = 2,
+    ALWAYS_NO_DMA_REDUCE = 3,
+    RETRY_1_ALLOW_NO_DMA_REDUCE_CASE2 = 4, // executor需要成非DMA削减模式
+    RETRY_0_NOT_ALLOW_NO_DMA_REDUCE_CASE2 = 5,
+    UNKONWN_EXECUTOR = 6,
+    USER_LARGER_THAN_CCL = 7,
+    NOT_BASIC_OP_CASE = 8,
+    INPLACE_STATUS_END
 };
 
 struct OpParam {
@@ -151,8 +173,7 @@ struct OpParam {
     HcclCMDType opType = HcclCMDType::HCCL_CMD_INVALID;
     bool inplaceSupportRetry = false;
     bool retryEnable = false;
-    u8 isInplaceStatus = 0;
-    u8 inPlaceSupportRetryStatus = 0;
+    InplaceSupportRetryStatus inPlaceSupportRetryStatus = InplaceSupportRetryStatus::INPLACE_STATUS_END;
     bool isInplacePreSync = false;
     bool isPostSync = false;
     u32 index = 0;

@@ -120,6 +120,10 @@ HcclResult TopoinfoRanktablePartition::TransformRankInfo(const RankTable_t &clus
         !rankInfo.deviceInfo.deviceIp[0].IsInvalid()) {
         perRankJson[PROP_DEV_IP] = std::string(rankInfo.deviceInfo.deviceIp[0].GetReadableIP());
     }
+    if (clusterInfo.nicDeploy == NICDeployment::NIC_DEPLOYMENT_DEVICE &&
+        rankInfo.deviceInfo.backupDeviceIp.size() != 0 && !rankInfo.deviceInfo.backupDeviceIp[0].IsInvalid()) {
+        perRankJson[PROP_BACKUP_DEV_IP] = std::string(rankInfo.deviceInfo.backupDeviceIp[0].GetReadableIP());
+    }
     return HCCL_SUCCESS;
 }
 

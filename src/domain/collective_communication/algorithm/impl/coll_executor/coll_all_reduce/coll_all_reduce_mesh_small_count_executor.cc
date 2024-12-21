@@ -159,7 +159,7 @@ HcclResult CollAllReduceMeshSmallCountExecutor::KernelRun(const OpParam &param, 
     if (!CalcScratchMemFlag(totalSize_)) {
         execMem.scratchMem = execMem.outputMem;
     }
-
+    
     CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0 + 1));
     SubCommInfo outerCommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
 

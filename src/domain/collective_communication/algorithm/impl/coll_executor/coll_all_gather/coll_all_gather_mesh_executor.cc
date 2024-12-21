@@ -63,7 +63,8 @@ HcclResult CollAllGatherMeshExecutor::CalcLevel0CommInfo(TransportMemType inputT
 
 u64 CollAllGatherMeshExecutor::CalcLoopMaxCount(const u64 cclBuffSize, const u32 unitSize)
 {
-    u64 maxCountPerLoop = cclBuffSize / (topoAttr_.userRankSize * unitSize);
+    u64 maxCountPerLoop = cclBuffSize / topoAttr_.userRankSize / HCCL_MIN_SLICE_ALIGN
+        * HCCL_MIN_SLICE_ALIGN / unitSize;
     return maxCountPerLoop;
 }
 

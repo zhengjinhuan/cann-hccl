@@ -19,7 +19,8 @@ public:
     explicit SendReceive(const HcclDispatcher dispatcher,
                          const std::shared_ptr<Transport>& link,
                          const u32 peerRank = INVALID_VALUE_RANKID,
-                         const u64 chunkNum = HCCL_CHUNK_SIZE);
+                         const u64 chunkNum = HCCL_CHUNK_SIZE,
+                         bool retryEnable = false);
 
     ~SendReceive() override;
 
@@ -58,6 +59,8 @@ private:
     const u64 chunkSize_;  /** 单次操作的最大buffer size(字节) */
 
     // u32 srTag_;               /** send receive使用的标签 */
+
+    bool retryEnable_;    /** 判断重执行场景是否开启 */
 };
 } // namespace hccl
 

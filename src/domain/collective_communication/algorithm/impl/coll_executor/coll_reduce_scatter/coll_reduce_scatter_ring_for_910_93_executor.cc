@@ -126,7 +126,8 @@ HcclResult CollReduceScatterRingFor91093Executor::CalcLevel2CommInfo(TransportMe
 u64 CollReduceScatterRingFor91093Executor::CalcLoopMaxCount(const u32 unitSize)
 {
     // 中转内存单次最多能够接受的output count，放开ranksize限制
-    u64 maxCountPerLoop = inCCLbufferSize_ / (topoAttr_.userRankSize * unitSize);
+    u64 maxCountPerLoop = inCCLbufferSize_ / topoAttr_.userRankSize / HCCL_MIN_SLICE_ALIGN
+        * HCCL_MIN_SLICE_ALIGN / unitSize;
     return maxCountPerLoop;
 }
 
@@ -136,9 +137,6 @@ bool CollReduceScatterRingFor91093Executor::IsHugeData(const u64 curSize, OpPara
     CHK_RET(CheckCommSize(COMM_LEVEL2, COMM_INDEX_0 + 1));
     SubCommInfo level2CommInfo = GetSubCommInfo(COMM_LEVEL2, COMM_INDEX_0);
     u32 level2RankSize = level2CommInfo.localRankSize;
-    if (GetExternalInputQpsPerConnection() != HCCL_QPS_PER_CONNECTION_DEFAULT && level2RankSize > 1) {
-        return true;
-    }
     const u64 TBE_REDUCE_MAX_COUNT = INT32_MAX;
 
     u64 curCount = curSize / SIZE_TABLE[param->DataDes.dataType];
@@ -162,7 +160,7 @@ HcclResult CollReduceScatterRingFor91093Executor::RunIntraSeverReduceScatter(
     const u64 count, const HcclDataType &dataType, const HcclReduceOp &reductionOp,
     const std::vector<std::vector<Slice>> &multRingsSliceZero, const Stream &stream, s32 profStage,
     const u64 baseOffset, const HcomCollOpInfo *opInfo,
-    const std::vector<std::vector<Slice>> &multRingsUserMemSlice, const bool retryEnable)
+    const std::vector<std::vector<Slice>> &multRingsUserMemSlice, const bool disableDMAReduce)
 {
     CHK_RET(MultiRingReduceScatter(tag, inputMem, outputMem, count, dataType, reductionOp,
         multRingsSliceZero, stream, profStage, baseOffset, opInfo, multRingsUserMemSlice));
@@ -289,10 +287,12 @@ HcclResult CollReduceScatterRingFor91093Executor::KernelRun(const OpParam &param
     if (DMAReduceFlag_) {
         opInfoPtr = &opInfo;
     }
-
+    bool disableDMAReduce = param.retryEnable &&
+        (param.inPlaceSupportRetryStatus == InplaceSupportRetryStatus::RETRY_1_ALLOW_NO_DMA_REDUCE_CASE1 ||
+        param.inPlaceSupportRetryStatus == InplaceSupportRetryStatus::RETRY_1_ALLOW_NO_DMA_REDUCE_CASE2);
     if (opInfoPtr == nullptr &&
         (!(topoType_ == TopoType::TOPO_TYPE_NP_DOUBLE_RING &&
-        (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB || param.retryEnable)))) {
+        (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB || disableDMAReduce)))) {
         multRingsUserMemSlice = level0DataSegsSlice;
     } else {
         for (u32 ringIndex = 0; ringIndex < level0DataSegsSlice.size(); ringIndex++) {
@@ -302,7 +302,7 @@ HcclResult CollReduceScatterRingFor91093Executor::KernelRun(const OpParam &param
                 tmpSlice.size = cclSlice.size;
                 CHK_PRT_RET(execMem.outputMem.size() == 0,
                     HCCL_ERROR("[CollReduceScatterRingFor91093Executor][KernelRun]cclout memsize[%llu] is zero",
-                    execMem.outputMem.size()), HCCL_E_PARA);              
+                    execMem.outputMem.size()), HCCL_E_PARA);
                 tmpSlice.offset =
                     (cclSlice.offset / execMem.outputMem.size()) * param.DataDes.count * perDataSize +
                     multiStreamSlice[ringIndex][0].offset;
@@ -322,17 +322,17 @@ HcclResult CollReduceScatterRingFor91093Executor::KernelRun(const OpParam &param
             param.root, param.reduceType};
         CHK_RET(RunIntraSeverReduceScatter(param.tag, execMem.inputMem, execMem.scratchMem, execMem.count,
             param.DataDes.dataType, param.reduceType, level0DataSegsSlice,
-            param.stream, PROF_STAGE_1, 0, &graphModeOpInfo, multRingsUserMemSlice, param.retryEnable));
+            param.stream, PROF_STAGE_1, 0, &graphModeOpInfo, multRingsUserMemSlice, disableDMAReduce));
     } else if (opInfoPtr != nullptr && (innerRankSize > 1 || level2RankSize > 1)) {
         HcomCollOpInfo opInfoByReduceScatterDMAreduce = *opInfoPtr;
         opInfoByReduceScatterDMAreduce.outputAddr      = nullptr;
         CHK_RET(RunIntraSeverReduceScatter(param.tag, execMem.inputMem, execMem.scratchMem, execMem.count,
             param.DataDes.dataType, param.reduceType, level0DataSegsSlice,
-            param.stream, PROF_STAGE_1, 0, &opInfoByReduceScatterDMAreduce, multRingsUserMemSlice, param.retryEnable));
+            param.stream, PROF_STAGE_1, 0, &opInfoByReduceScatterDMAreduce, multRingsUserMemSlice, disableDMAReduce));
     } else {
         CHK_RET(RunIntraSeverReduceScatter(param.tag, execMem.inputMem, execMem.scratchMem, execMem.count,
             param.DataDes.dataType, param.reduceType,
-            level0DataSegsSlice, param.stream, PROF_STAGE_1, 0, opInfoPtr, multRingsUserMemSlice, param.retryEnable));
+            level0DataSegsSlice, param.stream, PROF_STAGE_1, 0, opInfoPtr, multRingsUserMemSlice, disableDMAReduce));
     }
     // 对于单server图模式的最后一步需要把数据从ccl input拷贝到ccl output上
     if (innerRankSize == 1 && level2RankSize == 1 && opInfoPtr == nullptr) {
