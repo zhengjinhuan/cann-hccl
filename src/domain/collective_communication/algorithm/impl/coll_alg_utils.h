@@ -26,16 +26,6 @@ constexpr u64 MAX_PIPLINE_SLICE_NUM = 4; // 流水并行算法最大切分次数
 constexpr u64 MIN_PIPLINE_SLICE_NUM = 2; // 流水并行算法最小切分次数
 constexpr u64 TINY_MEM_SIZE = 2 * 1024 * 1024; // AlltoAll算子的tinyMem size
 
-constexpr u8 INPLACE_SUPPORT_RETRY_STATUS_ZERO = 0;
-constexpr u8 INPLACE_SUPPORT_RETRY_STATUS_ONE = 1;
-constexpr u8 INPLACE_SUPPORT_RETRY_STATUS_TWO = 2;
-constexpr u8 INPLACE_SUPPORT_RETRY_STATUS_THREE = 3;
-constexpr u8 INPLACE_SUPPORT_RETRY_STATUS_FOUR = 4;
-constexpr u8 INPLACE_SUPPORT_RETRY_STATUS_FIVE = 5;
-constexpr u8 INPLACE_SUPPORT_RETRY_STATUS_SIX = 6;
-constexpr u8 INPLACE_SUPPORT_RETRY_STATUS_SEVEN = 7;
-constexpr u8 INPLACE_SUPPORT_RETRY_STATUS_EIGHT = 8;
-
 AlgTypeLevel0 GetLevel0AlgType(const AlgType algType);
 AlgTypeLevel1 GetLevel1AlgType(const AlgType algType);
 AlgTypeLevel2 GetLevel2AlgType(const AlgType algType);
@@ -69,7 +59,15 @@ bool IsInputOutPtrNotNullPtr(const OpParam &param, u8 &isInplaceStatus);
 u32 InplaceDataUnitSize(const HcclCMDType &opType, const OpParam &param);
 bool IsHcclOpInplace(const HcclCMDType &opType, const OpParam &param, u32 userRank, u32 userRankSize,
     u8 &isInplaceStatus);
-
+bool CheckUserInMemNotLargerThanCCLInMem(const HcclCMDType &opType, OpParam &param,
+    u64 commInputSize, u32 userRankSize);
+bool ExecutorOnlySupportDMAReduce(const std::string& algName);
+bool ExecutorCanSupportDMAReduce(const std::string& algName);
+bool ExecutorNoSupportDMAReduce(const std::string& algName);
+bool ExecutorSupportInPlace(OpParam &param, const std::string& algName,
+    InplaceSupportRetryStatus &inPlaceSupportRetryStatus);
+bool FitRetryConditionforInPlaceOp(const HcclCMDType &opType, OpParam &param, const std::string& algName,
+    u64 commInputSize, u32 userRankSize, InplaceSupportRetryStatus &inPlaceSupportRetryStatus);
 std::string AlgTypeToStr(const AlgType algType);
 bool Is310P3Common(bool isHaveCpuRank, DevType deviceType);
 u64 CalculatePiplineSliceNum(HcclCMDType opType, u64 dataSize, AlgType algType, DevType deviceType,

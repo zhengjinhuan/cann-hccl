@@ -30,8 +30,8 @@ HcclResult BcastRecursiveHalvingDoubling::RunAsync(const u32 rank, const u32 ran
     CHK_PRT_RET(!inputMem_, HCCL_ERROR("[BcastRecursiveHalvingDoubling][RunAsync]rank[%u] run_async inputmem is null",
         rank), HCCL_E_PTR);
 
-    HCCL_INFO("BcastRecursiveHalvingDoubling run: rank[%u] rootRank[%u] totalrank[%u] \
-        inputMem[%p] outputMem[%p] count[%llu]", \
+    HCCL_INFO("BcastRecursiveHalvingDoubling run: rank[%u] rootRank[%u] totalrank[%u]"\
+        " inputMem[%p] outputMem[%p] count[%llu]", \
               rank, root_, rankSize, inputMem_.ptr(), outputMem_.ptr(), count_);
 
     if (rankSize == 1) {

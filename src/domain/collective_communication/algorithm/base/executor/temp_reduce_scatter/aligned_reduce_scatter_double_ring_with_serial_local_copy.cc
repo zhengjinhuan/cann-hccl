@@ -65,7 +65,7 @@ HcclResult AlignedReduceScatterDoubleRingWithSerialLocalCopy::MemcpyInitSlices(
         CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dstInit, srcInit, stream_));
         CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dstSubInit, srcSubInit, stream_));
     } else {
-        if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB && (!retryEnable_)) {
+        if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB && (!disableDMAReduce_)) {
             CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dstInit, srcInit, subStreams_[0]));
             CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dstSubInit, srcSubInit, subStreams_[1]));
         } else {
@@ -122,7 +122,7 @@ HcclResult AlignedReduceScatterDoubleRingWithSerialLocalCopy::LocalMemcpy(
 {
     // 先调通单算子模式
     // 通过校验流数判断是单算子模式还是图模式
-    if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB && (!retryEnable_)) {
+    if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB && (!disableDMAReduce_)) {
         if (ringIndex == 0) {
             CHK_RET(LocalNotify::Post(subStreams_[ringIndex + 1], dispatcher_, mainSignals_[ringIndex + 1], profilerInput_.stage));
             CHK_RET(LocalNotify::Wait(subStreams_[ringIndex + 1], dispatcher_, subSignals_[ringIndex + 1], profilerInput_.stage));
@@ -181,7 +181,7 @@ HcclResult AlignedReduceScatterDoubleRingWithSerialLocalCopy::PreSync(const u32 
 {
     HCCL_DEBUG("[AlignedReduceScatterDoubleRingWithSerialLocalCopy] PreSync starts");
     if (ringIndex == 1) {
-        if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB && (!retryEnable_)) {
+        if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB && (!disableDMAReduce_)) {
             CHK_RET(LocalNotify::Wait(stream_, dispatcher_, mainSignals_[0], profilerInput_.stage));
             CHK_RET(LocalNotify::Wait(stream_, dispatcher_, mainSignals_[1], profilerInput_.stage));
             CHK_RET(ExecutorBase::ExecEmptyTask(inputMem_, outputMem_, stream_, dispatcher_));
@@ -222,10 +222,10 @@ HcclResult AlignedReduceScatterDoubleRingWithSerialLocalCopy::RunAllStreams(cons
     HCCL_DEBUG("Reduce: step[%u] ring[%u], src rank[%u] starts to send slice to dst rank[%u]",
         step, ALIGNED_SUB_RING_INDEX, subPreLink->GetRemoteRank(), subNextLink->GetRemoteRank());
 
-    CHK_RET(mainPreLink->TxAck(mainStream));
-    CHK_RET(mainNextLink->RxAck(mainStream));
-    CHK_RET(subPreLink->TxAck(subStream));
-    CHK_RET(subNextLink->RxAck(subStream));
+    CHK_RET(mainNextLink->TxAck(mainStream));
+    CHK_RET(mainPreLink->RxAck(mainStream));
+    CHK_RET(subNextLink->TxAck(subStream));
+    CHK_RET(subPreLink->RxAck(subStream));
 
     u32 sliceSize = multRingsSlices_[ALIGNED_MAIN_RING_INDEX].size() / rankSize;
     for (u32 memIdx = 0; memIdx < sliceSize; memIdx++) {
@@ -233,10 +233,10 @@ HcclResult AlignedReduceScatterDoubleRingWithSerialLocalCopy::RunAllStreams(cons
         CHK_RET(ReducerRun(ALIGNED_SUB_RING_INDEX, dispatcher_, subPreLink, subRxReduceMems[memIdx], subStream));
         CHK_RET(LocalMemcpy(step, rankSize, ALIGNED_SUB_RING_INDEX, subLocalSrcMems[memIdx], subLocalDstMems[memIdx]));
     }
-    CHK_RET(mainNextLink->TxDataSignal(mainStream));
-    CHK_RET(mainPreLink->RxDataSignal(mainStream));
-    CHK_RET(subNextLink->TxDataSignal(subStream));
-    CHK_RET(subPreLink->RxDataSignal(subStream));
+    CHK_RET(mainPreLink->TxDataSignal(mainStream));
+    CHK_RET(mainNextLink->RxDataSignal(mainStream));
+    CHK_RET(subPreLink->TxDataSignal(subStream));
+    CHK_RET(subNextLink->RxDataSignal(subStream));
     return HCCL_SUCCESS;
 }
 
@@ -313,15 +313,17 @@ HcclResult AlignedReduceScatterDoubleRingWithSerialLocalCopy::GetActiveSubstream
     activeSubstreamNum = subStreams_.size();
     if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB) {
         if (subStreams_.size() <= 2) {
-            HCCL_ERROR("[AlignedReduceScatterDoubleRing][GetActiveSubstreamNum]subStreams_.size()[%zu] <= 2",
+            HCCL_ERROR("[GetActiveSubstreamNum]subStreams_.size()[%zu] <= 2",
                 subStreams_.size());
             return HCCL_E_PARA;
         }
-        if (retryEnable_) {
+        if (disableDMAReduce_) {
             activeSubstreamNum = subStreams_.size() - 2;
         } else {
             activeSubstreamNum = subStreams_.size() - 1;
         }
+        HCCL_DEBUG("[AlignedReduceScatterDoubleRingWithSerialLocalCopy] disableDMAReduce_[%d], activeSubstreamNum[%u]",
+            disableDMAReduce_, activeSubstreamNum);
     }
     return HCCL_SUCCESS;
 }

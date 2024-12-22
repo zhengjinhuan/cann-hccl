@@ -46,10 +46,6 @@ HcclResult CollScatterExecutor::CalcTransportMemType(TransportMemType &inputType
 
 bool CollScatterExecutor::IsHugeData(u64 curSize)
 {
-    if (GetExternalInputQpsPerConnection() != HCCL_QPS_PER_CONNECTION_DEFAULT) {
-        return true;
-    }
-
     bool hugeData = curSize * topoAttr_.userRankSize / HCCL_INTERNODE_MAX_DATA_RATE > RDMA_SEND_MAX_SIZE ||
         curSize > SDMA_SEND_MAX_SIZE;
     return hugeData;
@@ -73,8 +69,9 @@ HcclResult CollScatterExecutor::RunLoop(OpParam &param, AlgResourceResponse &alg
     auto inCCLbuffer = algRes.cclInputMem;
     auto outCCLbuffer = algRes.cclOutputMem;
 
-    u64 maxCountPerLoop = inCCLbuffer.size() / (topoAttr_.userRankSize * unitSize); // 中转内存单次最多能够接受的output count
-
+    // 中转内存单次最多能够接受的output count
+    u64 maxCountPerLoop = inCCLbuffer.size() / topoAttr_.userRankSize / HCCL_MIN_SLICE_ALIGN
+        * HCCL_MIN_SLICE_ALIGN / unitSize;
     HCCL_DEBUG("[CollScatterExecutor][RunLoop]tag[%s], userRankSize is [%u], root is [%u], "
                "maxCountPerLoop is [%llu], totalRecvCount is [%llu]",
         tag_.c_str(), topoAttr_.userRankSize, root, maxCountPerLoop, totalRecvCount);

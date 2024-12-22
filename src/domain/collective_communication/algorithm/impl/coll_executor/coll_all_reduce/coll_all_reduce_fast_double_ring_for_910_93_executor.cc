@@ -27,7 +27,7 @@ HcclResult CollAllReduceFastDoubleRingFor91093Executor::DoubleRingReduceScatter(
     DeviceMem inputMem, DeviceMem outputMem, const u64 count, const HcclDataType dataType,
     const HcclReduceOp reductionOp, const std::vector<std::vector<Slice>> multRingsSliceZero, Stream stream,
     s32 profStage, const u64 baseOffset, const HcomCollOpInfo *opInfo,
-    const std::vector<std::vector<Slice>> multRingsUserMemSlice, const bool retryEnable)
+    const std::vector<std::vector<Slice>> multRingsUserMemSlice, const bool disableDMAReduce)
 {
     (void)tag;
     HCCL_INFO("[CollAllReduceFastDoubleRingFor91093Executor][DoubleRingReduceScatter] DoubleRingReduceScatter starts");
@@ -55,7 +55,7 @@ HcclResult CollAllReduceFastDoubleRingFor91093Executor::DoubleRingReduceScatter(
         algResResp_->notifiesS2M, rankOrders, userMemInputSlicesOfDoubleRing));
     CHK_SMART_PTR_NULL(executor);
     ret = executor->Prepare(inputMem, inputMem, outputMem, count, dataType, stream,
-        multRingsSliceZero, reductionOp, OUTER_BRIDGE_RANK_ID, baseOffset, retryEnable);
+        multRingsSliceZero, reductionOp, OUTER_BRIDGE_RANK_ID, baseOffset, disableDMAReduce);
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollAllReduceFastDoubleRingFor91093Executor][DoubleRingReduceScatter] Double ring "
                    "reduce scatter failed failed,return[%d]", ret), ret);
@@ -138,10 +138,10 @@ HcclResult CollAllReduceFastDoubleRingFor91093Executor::RunIntraSeverReduceScatt
     const u64 count, const HcclDataType &dataType, const HcclReduceOp &reductionOp,
     const std::vector<std::vector<Slice>> &multRingsSliceZero, const Stream &stream, s32 profStage,
     const u64 baseOffset, const HcomCollOpInfo *opInfo,
-    const std::vector<std::vector<Slice>> &multRingsUserMemSlice, const bool retryEnable)
+    const std::vector<std::vector<Slice>> &multRingsUserMemSlice, const bool disableDMAReduce)
 {
     CHK_RET(DoubleRingReduceScatter(tag, inputMem, outputMem, count, dataType, reductionOp,
-        multRingsSliceZero, stream, profStage, baseOffset, opInfo, multRingsUserMemSlice, retryEnable));
+        multRingsSliceZero, stream, profStage, baseOffset, opInfo, multRingsUserMemSlice, disableDMAReduce));
     return HCCL_SUCCESS;
 }
 

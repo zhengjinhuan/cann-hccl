@@ -143,7 +143,7 @@ HcclResult ThreadManage::ExecuteService()
 HcclResult ThreadManage::ThreadExecuteFn()
 {
     //给当前线程添加名字
-    SetThreadName("Hccl_ThreadManage");
+    SetThreadName("Hccl_ThrdManage");
 
     threadId_ = SalGetTid();
     HCCL_INFO("[ThreadManage][ThreadExecuteFn]deviceLogicId_[%d], threadId_[%u]", deviceLogicId_, threadId_);

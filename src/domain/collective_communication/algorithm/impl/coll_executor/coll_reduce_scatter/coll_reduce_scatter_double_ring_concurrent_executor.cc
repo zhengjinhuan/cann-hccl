@@ -59,10 +59,8 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::CalcStreamNum(u32& str
     // DoubleRing只支持910_93场景
     if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
         totalStreamNum = OUTER_PLANE_NUM_IN_NPRING_DOUBLE * STREAM_NUM_FOR_DMAREDUCE_ONE_RING;
-    } else {
+    } else { // 图模式增肌两条用于机内并发的流
         totalStreamNum = OUTER_PLANE_NUM_IN_NPRING_DOUBLE;
-    }
-    if (GetExternalInputEnableRdmaSdmaConcurrent()) {
         totalStreamNum += RDMA_PLANE_NUM_IN_NPRING_DOUBLE;
     }
     streamNum = totalStreamNum - 1;
@@ -109,15 +107,12 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::CalcLevel0CommInfo(Tra
     TransportMemType outputType,
     std::vector<LevelNSubCommTransport>& opTransport)
 {
-    CommParaInfo commParaLevel0(COMM_LEVEL0, CommType::COMM_TAG_RING_INNER);
+    CommParaInfo commParaLevel0(COMM_LEVEL0_ANYPATH_SDMA, CommType::COMM_TAG_RING_INNER);
     commParaLevel0.forceRdma = false;
-    CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0, opTransport[COMM_LEVEL0], inputType, outputType));
-    if (GetExternalInputEnableRdmaSdmaConcurrent()) {
-        CommParaInfo commParaLevel0Rdma(COMM_LEVEL0_RDMA, CommType::COMM_TAG_RING_INNER);
-        commParaLevel0Rdma.forceRdma = true;
-        CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0Rdma, opTransport[COMM_LEVEL0_RDMA],
-            inputType, outputType));
-    }
+    CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0, opTransport[COMM_LEVEL0_ANYPATH_SDMA], inputType, outputType));
+    CommParaInfo commParaLevel0Rdma(COMM_LEVEL0_ANYPATH_RDMA, CommType::COMM_TAG_RING_INNER);
+    commParaLevel0Rdma.forceRdma = true;
+    CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0Rdma, opTransport[COMM_LEVEL0_ANYPATH_RDMA], inputType, outputType));
     return HCCL_SUCCESS;
 }
 
@@ -138,20 +133,13 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::CalcLevel2CommInfo(Tra
 u64 CollReduceScatterDoubleRingConcurrentExecutor::CalcLoopMaxCount(const u32 unitSize)
 {
     // 中转内存单次最多能够接受的output count，放开ranksize限制
-    u64 maxCountPerLoop = inCCLbufferSize_ / (topoAttr_.userRankSize * unitSize);
+    u64 maxCountPerLoop = inCCLbufferSize_ / topoAttr_.userRankSize / HCCL_MIN_SLICE_ALIGN
+        * HCCL_MIN_SLICE_ALIGN / unitSize;
     return maxCountPerLoop;
 }
 
 bool CollReduceScatterDoubleRingConcurrentExecutor::IsHugeData(const u64 curSize, OpParam *param)
 {
-    // 这里如果CheckCommSize返回ERROR，相当于HugeData true，防止GetSubCommInfo越界
-    CHK_RET(CheckCommSize(COMM_LEVEL2, COMM_INDEX_0 + 1));
-    SubCommInfo level2CommInfo = GetSubCommInfo(COMM_LEVEL2, COMM_INDEX_0);
-    u32 level2RankSize = level2CommInfo.localRankSize;
-    if (GetExternalInputQpsPerConnection() != HCCL_QPS_PER_CONNECTION_DEFAULT && level2RankSize > 1) {
-        return true;
-    }
-
     bool hugeData = (curSize * topoAttr_.userRankSize / HCCL_INTERNODE_MAX_DATA_RATE > RDMA_SEND_MAX_SIZE) ||
                    (curSize > SDMA_SEND_MAX_SIZE);
     return hugeData;
@@ -170,15 +158,15 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::KernelRun(const OpPara
     CHK_RET(SalGetDataTypeSize(param.DataDes.dataType, perDataSize));
 
     u32 ringNum = OUTER_PLANE_NUM_IN_NPRING_DOUBLE;
-    CHK_RET(CheckCommSize(COMM_LEVEL0, ringNum));
-    SubCommInfo outerCommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
+    CHK_RET(CheckCommSize(COMM_LEVEL0_ANYPATH_SDMA, ringNum));
+    SubCommInfo outerCommInfo = GetSubCommInfo(COMM_LEVEL0_ANYPATH_SDMA, COMM_INDEX_0);
     u32 sliceNum = outerCommInfo.localRankSize;
     Slice sliceTemp;
     u32 commIndex = outerCommInfo.localRank;
     commIndex = RefreshCommIdx(commIndex, topoAttr_.nicList, topoAttr_.devicePhyId);
 
-    CHK_RET(CheckCommSize(COMM_LEVEL1, commIndex + 1));
-    SubCommInfo innerCommInfo = GetSubCommInfo(COMM_LEVEL1, commIndex);
+    CHK_RET(CheckCommSize(COMM_LEVEL1_ANYPATH_SDMA, commIndex + 1));
+    SubCommInfo innerCommInfo = GetSubCommInfo(COMM_LEVEL1_ANYPATH_SDMA, commIndex);
     CHK_RET(CheckCommSize(COMM_LEVEL2, COMM_INDEX_0 + 1));
     SubCommInfo level2CommInfo = GetSubCommInfo(COMM_LEVEL2, COMM_INDEX_0);
     u32 level2RankSize = level2CommInfo.localRankSize;
@@ -303,7 +291,7 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::KernelRun(const OpPara
     bool isInlineReduce = IsSupportSDMAReduce(execMem.inputMem.ptr(), execMem.scratchMem.ptr(), param.DataDes.dataType,
         param.reduceType);
     useInlineRduce = isInlineReduce && algoAttr_.inlineReduceSwitchOn;
-    multiStreamSlice = ReduceScatterRingSlicePrepare(ringNum, sliceNum, useInlineRduce, execMem.outputMem,
+    multiStreamSlice = AnyPathReduceScatterRingSlicePrepare(ringNum, sliceNum, useInlineRduce, execMem.outputMem,
         dataSegsSlice, param.tag);
     for (u32 ringIndex = 0; ringIndex < multiStreamSlice.size(); ringIndex++) {
         std::vector<Slice> dataSlice;
@@ -333,7 +321,7 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::KernelRun(const OpPara
         for (u32 segsIndex = 0; segsIndex < level0DataSegsSlice[ringIndex].size(); segsIndex++) {
             auto totalSize = level0DataSegsSlice[ringIndex][segsIndex].size;
             auto sdmaSliceOffset = level0DataSegsSlice[ringIndex][segsIndex].offset;
-            auto sdmaSliceSize = ((totalSize <= HCCL_MIN_SLICE_ALIGN_910_93)|| (syncTrans == MAX_SPLIT_VALUE)) ? 
+            auto sdmaSliceSize = ((totalSize <= HCCL_MIN_SLICE_ALIGN_910_93)|| (syncTrans == MAX_SPLIT_VALUE)) ?
                 totalSize : ((syncTrans * totalSize / MAX_SPLIT_VALUE) / HCCL_MIN_SLICE_ALIGN_910_93) *
                 HCCL_MIN_SLICE_ALIGN_910_93;
             Slice sdmaSliceTmp;
@@ -381,7 +369,7 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::KernelRun(const OpPara
                     Slice tmpSlice;
                     tmpSlice.size = mult4RingsSlicetemp[ringIndex][i].size;
                     tmpSlice.offset =
-                        (mult4RingsSlicetemp[tempIndex][i].offset / execMem.outputMem.size()) * param.DataDes.count 
+                        (mult4RingsSlicetemp[tempIndex][i].offset / execMem.outputMem.size()) * param.DataDes.count
                         * perDataSize + multiStreamSlice[tempIndex][0].offset;
                     level1UserMemSlice.push_back(tmpSlice);
                     HCCL_DEBUG("rank[%u], ringIndex[%u], tmpSlice.offset=[%llu], size=[%llu]",
@@ -414,7 +402,7 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::KernelRun(const OpPara
 
         // 计算slice
         u32 level0ServerIndex = 0;
-        HcclResult ret = GetRankByUserRank(COMM_LEVEL0, COMM_INDEX_0, topoAttr_.userRank, level0ServerIndex);
+        HcclResult ret = GetRankByUserRank(COMM_LEVEL0_ANYPATH_SDMA, COMM_INDEX_0, topoAttr_.userRank, level0ServerIndex);
 
         CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[CollReduceScatterDoubleRingConcurrentExecutor][KernelRun] "
             "Get Rank[%u] by User Rank[%u] from CommOuter[%u] Failed!", level0ServerIndex, topoAttr_.userRank,
@@ -424,7 +412,7 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::KernelRun(const OpPara
         for (u32 i = 0; i < innerRankSize; i++) {
             sliceTemp.size = execMem.outputMem.size();
             u32 level1UserRank;
-            CHK_RET(GetUserRankByRank(COMM_LEVEL1, commIndex, i, level1UserRank));
+            CHK_RET(GetUserRankByRank(COMM_LEVEL1_ANYPATH_SDMA, commIndex, i, level1UserRank));
             sliceTemp.offset = level1UserRank * execMem.outputMem.size();
             level1DataSegsSlice.push_back(sliceTemp);
             HCCL_DEBUG("rank[%u], level1DataSegsSlice[%u].offset=%llu, size=[%llu]", topoAttr_.userRank, i,
@@ -435,7 +423,6 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::KernelRun(const OpPara
             syncTrans1 = MAX_SPLIT_VALUE;
         }
 
-        // 基于2环数据切分SDMA+ROH; bool = true表示SDMA
         std::vector<std::pair<bool, std::vector<Slice>>> innerMultSlice;
         innerMultSlice.resize(RDMA_PLANE_NUM_IN_NPRING_DOUBLE);
         std::vector<Slice> sdmaSlice;
@@ -444,7 +431,7 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::KernelRun(const OpPara
         {
             auto totalSize = level1DataSegsSlice[segsIndex].size;
             auto sdmaSliceOffset = level1DataSegsSlice[segsIndex].offset;
-            auto sdmaSliceSize = ((totalSize <= HCCL_MIN_SLICE_ALIGN_910_93) || (syncTrans1 == MAX_SPLIT_VALUE)) ? 
+            auto sdmaSliceSize = ((totalSize <= HCCL_MIN_SLICE_ALIGN_910_93) || (syncTrans1 == MAX_SPLIT_VALUE)) ?
                 totalSize :
                 ((syncTrans1 * totalSize / MAX_SPLIT_VALUE) / HCCL_MIN_SLICE_ALIGN_910_93) * HCCL_MIN_SLICE_ALIGN_910_93;
             Slice sdmaSliceTmp;
@@ -467,8 +454,8 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::KernelRun(const OpPara
         }
 
         u32 commPlaneNum = innerMultSlice.size();
-        CHK_RET(CheckCommSize(COMM_LEVEL1_RDMA, commIndex + 1));
-        SubCommInfo innerRdmaCommInfo = GetSubCommInfo(COMM_LEVEL1_RDMA, commIndex);
+        CHK_RET(CheckCommSize(COMM_LEVEL1_ANYPATH_RDMA, commIndex + 1));
+        SubCommInfo innerRdmaCommInfo = GetSubCommInfo(COMM_LEVEL1_ANYPATH_RDMA, commIndex);
         for (u32 planeIndex = 0; planeIndex < commPlaneNum; planeIndex++) {
             std::vector<Slice> singleSlice = innerMultSlice[planeIndex].second;
             SubCommInfo level1CommInfo = innerMultSlice[planeIndex].first ? innerCommInfo : innerRdmaCommInfo;
@@ -508,7 +495,7 @@ HcclResult CollReduceScatterDoubleRingConcurrentExecutor::KernelRun(const OpPara
                             HCCL_ERROR("[collAllGather]level1 stream[%u] record failed", planeIndex), ret);
             } else {
                 HCCL_INFO("level1CommInfo planeIndex step 1");
-                CHK_RET(innerExecutor->Prepare(execMem.inputMem, execMem.inputMem, execMem.scratchMem, 
+                CHK_RET(innerExecutor->Prepare(execMem.inputMem, execMem.inputMem, execMem.scratchMem,
                         execMem.count, param.DataDes.dataType, param.stream,
                         param.reduceType, OUTER_BRIDGE_RANK_ID, singleSlice));
                 CHK_RET(innerExecutor->RegisterProfiler(

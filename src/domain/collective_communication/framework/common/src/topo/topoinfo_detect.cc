@@ -60,7 +60,7 @@ void TopoInfoDetect::SetupTopoExchangeServer(s32 devicePhysicID, s32 deviceLogic
     bool isMasterInfo)
 {
     //给当前线程添加名字
-    SetThreadName("Hccl_TopoInfoDetect");
+    SetThreadName("Hccl_TopoDetect");
 
     HcclResult ret = hrtSetDevice(deviceLogicID);
     if (ret != HCCL_SUCCESS) {
@@ -564,19 +564,20 @@ HcclResult TopoInfoDetect::GenerateLocalRankInfo(u32 rankSize, u32 rankID, HcclB
         // 此处不知道拓扑形态，无法判断是否需要backupIp，只能从硬件类型和重执行开关判断一下
         bool useSuperPodMode = false;
         CHK_RET(IsSuperPodMode(useSuperPodMode));
-        if (useSuperPodMode && GetExternalInputInterSuperPodRetryEnable()) {
+        if (useSuperPodMode && GetExternalInputHcclAicpuUnfold() && GetExternalInputInterSuperPodRetryEnable()) {
             std::vector<std::vector<HcclIpAddress>> chipDeviceIPs;
             CHK_RET(hrtRaGetDeviceAllNicIP(chipDeviceIPs));
             if (chipDeviceIPs.size() != 2U) {
-                // 910A3场景下一个chip上有两组deviceIP
-                HCCL_RUN_INFO("[TopoInfoDetect][GenerateLocalRankInfo]Fail to load backup device ip!");
+                // 910A3场景一个chip上有两组deviceIP
+                HCCL_RUN_WARNING("[TopoInfoDetect][GenerateLocalRankInfo]Fail to load backup device ip!"
+                    "Please check the driver version!");
             } else {
                 // 取到一组backup ip，按照devPhyId排序，ipv4在前，ipv6在后，每个网卡的ip顺序一一对应
                 // 取其中对端网卡的ip作为备用网卡ip
                 u32 ipIdex = 1U - (localRankInfo.devicePhysicID % 2U);
                 CHK_RET(FilterDevIPs(chipDeviceIPs[ipIdex], localRankInfo.backupDeviceIP));
                 HCCL_INFO("[TopoInfoDetect][GenerateLocalRankInfo]devicePhysicID[%u], backupDeviceIP[0]:[%s]",
-                    localRankInfo.devicePhysicID, localRankInfo.backupDeviceIP[0].GetReadableIP());
+                    localRankInfo.devicePhysicID, localRankInfo.backupDeviceIP[0].GetReadableAddress());
             }
         }
     }
@@ -667,6 +668,10 @@ HcclResult TopoInfoDetect::TransformDeviceList(const RankTable_t &clusterInfo,
             if (clusterInfo.nicDeploy == NICDeployment::NIC_DEPLOYMENT_DEVICE && it->deviceInfo.deviceIp.size() != 0 &&
                 !it->deviceInfo.deviceIp[0].IsInvalid()) {
                 perDeviceJson[PROP_DEV_IP] = std::string(it->deviceInfo.deviceIp[0].GetReadableIP());
+            }
+            if (clusterInfo.nicDeploy == NICDeployment::NIC_DEPLOYMENT_DEVICE &&
+                it->deviceInfo.backupDeviceIp.size() != 0 && !it->deviceInfo.backupDeviceIp[0].IsInvalid()) {
+                perDeviceJson[PROP_BACKUP_DEV_IP] = std::string(it->deviceInfo.backupDeviceIp[0].GetReadableIP());
             }
             if (!it->hostIp.IsInvalid()) {
                 perServerJson[PROP_HOST_IP] = std::string(it->hostIp.GetReadableIP());

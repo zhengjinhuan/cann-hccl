@@ -62,7 +62,8 @@ HcclResult CollAllGatherMeshOpbaseExecutor::CalcLevel0CommInfo(TransportMemType 
 
 u64 CollAllGatherMeshOpbaseExecutor::CalcLoopMaxCount(const u64 cclBuffSize, const u32 unitSize)
 {
-    u64 maxCountPerLoop = (cclBuffSize - HCCL_MIN_SLICE_ALIGN_910B) / unitSize;
+    u64 maxCountPerLoop = (cclBuffSize - HCCL_MIN_SLICE_ALIGN_910B) / HCCL_MIN_SLICE_ALIGN
+        * HCCL_MIN_SLICE_ALIGN / unitSize;
     return maxCountPerLoop;
 }
 
@@ -70,6 +71,11 @@ bool CollAllGatherMeshOpbaseExecutor::IsHugeData(const u64 curSize)
 {
     bool hugeData = curSize > SDMA_SEND_MAX_SIZE;
     return hugeData;
+}
+
+bool CollAllGatherMeshOpbaseExecutor::IsSmallData(const u64 size)
+{
+    return topoAttr_.deviceType == DevType::DEV_TYPE_910_93;
 }
 
 HcclResult CollAllGatherMeshOpbaseExecutor::KernelRun(const OpParam &param, ExecMem &execMem)
