@@ -198,7 +198,6 @@ HcclResult TopoMatcher::GetIsUsedRdma(const CommParaInfo &commParaInfo, bool &is
                commParaInfo.commType == CommType::COMM_TAG_WHOLE_AHC_BROKE ||
                commParaInfo.commType == CommType::COMM_TAG_ASYMMETRIC_HIERARCHICAL_CONCATENATE ||
                commParaInfo.commType == CommType::COMM_TAG_ASYMMETRIC_HIERARCHICAL_CONCATENATE_BROKE) {
-        // COMM 场景，支持 HCCS 和 ROH 混合链路
         isUsedRdma = false;
         return HCCL_SUCCESS;
     }
@@ -291,9 +290,13 @@ u32 TopoMatcher::GetExternalInputHcclDumpDebug()
     return externalEnable_.dumpDebug;
 }
 
+u32 TopoMatcher::GetExternalInputInterHccsDisable()
+{
+    return externalEnable_.interHccsDisable;
+}
+
 bool CheckRankNeighbors(const std::vector<u32> &nicList)
 {
-    // 组成ROH环路必须偶数个,且2节点不能组成双环？
     if (nicList.size() % 2 != 0 || nicList.size() < HCCL_DEVICE_NUM_FOUR) {
         return false;
     }
@@ -312,7 +315,6 @@ bool CheckRankNeighbors(const std::vector<u32> &nicList)
     return true;
 }
 
-// 适配ROH平面网段隔离，奇数rank互通，偶数rank互通，奇偶不通
 bool TopoMatcher::CheckSdmaWithRohTopo(const std::vector<u32> &nicList, std::vector<u32> &topoList)
 {
     std::vector<u32> tmpNicList(nicList);
@@ -477,12 +479,36 @@ HcclResult TopoMatcher::GetLocalSuperPodRankSize(const u32 userRank, u32& devNum
         }
     }
     if (superPodIdx == INVALID_VALUE_RANKID || rankIdxInPod == INVALID_VALUE_RANKID) {
-        HCCL_ERROR("[GET][GetSubRootForScatter]get rankId in inner failed.");
+        HCCL_ERROR("[GET][GetLocalSuperPodRankSize]get rankId in inner failed.");
         return HCCL_E_PARA;
     }
     devNumInlocalPod = serverAndsuperPodToRank_[1][superPodIdx].size();
     HCCL_DEBUG("[GetLocalSuperPodRankSize] userRank[%u], superPodIdx[%u], rankIdxInPod[%u] devNumInlocalPod[%u]",
         userRank, superPodIdx, rankIdxInPod, devNumInlocalPod);
+    return HCCL_SUCCESS;
+}
+
+HcclResult TopoMatcher::GetLocalServerRankSize(const u32 userRank, u32& devNumInlocalServer, u32& rankIdxInServer)
+{
+    u32 serverIdx = INVALID_VALUE_RANKID;
+    for (u32 i = 0; i < serverAndsuperPodToRank_[0].size(); i++) {
+        std::vector<u32> userRankInServer(serverAndsuperPodToRank_[0][i]);
+        std::sort(userRankInServer.begin(), userRankInServer.end());
+        for (u32 j = 0; j < userRankInServer.size(); j++) {
+            if (userRankInServer[j] == userRank) {
+                serverIdx = i;
+                rankIdxInServer = j;
+                break;
+            }
+        }
+    }
+    if (serverIdx == INVALID_VALUE_RANKID || rankIdxInServer == INVALID_VALUE_RANKID) {
+        HCCL_ERROR("[GET][GetLocalServerRankSize]get rankId in inner failed.");
+        return HCCL_E_PARA;
+    }
+    devNumInlocalServer = serverAndsuperPodToRank_[0][serverIdx].size();
+    HCCL_DEBUG("[GetLocalServerRankSize] userRank[%u], serverIdx[%u], rankIdxInServer[%u] devNumInlocalServer[%u]",
+        userRank, serverIdx, rankIdxInServer, devNumInlocalServer);
     return HCCL_SUCCESS;
 }
 

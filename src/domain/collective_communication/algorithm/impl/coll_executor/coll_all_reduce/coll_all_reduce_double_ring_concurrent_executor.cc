@@ -28,12 +28,11 @@ HcclResult CollAllReduceDoubleRingConcurrentExecutor::CalcStreamNum(u32& streamN
     // DoubleRing只支持910_93场景
     if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
         totalStreamNum = OUTER_PLANE_NUM_IN_NPRING_DOUBLE * STREAM_NUM_FOR_DMAREDUCE_ONE_RING;
-    } else {
+    } else { //图模式增加两条流用于机内并发
         totalStreamNum = OUTER_PLANE_NUM_IN_NPRING_DOUBLE;
-    }
-    if (topoMatcher_->GetExternalInputEnableRdmaSdmaConcurrent()) {
         totalStreamNum += RDMA_PLANE_NUM_IN_NPRING_DOUBLE;
     }
+
     streamNum = totalStreamNum - 1;
     HCCL_INFO("[CollAllReduceDoubleRingConcurrentExecutor][CalcStreamNum] tag[%s] streamNum_[%u]",
         tag_.c_str(), streamNum);
@@ -70,15 +69,13 @@ HcclResult CollAllReduceDoubleRingConcurrentExecutor::CalcLevel0CommInfo(Transpo
     TransportMemType outputType,
     std::vector<LevelNSubCommTransport>& opTransport)
 {
-    CommParaInfo commParaLevel0(COMM_LEVEL0, CommType::COMM_TAG_RING_INNER);
+    CommParaInfo commParaLevel0(COMM_LEVEL0_ANYPATH_SDMA, CommType::COMM_TAG_RING_INNER);
     commParaLevel0.forceRdma = false;
-    CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0, opTransport[COMM_LEVEL0], inputType, outputType));
-    if (topoMatcher_->GetExternalInputEnableRdmaSdmaConcurrent()) {
-        CommParaInfo commParaLevel0Rdma(COMM_LEVEL0_RDMA, CommType::COMM_TAG_RING_INNER);
-        commParaLevel0Rdma.forceRdma = true;
-        CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0Rdma, opTransport[COMM_LEVEL0_RDMA],
-            inputType, outputType));
-    }
+    CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0, opTransport[COMM_LEVEL0_ANYPATH_SDMA], inputType, outputType));
+    CommParaInfo commParaLevel0Rdma(COMM_LEVEL0_ANYPATH_RDMA, CommType::COMM_TAG_RING_INNER);
+    commParaLevel0Rdma.forceRdma = true;
+    CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0Rdma, opTransport[COMM_LEVEL0_ANYPATH_RDMA], inputType, outputType));
+
     return HCCL_SUCCESS;
 }
 
@@ -89,9 +86,6 @@ bool CollAllReduceDoubleRingConcurrentExecutor::IsSmallData(const u64 totalSize,
 
 bool CollAllReduceDoubleRingConcurrentExecutor::IsHugeData(const u64 curSize)
 {
-    if (GetExternalInputQpsPerConnection() != HCCL_QPS_PER_CONNECTION_DEFAULT && topoAttr_.superPodNum > 1) {
-        return true;
-    }
     bool hugeData = curSize / topoAttr_.deviceNumPerAggregation / HCCL_INTERNODE_MAX_DATA_RATE > RDMA_SEND_MAX_SIZE ||
         curSize > SDMA_SEND_MAX_SIZE;
     return hugeData;
@@ -127,17 +121,17 @@ HcclResult CollAllReduceDoubleRingConcurrentExecutor::KernelRun(const OpParam &p
         HCCL_E_PARA);
     std::vector<Slice> dataSegsSlice; // 数据分成ranksize份，每份的起始偏移和大小
     std::vector<std::vector<Slice> > multi2RingsSlice; // 数据基于该rank上环0的偏移
-    std::vector<std::pair<bool, std::vector<Slice>>> multi4RingsSlice; // 基于2环数据切分2环SDMA+2环ROH bool = true表示SDMA
+    std::vector<std::pair<bool, std::vector<Slice>>> multi4RingsSlice;
     u32 ringNum = OUTER_PLANE_NUM_IN_NPRING_DOUBLE;
-    CHK_RET(CheckCommSize(COMM_LEVEL0, ringNum));
-    SubCommInfo outerCommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
+    CHK_RET(CheckCommSize(COMM_LEVEL0_ANYPATH_SDMA, ringNum));
+    SubCommInfo outerCommInfo = GetSubCommInfo(COMM_LEVEL0_ANYPATH_SDMA, COMM_INDEX_0);
     u32 sliceNum = outerCommInfo.localRankSize;
     // 根据数据量计算每个环上数据的偏移和大小
     CHK_RET(ExecutorBase::PrepareSliceData(execMem.count, perDataSize, sliceNum, 0, dataSegsSlice));
 
     /* 三步算法step1：外层 - 节点内 reduce-scatter */
     // 构造ring algorithm对应的reduce-scatter实例
-    multi2RingsSlice = PrepareMultiRingSlice(dataSegsSlice, param.tag, false, topoAttr_.nicList);
+    multi2RingsSlice = AnyPathPrepareMultiRingSlice(dataSegsSlice, param.tag, false, topoAttr_.nicList);
     CHK_PRT_RET(multi2RingsSlice.size() != ringNum, HCCL_ERROR("[CollAllReduceDoubleRingConcurrentExecutor][Run]"\
         "ringNum[%u] != multRingsSliceZero size[%zu]", ringNum, multi2RingsSlice.size()),
         HCCL_E_INTERNAL);
@@ -208,8 +202,8 @@ HcclResult CollAllReduceDoubleRingConcurrentExecutor::KernelRun(const OpParam &p
     if (topoAttr_.superPodNum <= 1) {
         DeviceMem allreduceInput;
         DeviceMem allreduceOutput;
-        CHK_RET(CheckCommSize(COMM_LEVEL1, commIndex + 1));
-        SubCommInfo innerCommInfo = GetSubCommInfo(COMM_LEVEL1, commIndex);
+        CHK_RET(CheckCommSize(COMM_LEVEL1_ANYPATH_SDMA, commIndex + 1));
+        SubCommInfo innerCommInfo = GetSubCommInfo(COMM_LEVEL1_ANYPATH_SDMA, commIndex);
         u32 level1RankSize = innerCommInfo.localRankSize;
         std::vector<std::pair<bool, Slice>> innerMultSlice;
         innerMultSlice.resize(RDMA_PLANE_NUM_IN_NPRING_DOUBLE);
@@ -233,7 +227,7 @@ HcclResult CollAllReduceDoubleRingConcurrentExecutor::KernelRun(const OpParam &p
         for (u32 planeIndex = 0; planeIndex < commPlaneNum; planeIndex++) {
             HcclResult ret = HCCL_SUCCESS;
             Slice dmaSlice = innerMultSlice[planeIndex].second;
-            SubCommInfo innerRdmaCommInfo = GetSubCommInfo(COMM_LEVEL1_RDMA, commIndex);
+            SubCommInfo innerRdmaCommInfo = GetSubCommInfo(COMM_LEVEL1_ANYPATH_RDMA, commIndex);
             SubCommInfo level1CommInfo = innerMultSlice[planeIndex].first ? innerCommInfo : innerRdmaCommInfo;
             allreduceInput = execMem.inputMem.range(dmaSlice.offset, dmaSlice.size);
             CHK_SMART_PTR_NULL(allreduceInput);
@@ -256,8 +250,8 @@ HcclResult CollAllReduceDoubleRingConcurrentExecutor::KernelRun(const OpParam &p
                                         algResResp_->notifiesS2M[planeIndex], PROF_STAGE_1);
                 CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("stream[%u] wait failed", planeIndex), ret);
 
-                CHK_RET(innerExecutor->Prepare(allreduceInput, allreduceOutput, allreduceOutput, SliceCount, 
-                    param.DataDes.dataType, algResResp_->slaveStreams[planeIndex], param.reduceType, 
+                CHK_RET(innerExecutor->Prepare(allreduceInput, allreduceOutput, allreduceOutput, SliceCount,
+                    param.DataDes.dataType, algResResp_->slaveStreams[planeIndex], param.reduceType,
                     OUTER_BRIDGE_RANK_ID, std::vector<Slice>(0), dmaSlice.offset));
 
                 CHK_RET(innerExecutor->RegisterProfiler(
@@ -276,7 +270,7 @@ HcclResult CollAllReduceDoubleRingConcurrentExecutor::KernelRun(const OpParam &p
                     HCCL_ERROR("[collAllReduce]level1 stream[%u] record failed", planeIndex), ret);
             } else {
                 HCCL_INFO("level1CommInfo planeIndex step 1");
-                CHK_RET(innerExecutor->Prepare(allreduceInput, allreduceOutput, allreduceOutput, SliceCount, 
+                CHK_RET(innerExecutor->Prepare(allreduceInput, allreduceOutput, allreduceOutput, SliceCount,
                     param.DataDes.dataType, param.stream, param.reduceType, OUTER_BRIDGE_RANK_ID,
                     std::vector<Slice>(0), dmaSlice.offset));
                 CHK_RET(innerExecutor->RegisterProfiler(
@@ -298,9 +292,9 @@ HcclResult CollAllReduceDoubleRingConcurrentExecutor::KernelRun(const OpParam &p
         HCCL_INFO("allreduce double ring stage1 run success");
     } else {
         // 超节点内做reducescatter
-        CHK_RET(CheckCommSize(COMM_LEVEL1, commIndex + 1));
-        SubCommInfo innerCommInfo = GetSubCommInfo(COMM_LEVEL1, commIndex);
-        SubCommInfo innerZeroCommInfo = GetSubCommInfo(COMM_LEVEL1, COMM_INDEX_0);
+        CHK_RET(CheckCommSize(COMM_LEVEL1_ANYPATH_SDMA, commIndex + 1));
+        SubCommInfo innerCommInfo = GetSubCommInfo(COMM_LEVEL1_ANYPATH_SDMA, commIndex);
+        SubCommInfo innerZeroCommInfo = GetSubCommInfo(COMM_LEVEL1_ANYPATH_SDMA, COMM_INDEX_0);
         u32 sliceNum = innerZeroCommInfo.localRankSize;
         // 根据数据量计算每个环上数据的偏移和大小
         CHK_RET(ExecutorBase::PrepareSliceData(hdCount, perDataSize, sliceNum, 0, dataSegsSlice));

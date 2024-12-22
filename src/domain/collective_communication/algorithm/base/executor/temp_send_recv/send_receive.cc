@@ -15,11 +15,13 @@ SendReceive::SendReceive(
     const HcclDispatcher dispatcher,
     const std::shared_ptr<Transport> &link,
     const u32 peerRank,
-    const u64 chunkNum)
+    const u64 chunkNum,
+    bool retryEnable)
     : ExecutorBase(dispatcher),
       transLink_(link),
       peerRank_(peerRank),
-      chunkSize_(chunkNum)
+      chunkSize_(chunkNum),
+      retryEnable_(retryEnable)
 {
 }
 

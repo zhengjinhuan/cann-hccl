@@ -1283,23 +1283,23 @@ HcclResult hcclImpl::AddSubStreamToProfiling(const std::string &tag, HcclCMDType
 HcclResult hcclImpl::RegisterToHeartBeat()
 {
     return HeartbeatPub::RegisterToHeartBeat(deviceLogicId_, userRank_, deviceType_,
-        hbRankInfoList_, collectiveId_, isUsedRdmaOuter_);
+        hbRankInfoList_, identifier_, isUsedRdmaOuter_);
 }
 
 HcclResult hcclImpl::RegisterToHeartBeat(u32 peerRankId, const std::string& tag)
 {
     return HeartbeatPub::RegisterToHeartBeat(deviceLogicId_, userRank_, deviceType_,
-        hbRankInfoList_, peerRankId, tag, isUsedRdmaOuter_);
+        hbRankInfoList_, peerRankId, identifier_, tag, isUsedRdmaOuter_);
 }
 
 void hcclImpl::UnRegisterToHeartBeat()
 {
-    HeartbeatPub::UnRegisterToHeartBeat(deviceLogicId_, deviceType_, collectiveId_);
+    HeartbeatPub::UnRegisterToHeartBeat(deviceLogicId_, deviceType_, identifier_);
 }
 
 void hcclImpl::UnRegisterToHeartBeat(const std::string& tag)
 {
-    HeartbeatPub::UnRegisterToHeartBeat(deviceLogicId_, deviceType_, tag);
+    HeartbeatPub::UnRegisterToHeartBeat(deviceLogicId_, deviceType_, identifier_, tag);
 }
 
 u32 hcclImpl::GetSubRootForScatter(const u32 root)

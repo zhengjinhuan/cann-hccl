@@ -50,16 +50,9 @@ public:
         AlgResourceRequest& resourceRequest);
     AlgType GetAlgType();
     void SetLegacyHcclImpl(std::unique_ptr<hcclImpl> &hcclImpl);
-    bool CheckUserInMemNotLargerThanCCLInMem(const HcclCMDType &opType, OpParam &param);
-    bool ExecutorOnlySupportDMAReduce(const std::string& algName);
-    bool ExecutorCanSupportDMAReduce(const std::string& algName);
-    bool ExecutorNoSupportDMAReduce(const std::string& algName);
-    bool ExecutorSupportInPlace(OpParam &param, std::string& algName, u8 &inPlaceSupportRetryStatus);
-    bool FitRetryConditionforInPlaceOp(const HcclCMDType &opType, OpParam &param, std::string& algName,
-        u8 &inPlaceSupportRetryStatus);
     bool SupportRetryWithInplaceCheck(
         const HcclCMDType &opType, OpParam &param, std::string& algName, u8 &isInplaceStatus,
-        u8 &inPlaceSupportRetryStatus);
+        InplaceSupportRetryStatus &inPlaceSupportRetryStatus);
 protected:
     std::string GenerateNewTagByAlgTypeLevel1(std::string tag, std::string algTypeLevel1Tag) const;
     u32 CalcContextNumForPipeline(HcclCMDType hcclCMDType);
@@ -97,6 +90,7 @@ protected:
     bool meshSinglePlane_ = false;
     bool isAllRankSamePlane_ = false;
     bool is310PDuoCard_;
+    s32 hccsPortNum_;
     bool isSupportRdmaLite_ = false;    // 是否支持rdma lite
     bool useSuperPodMode_ = false;
     u32 userRank_; // 本group中的userrank

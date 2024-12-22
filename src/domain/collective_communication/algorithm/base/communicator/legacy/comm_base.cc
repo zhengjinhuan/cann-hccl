@@ -208,8 +208,11 @@ u32 CommBase::GetSocketsPerLink()
 {
     bool multiQpDevType = paraVector_[rank_].deviceType == DevType::DEV_TYPE_910B ||
                 paraVector_[rank_].deviceType  == DevType::DEV_TYPE_910_93;
-    if (GetExternalInputQpsPerConnection() != HCCL_QPS_PER_CONNECTION_DEFAULT &&
+    if (GetExternalInputQpSrcPortConfigPath() != "" &&
         GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && multiQpDevType) {
+        return 2;
+    } else if (GetExternalInputQpsPerConnection() != HCCL_QPS_PER_CONNECTION_DEFAULT &&
+               GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && multiQpDevType) {
         return 2;
     }
     return 1;
@@ -556,13 +559,13 @@ HcclResult CommBase::CalcLinksNum(const MachineType machineType, const u32 dstRa
         if (linkType == LinkTypeInServer::SIO_TYPE) {
             isInterRdma = false;
             isInterHccs = true;
-            HCCL_DEBUG("[Calc][LinksNum]EnableRdmaSdma rank[%u], rankDevId[%u], ip[%s], dstRank[%u], dstDevId[%u], "\
+            HCCL_DEBUG("[Calc][LinksNum]EnableRdmaSdma rank[%u], rankDevId[%d], ip[%s], dstRank[%u], dstDevId[%u], "\
                 "dstIp[%s] adjust to SIO.", rank_, localDeviceId, paraVector_[rank_].nicIp[0].GetReadableAddress(),
                 dstRank, remoteDeviceId, paraVector_[dstRank].nicIp[0].GetReadableAddress());
         } else {
             isInterRdma = true;
             isInterHccs = false;
-            HCCL_DEBUG("[Calc][LinksNum]EnableRdmaSdma rank[%u], rankDevId[%u], ip[%s], dstRank[%u], dstDevId[%u], "\
+            HCCL_DEBUG("[Calc][LinksNum]EnableRdmaSdma rank[%u], rankDevId[%d], ip[%s], dstRank[%u], dstDevId[%u], "\
                 "dstIp[%s] link type[%u].", rank_, localDeviceId, paraVector_[rank_].nicIp[0].GetReadableAddress(),
                 dstRank, remoteDeviceId, paraVector_[dstRank].nicIp[0].GetReadableAddress(), linkType);
         }
@@ -637,10 +640,7 @@ HcclResult CommBase::CreateDestLink(const ErrContextPub &error_context, const Ma
 {
     hrtErrMSetErrorContextPub(error_context);
     // 给当前线程添加名字
-    s32 sRet = pthread_setname_np(pthread_self(), threadStr.c_str());
-    if (sRet != 0) {
-        HCCL_WARNING("err[%d] link[%s] nameSet failed.", sRet, threadStr.c_str());
-    }
+    SetThreadName(threadStr);
     if (!IsGeneralServer()) {
         CHK_RET(hrtSetDevice(deviceLogicId_));
     }
@@ -781,7 +781,7 @@ HcclResult CommBase::SetMachinePara(MachineType machineType, const std::string &
     machinePara.remoteSocketPort = paraVector_[dstRank].hostPort;
     machinePara.isAicpuModeEn = isAicpuModeEn_;
     machinePara.deviceLogicId = deviceLogicId_;
-    machinePara.udpSport = 0x0; /* 0代表默认不配置 */
+    machinePara.srcPorts = std::vector<u32>(1, 0); /* 默认填充一个元素，0代表默认不配置 */
     return HCCL_SUCCESS;
 }
 

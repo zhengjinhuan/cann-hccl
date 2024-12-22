@@ -41,6 +41,8 @@ public:
 
     void GetRankMapping(const u32 rankSize, bool keepOrder = false);
 
+    void FetchRankMapping(std::vector<u32> &sliceMap);
+
     void MergeSlices(std::vector<Slice> &slices);
 
 protected:

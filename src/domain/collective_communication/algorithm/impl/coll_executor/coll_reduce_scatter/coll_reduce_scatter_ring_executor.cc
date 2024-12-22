@@ -137,10 +137,6 @@ u64 CollReduceScatterRingExecutor::CalcLoopMaxCount(const u32 unitSize)
 
 bool CollReduceScatterRingExecutor::IsHugeData(const u64 curSize, OpParam *param)
 {
-    if (GetExternalInputQpsPerConnection() != HCCL_QPS_PER_CONNECTION_DEFAULT) {
-        return true;
-    }
-
     bool hugeData;
     if (DMAReduceFlag_) {
         hugeData = curSize > SDMA_SEND_MAX_SIZE;
