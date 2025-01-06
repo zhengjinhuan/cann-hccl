@@ -292,10 +292,6 @@ HcclResult CollNativeExecutorBase::SendRecvSignalOnLinks(OpParam &param, ExecMem
             HCCL_DEBUG("[CollNativeExecutorBase][SendRecvSignalOnLinks]links[%zu] == nullptr.", i);
             continue;
         }
-        if (!links[i]->IsValid()) {
-            HCCL_DEBUG("[CollNativeExecutorBase][SendRecvSignalOnLinks]links[%zu]!links[i]->IsValid().", i);
-            continue;
-        }
         HCCL_INFO("[CollNativeExecutorBase][SendRecvSignalOnLinks]links[%zu].", i);
         CHK_RET(links[i]->TxAck(param.stream));
         CHK_RET(links[i]->RxAck(param.stream));
@@ -304,10 +300,6 @@ HcclResult CollNativeExecutorBase::SendRecvSignalOnLinks(OpParam &param, ExecMem
     for (size_t i = 0; i < links.size(); i++) {
         if (links[i] == nullptr) {
             HCCL_DEBUG("[CollNativeExecutorBase][SendRecvSignalOnLinks]links[%zu] == nullptr.", i);
-            continue;
-        }
-        if (!links[i]->IsValid()) {
-            HCCL_DEBUG("[CollNativeExecutorBase][SendRecvSignalOnLinks]links[%zu]!links[i]->IsValid().", i);
             continue;
         }
         HCCL_INFO("[CollNativeExecutorBase][SendRecvSignalOnLinks]links[%zu] start memcopy.", i);
@@ -321,10 +313,6 @@ HcclResult CollNativeExecutorBase::SendRecvSignalOnLinks(OpParam &param, ExecMem
     for (size_t i = 0; i < links.size(); i++) {
         if (links[i] == nullptr) {
             HCCL_DEBUG("[CollNativeExecutorBase][SendRecvSignalOnLinks]links[%zu] == nullptr.", i);
-            continue;
-        }
-        if (!links[i]->IsValid()) {
-            HCCL_DEBUG("[CollNativeExecutorBase][SendRecvSignalOnLinks]links[%zu]!links[i]->IsValid().", i);
             continue;
         }
         HCCL_INFO("[CollNativeExecutorBase][SendRecvSignalOnLinks]links[%zu].", i);

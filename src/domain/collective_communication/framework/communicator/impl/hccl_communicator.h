@@ -224,6 +224,7 @@ public:
 
     HcclResult GetOneSidedService(IHcclOneSidedService** service);
     HcclResult InitOneSidedServiceNetDevCtx();
+    HcclResult DeInitOneSidedServiceNetDevCtx();
 
     u32 GetUserRank();
     u32 GetGroupRank();
@@ -280,7 +281,7 @@ public:
     virtual bool GetCommResource(const std::string &tag, void **commContext);
     virtual bool GetCommResource(void *&commContext);
 
-    virtual HcclResult GetAicpuOpStreamNotify(HcclRtStream *opStream, void** aicpuNotify);
+    virtual HcclResult GetAicpuOpStreamNotify(HcclRtStream *opStream, u8 aicpuNotifyNUm, void** aicpuNotify);
 
     HcclResult GetAlgInfo(const std::string &algConfig, const std::string &tag, HcclCMDType commType,
         std::string &algName, std::string &newTag);
@@ -366,7 +367,7 @@ private:
     HcclResult Mc2CreateAndLaunchContext(rtStream_t aiCpuStream, bool isOpbaseMode, void **commContext);
     HcclResult SetCommResource(u64 commBufferSize, void *commInPtr, void *commOutPtr,
         CommBase *comm, innerStreamInfo_t &streamInfo, Stream &stream);
-    HcclResult GetAicpuOpStreamAndNotify(HcclRtStream *opStream, void** aicpuNotify);
+    HcclResult GetAicpuOpStreamAndNotify(HcclRtStream *opStream, u8 aicpuNotifyNum, void** aicpuNotify);
     HcclResult SetAicpuNotifyInvaild();
     HcclResult AicpuKfcTilingDataLaunch(const OpParam &opParam, const HcclCMDType &opType, const DeviceMem &deviceContext,
     const std::string &kernelName, const AicpuOpTiling opTilingInfo);
@@ -431,7 +432,7 @@ private:
     SocketHandle hostSocketHandle_;
     SocketHandle loopbackHeterogSocketHandle_;
     bool isUsedRdmaOuter_; // 节点内是否使用rdma, 包括a+x和标卡
-    bool nicInitialized_;
+    std::atomic<s32> nicInitialized_;
     bool hcomGroupNicInit_;
     // profiling 相关资源
     HcomProfilingMode profilingMode_;
@@ -586,6 +587,7 @@ private:
     HcclResult CheckNotifyOrQPMaxNum(u64 &existNum, const u64 &MaxNum, const bool &isNotifyRes);
     HcclResult AllocAlgNotifys(const std::string &tag, const NotifyLoadType notifyLoadType, const u32 notifyNum,
       std::vector<std::shared_ptr<LocalNotify> > &notifiesM2S, std::vector<std::shared_ptr<LocalNotify> > &notifiesS2M);
+    HcclResult CreateAndGetAiCpuNotifyWithNotifyRes(HcclSignalInfo &notifyInfo);
     HcclIpAddress loopBackIp_;
     bool profilingInitiated_;
     u64 callbackThreadId_;
@@ -611,7 +613,7 @@ private:
     Stream opStream_;
     std::vector<Stream> attachedStreams_;
     HcclRtNotify aicpuOpNotify_[2] = { nullptr };
-    std::shared_ptr<LocalNotify> localAiCpuNotify_ = { nullptr };
+    std::vector<std::shared_ptr<LocalNotify>> localAiCpuNotifyRes_;
     std::shared_ptr<LocalNotify> localAiCpuOpNotify_[2] = { nullptr };
     u32 workSpaceSize_;
     DeviceMem workSpace_;
@@ -662,6 +664,7 @@ private:
     DeviceMem serverAndsuperPodToRankDevice_;
     std::unique_ptr<IHcclOneSidedService> oneSideService_ = {nullptr};
     HcclRankLinkInfo hcclRankLinkInfo_{};
+    std::atomic<bool> isOneSidedServiceNetDevCtxInited{false};
     std::unique_ptr<OpRetryManagerPub> opRetryManager_ = { nullptr };
     std::unordered_map<u32, std::unordered_map<std::string, HccltagRemoteResV3>> rankTagRemoteRes_;  // 以rankid&tag粒度保存HccltagRemoteResV3
     std::shared_ptr<HDCommunicate> kfcControlTransferH2D_;
