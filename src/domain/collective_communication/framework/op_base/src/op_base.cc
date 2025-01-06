@@ -747,7 +747,6 @@ HcclResult HcclGetCommName(HcclComm commHandle, char *commName)
     CHK_PTR_NULL(commHandle);
     CHK_PTR_NULL(commName);
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(commHandle);
-    StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
     s32 ret = strncpy_s(commName, ROOTINFO_INDENTIFIER_MAX_LENGTH, hcclComm->GetIdentifier().c_str(),
         hcclComm->GetIdentifier().size());
     CHK_PRT_RET(ret != EOK, HCCL_ERROR("HcclGetCommName str copy fail. return[%d]", ret), HCCL_E_INTERNAL);
@@ -1970,7 +1969,6 @@ HcclResult HcclGetRankSize(HcclComm comm, uint32_t *rankSize)
     CHK_PTR_NULL(rankSize);
 
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
-    StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
     u32 tmpRankSize = INVALID_VALUE_RANKSIZE;
     CHK_RET(hcclComm->GetRankSize(tmpRankSize));
     *rankSize = tmpRankSize;
@@ -1986,7 +1984,6 @@ HcclResult HcclGetRankId(HcclComm comm, uint32_t *rank)
     CHK_PTR_NULL(rank);
 
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
-    StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
     u32 tmpRankId = INVALID_VALUE_RANKID;
     CHK_RET(hcclComm->GetUserRank(tmpRankId));
     *rank = tmpRankId;
@@ -2644,7 +2641,6 @@ HcclResult HcclGetCommAsyncError(HcclComm comm, HcclResult *asyncError)
     CHK_PTR_NULL(asyncError);
 
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
-    StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
     CHK_RET(hcclComm->CommCheckErrorCqe(*asyncError));
 
     return HCCL_SUCCESS;
@@ -2908,11 +2904,11 @@ HcclResult HcclGetAicpuOpStreamNotify(const char *commName, rtStream_t* opstream
     std::shared_ptr<hccl::hcclComm> hcclComm;
     CHK_RET(HcomGetCommByGroup(commName, hcclComm));
 
-    CHK_RET(hcclComm->GetAicpuOpStreamNotify(opstream, aicpuNotify));
+    CHK_RET(hcclComm->GetAicpuOpStreamNotify(opstream, 1, aicpuNotify));
     return HCCL_SUCCESS;
 }
 
-HcclResult HcclGetAicpuOpStreamAndNotify(HcclComm comm, rtStream_t* opstream, void** aicpuNotify)
+HcclResult HcclGetAicpuOpStreamAndNotify(HcclComm comm, rtStream_t* opstream, u8 aicpuNotifyNum, void** aicpuNotify)
 {
     RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
         std::vector<std::string>({"HcclGetAicpuOpStream", "comm", "nullptr", "please check comm"}));
@@ -2926,7 +2922,7 @@ HcclResult HcclGetAicpuOpStreamAndNotify(HcclComm comm, rtStream_t* opstream, vo
     CHK_RET(hrtGetDeviceRefresh(&g_hcclDeviceId));
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
 
-    CHK_RET(hcclComm->GetAicpuOpStreamNotify(opstream, aicpuNotify));
+    CHK_RET(hcclComm->GetAicpuOpStreamNotify(opstream, aicpuNotifyNum, aicpuNotify));
     return HCCL_SUCCESS;
 }
 #ifdef __cplusplus

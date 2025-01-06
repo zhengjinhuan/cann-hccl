@@ -847,6 +847,13 @@ HcclResult hcclComm::InitOneSidedServiceNetDevCtx()
     return HCCL_SUCCESS;
 }
 
+HcclResult hcclComm::InitOneSidedServiceNetDevCtx(u32 remoteRankId)
+{
+    (void)remoteRankId;
+    CHK_RET(communicator_->InitOneSidedServiceNetDevCtx());
+    return HCCL_SUCCESS;
+}
+
 HcclResult hcclComm::GetInCCLbuffer(void* &buffer, u64 &size)
 {
     CHK_RET(communicator_->GetInCCLbuffer(buffer, size));
@@ -1110,12 +1117,12 @@ HcclResult hcclComm::CreateCommResource(const std::string &tag, rtStream_t aiCpu
     return HCCL_SUCCESS;
 }
 
-HcclResult hcclComm::GetAicpuOpStreamNotify(HcclRtStream *opStream, void** aicpuNotify)
+HcclResult hcclComm::GetAicpuOpStreamNotify(HcclRtStream *opStream, u8 aicpuNotifyNum, void** aicpuNotify)
 {
     /* 增加输出日志关键字 */
     HCCL_INFO("HCCL_KEY_INFO: GetAicpuOpStreamNotify commContext[%p]", opStream);
 
-    CHK_RET(communicator_->GetAicpuOpStreamNotify(opStream, aicpuNotify));
+    CHK_RET(communicator_->GetAicpuOpStreamNotify(opStream, aicpuNotifyNum, aicpuNotify));
 
     return HCCL_SUCCESS;
 }

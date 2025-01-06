@@ -414,14 +414,16 @@ bool AlltoAllOperator::IsSatisfyAlltoallPipelineCondition()
     bool multiRankPerServer = meshAggregationRankSize_ > 1;
     bool isMultiServer = ((userRankSize_ > meshAggregationRankSize_) &&
         (userRankSize_ % meshAggregationRankSize_) == 0);
-    bool satisfyContextNum = CalcContextNumForPipeline(HcclCMDType::HCCL_CMD_ALLTOALL) <= HCCL_FFTS_CAPACITY;
+    const u32 algLevel1 = static_cast<u32>(algType_) >> HCCL_LEVEL_ALGO_WIDTH;
+    bool satisfyAlgType = (static_cast<AlgTypeLevel1>(algLevel1) == AlgTypeLevel1::ALG_LEVEL1_PIPELINE) &&
+        CalcContextNumForPipeline(HcclCMDType::HCCL_CMD_ALLTOALL) <= HCCL_FFTS_CAPACITY;
     HCCL_DEBUG("[AlltoAllOperator][IsSatisfyAlltoallPipelineCondition]multiRankPerServer %u, "
-        "isMultiServer %u, satisfyContextNum, %u, multiModuleDiffDeviceNumMode_ %u", multiRankPerServer,
-        isMultiServer, satisfyContextNum, multiModuleDiffDeviceNumMode_);
-    bool res = (deviceType_ == DevType::DEV_TYPE_910B && satisfyContextNum && multiRankPerServer &&
+        "isMultiServer %u, satisfyAlgType, %u, multiModuleDiffDeviceNumMode_ %u", multiRankPerServer,
+        isMultiServer, satisfyAlgType, multiModuleDiffDeviceNumMode_);
+    bool res = (deviceType_ == DevType::DEV_TYPE_910B && satisfyAlgType && multiRankPerServer &&
         GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && isMultiServer &&
         !multiModuleDiffDeviceNumMode_ && cclBigEnough);
-    if (satisfyContextNum && !res) {
+    if (satisfyAlgType && !res) {
         HCCL_WARNING("alltoall algo type is set to pipeline, but cclBigEnough is %u, multiRankPerServer is %u, "
             "isMultiServer is %u", cclBigEnough, multiRankPerServer, isMultiServer);
     }
