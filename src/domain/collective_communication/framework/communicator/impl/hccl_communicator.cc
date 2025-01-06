@@ -92,7 +92,7 @@ HcclCommunicator::HcclCommunicator()
       userRankSize_(INVALID_VALUE_RANKSIZE), drvInit_(false), inlineReduceSwitchOn_(true),
       nicDeployment_(NICDeployment::NIC_DEPLOYMENT_DEVICE), devicePhyId_(INVALID_UINT),
       deviceLogicId_(-1), localRank_(INVALID_VALUE_RANKID), hostSocketHandle_(nullptr),
-      isUsedRdmaOuter_(false), nicInitialized_(false), hcomGroupNicInit_(false),
+      isUsedRdmaOuter_(false), nicInitialized_(0), hcomGroupNicInit_(false),
       profilingMode_(HcomProfilingMode::PROFILING_CLOSE), raResourceInit_(false),
       interServer_(false), isSingleMeshAggregation_(false), cclBufferManager_(CCLBufferManager()),
       isExecuteProfilingInit_(false), deviceType_(DevType::DEV_TYPE_COUNT),
@@ -151,6 +151,9 @@ HcclCommunicator::~HcclCommunicator()
     kfcStatusTransferD2H_ = nullptr;
 
     oneSideService_ = nullptr;
+    if (isOneSidedServiceNetDevCtxInited) {
+        DeInitOneSidedServiceNetDevCtx();
+    }
 
     MrManagerDeInit();
 
@@ -180,15 +183,6 @@ HcclCommunicator::~HcclCommunicator()
 
     ReleaseWorkSpacebuffer();
     ReleaseCommContextbuffer();
-
-    if (localAiCpuNotify_) {
-        HcclResult ret = localAiCpuNotify_->Destroy();
-        localAiCpuNotify_ = nullptr;
-        if (ret != RT_ERROR_NONE) {
-            HCCL_ERROR("[Destroy][AicpuNotify]errNo[0x%016llx] rt notify destroy fail, "\
-                "return[%d].", HCCL_ERROR_CODE(HCCL_E_RUNTIME), ret);
-        }
-    }
 
     for (u32 i = 0; i < sizeof(aicpuOpNotify_) / sizeof(aicpuOpNotify_[0]); i++) {
         if (localAiCpuOpNotify_[i]) {
@@ -320,7 +314,28 @@ HcclResult HcclCommunicator::InitOneSidedServiceNetDevCtx()
             return HCCL_E_NOT_FOUND;
         }
         oneSideService_->SetNetDevCtx(netDevCtxMap_[devIpAddr_[0]]);
+        isOneSidedServiceNetDevCtxInited = true;
         HCCL_INFO("[%s]init device Nic for oneSidedService success.", __func__);
+    } else {
+        // 单边操作当前支支持Device网卡，不支持host
+        HCCL_ERROR("[%s]nicDeployment_[%d], userRankSize_[%u], do not support oneSidedService.",
+            __func__, nicDeployment_, userRankSize_);
+        return HCCL_E_INTERNAL;
+    }
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclCommunicator::DeInitOneSidedServiceNetDevCtx()
+{
+    if (nicDeployment_ == NICDeployment::NIC_DEPLOYMENT_DEVICE) {
+        // 1. close sockets
+        if (raResourceInit_) {
+            socketManager_->DestroySockets();
+        }
+        // 2. 去初始化网口
+        CHK_RET(DeinitNic());
+        isOneSidedServiceNetDevCtxInited = false;
+        HCCL_INFO("[%s]Deinit device Nic for oneSidedService success.", __func__);
     } else {
         // 单边操作当前支支持Device网卡，不支持host
         HCCL_ERROR("[%s]nicDeployment_[%d], userRankSize_[%u], do not support oneSidedService.",
@@ -805,7 +820,7 @@ bool HcclCommunicator::IsAtomicInit()
 
 bool HcclCommunicator::IsNeedNicInit()
 {
-    return ((!nicInitialized_) && (!hcomGroupNicInit_) && (userRankSize_ > 1) && !isSingleMeshAggregation_ &&
+    return ((nicInitialized_ == 0) && (!hcomGroupNicInit_) && (userRankSize_ > 1) && !isSingleMeshAggregation_ &&
         (superPodNum_ > 1 || !isUsedInterHccsMode_));
 }
 
@@ -1293,7 +1308,7 @@ HcclResult HcclCommunicator::DestroyNetworkResources()
     }
 
     // nic的初始化独立调用，在此单独判断是否需要解初始化
-    if (nicInitialized_) {
+    if (nicInitialized_ > 0) {
         CHK_RET(DeinitNic());
     }
 
@@ -1383,7 +1398,7 @@ u32 HcclCommunicator::GetRankSize()
 
 bool HcclCommunicator::GetNicInitialized()
 {
-    return nicInitialized_;
+    return nicInitialized_ > 0;
 }
 
 HcclResult HcclCommunicator::CheckDeviceType(const DevType deviceType) const
@@ -1628,7 +1643,6 @@ HcclResult HcclCommunicator::InitNic()
     }
 
     u32 port = GetLocalNicPort();
-
     if (nicDeployment_ == NICDeployment::NIC_DEPLOYMENT_DEVICE) {
         u32 nicNum = devIpAddr_.size();
         for (u32 i = 0; i < nicNum; i++) {
@@ -1673,7 +1687,7 @@ HcclResult HcclCommunicator::InitNic()
         HCCL_ERROR("[Init][Nic]nic deployment[%d] is not supported", nicDeployment_);
         return HCCL_E_PARA;
     }
-    nicInitialized_ = true;
+    nicInitialized_++;
     return HCCL_SUCCESS;
 }
 
@@ -1685,16 +1699,24 @@ HcclResult HcclCommunicator::DeinitNic()
         u32 nicNum = devIpAddr_.size();
         for (u32 i = 0; i < nicNum; i++) {
             if (devIpAddr_[i].IsInvalid()) {
+                HCCL_INFO("continue invalid devIp %s", devIpAddr_[i].GetReadableAddress());
+                continue;
+            }
+            if (netDevCtxMap_.find(devIpAddr_[i]) == netDevCtxMap_.end()) {
+                HCCL_INFO("devIp[%s] not found in netDevCtxMap_", devIpAddr_[i].GetReadableAddress());
                 continue;
             }
             CHK_RET(socketManager_->ServerDeInit(netDevCtxMap_[devIpAddr_[i]], port));
-            HcclNetCloseDev(netDevCtxMap_[devIpAddr_[i]]);
-            netDevCtxMap_.erase(devIpAddr_[i]);
+            // 最后一次调用才删除netCtx
+            if (nicInitialized_ - 1 <= 0) {
+                HcclNetCloseDev(netDevCtxMap_[devIpAddr_[i]]);
+                netDevCtxMap_.erase(devIpAddr_[i]);
+            }
         }
-        if (IsEnableBackupLink()) {
+        if (IsEnableBackupLink() && netDevCtxMap_.find(devBackupIpAddr_[0]) != netDevCtxMap_.end()) {
             // 超节点 && level2支持重执行 && Aicpu -> 备用网卡 deinit
-            if (netDevCtxMap_.find(devBackupIpAddr_[0]) != netDevCtxMap_.end()) {
-                CHK_RET(socketManager_->ServerDeInit(netDevCtxMap_[devBackupIpAddr_[0]], AICPU_RETRY_BACKUP_PORT));
+            CHK_RET(socketManager_->ServerDeInit(netDevCtxMap_[devBackupIpAddr_[0]], AICPU_RETRY_BACKUP_PORT));
+            if (nicInitialized_ - 1 <= 0) {
                 HcclNetCloseDev(netDevCtxMap_[devBackupIpAddr_[0]]);
                 netDevCtxMap_.erase(devBackupIpAddr_[0]);
                 HCCL_DEBUG("[%s]finish backup ServerDeInit devBackupIpAddr_[%s], port[%u], IsEnableBackupLink[%d]",
@@ -1712,7 +1734,7 @@ HcclResult HcclCommunicator::DeinitNic()
         HCCL_ERROR("[Deinit][Nic]nic deployment[%d] is not supported", nicDeployment_);
         return HCCL_E_PARA;
     }
-    nicInitialized_ = false;
+    nicInitialized_--;
     return HCCL_SUCCESS;
 }
 
@@ -4968,8 +4990,8 @@ HcclResult HcclCommunicator::AllocComResourceByTiling(const string &algConfig,
     string algName, newTag;
     HcclCMDType commType = static_cast<HcclCMDType>(opType);
     CHK_RET(GetAlgInfo(algConfig, tag, commType, algName, newTag));
-    CHK_RET(CreateAndGetAiCpuNotify(localAiCpuNotify_, combinOpara_.signalInfo.aicpuNotify));
-    HCCL_INFO("Create aicpu notify %p.", localAiCpuNotify_->ptr());
+    CHK_RET(CreateAndGetAiCpuNotifyWithNotifyRes(combinOpara_.signalInfo.aicpuNotify));
+    HCCL_INFO("Create aicpu notify %p.", localAiCpuNotifyRes_[0]->ptr());
     // 只有第一次创建
     if (!isContextLaunched_) {
         CHK_RET(CreateCommCCLbuffer());
@@ -5037,7 +5059,7 @@ HcclResult HcclCommunicator::Mc2CreateAndLaunchContext(rtStream_t aiCpuStream, b
         identifier_.c_str(), identifier_.length() + 1));
 
     Stream tmpStream(aiCpuStream);
-    CHK_RET(CreateAndGetAiCpuNotify(localAiCpuNotify_, combinOpara_.signalInfo.aicpuNotify));
+    CHK_RET(CreateAndGetAiCpuNotifyWithNotifyRes(combinOpara_.signalInfo.aicpuNotify));
     CHK_RET(CreateAndGetAiCpuNotify(localAiCpuOpNotify_[0], combinOpara_.signalInfo.aicpuOpNotify[0]));
     CHK_RET(CreateAndGetAiCpuNotify(localAiCpuOpNotify_[1], combinOpara_.signalInfo.aicpuOpNotify[1]));
     // 申请集合通信域存储context的device空间
@@ -5115,6 +5137,18 @@ HcclResult HcclCommunicator::CreateAndGetAiCpuNotify(std::shared_ptr<LocalNotify
 
     CHK_RET(GetAiCpuNotifyData(localNotify, notifyInfo));
 
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclCommunicator::CreateAndGetAiCpuNotifyWithNotifyRes(HcclSignalInfo &notifyInfo)
+{
+    if (localAiCpuNotifyRes_.size() > 0) {
+        CHK_RET(CreateAndGetAiCpuNotify(localAiCpuNotifyRes_[0], notifyInfo));
+    } else {
+        std::shared_ptr<LocalNotify> localNotify = {nullptr};
+        CHK_RET(CreateAndGetAiCpuNotify(localNotify, notifyInfo));
+        localAiCpuNotifyRes_.push_back(localNotify);
+    }
     return HCCL_SUCCESS;
 }
 
@@ -5371,7 +5405,8 @@ HcclResult HcclCommunicator::AicpuKfcTilingDataLaunchIn(const OpParam &opParam,c
     CHK_RET(LocalNotify::Post(mainStream, dispatcher_, localAiCpuOpNotify_[0], INVALID_VALUE_STAGE));
 
     rtStream_t kfcOpStream = opStream_.ptr();
-    if (opTilingInfo.isUsedMainStream) {
+    if (opTilingInfo.isUsedMainStream || GetExternalInputIntraServerRetryEnable() ||
+         GetExternalInputInterServerRetryEnable() || GetExternalInputInterSuperPodRetryEnable()) {
         kfcOpStream = opParam.stream.ptr();
     }
     HcclWorkflowMode mode = GetWorkflowMode();
@@ -5655,21 +5690,29 @@ bool HcclCommunicator::GetCommResource(void *&commContext)
     return true;
 }
 
-HcclResult HcclCommunicator::GetAicpuOpStreamNotify(HcclRtStream *opStream, void** aicpuNotify)
+HcclResult HcclCommunicator::GetAicpuOpStreamNotify(HcclRtStream *opStream, u8 aicpuNotifyNum, void** aicpuNotify)
 {
-    CHK_RET(GetAicpuOpStreamAndNotify(opStream, aicpuNotify));
+    CHK_RET(GetAicpuOpStreamAndNotify(opStream, aicpuNotifyNum, aicpuNotify));
     HCCL_INFO("[HcclCommunicator][GetAicpuOpStreamNotify]opStream %p aicpuNotify %p.", *opStream, *aicpuNotify);
     return HCCL_SUCCESS;
 }
 
-HcclResult HcclCommunicator::GetAicpuOpStreamAndNotify(HcclRtStream *opStream, void** aicpuNotify)
+HcclResult HcclCommunicator::GetAicpuOpStreamAndNotify(HcclRtStream *opStream, u8 aicpuNotifyNum, void** aicpuNotify)
 {
     *opStream = opStream_.ptr();
-    if (localAiCpuNotify_ != nullptr) {
-        *aicpuNotify = localAiCpuNotify_->ptr();
-    } else {
-        *aicpuNotify = nullptr;
+    if (localAiCpuNotifyRes_.size() <  aicpuNotifyNum) {
+        for (u16 i = localAiCpuNotifyRes_.size(); i < aicpuNotifyNum; i++) {
+            std::shared_ptr<LocalNotify> localNotify = {nullptr};
+            HcclSignalInfo aicpuNotify;
+            CHK_RET(CreateAndGetAiCpuNotify(localNotify, aicpuNotify));
+            localAiCpuNotifyRes_.push_back(localNotify);
+        }
     }
+
+    for(u16 i = 0; i < aicpuNotifyNum; i++) {
+        *(aicpuNotify + i) = localAiCpuNotifyRes_[i]->ptr();
+    }
+
     return HCCL_SUCCESS;
 }
 

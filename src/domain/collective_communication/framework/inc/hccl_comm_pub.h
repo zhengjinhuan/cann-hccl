@@ -222,6 +222,7 @@ public:
 
     HcclResult GetOneSidedService(IHcclOneSidedService** service);
     HcclResult InitOneSidedServiceNetDevCtx();
+    HcclResult InitOneSidedServiceNetDevCtx(u32 remoteRankId);
     HcclResult GetIndirectInCCLbuf(void* &ptr, u64 &size);
     HcclResult GetIndirectOutCCLbuf(void* &ptr, u64 &size);
     HcclResult GetWorkspaceSubStreamNum(u64 &streamNum, u64 dataSize = 0,
@@ -282,7 +283,7 @@ public:
     HcclResult SetStopFlag(bool value);
     HcclResult SetState(HcclCommState state);
     HcclCommState GetState();
-    HcclResult GetAicpuOpStreamNotify(HcclRtStream *opStream, void** aicpuNotify);
+    HcclResult GetAicpuOpStreamNotify(HcclRtStream *opStream, u8 aicpuNotifyNum, void** aicpuNotify);
     HcclResult Mc2AiCpuStreamAllocAndGet(u32 streamMode, rtStream_t &aiCpuStream);
     HcclResult GetAiCpuNotifyData(HcclRtNotify notifyHandle, HcclSignalInfo &notifyInfo);
     HcclResult AddAiCpuNotify(HcclRtNotify *notifyHandle);

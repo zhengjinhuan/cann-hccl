@@ -19,7 +19,7 @@
 #include "rank_consistent.h"
 
 namespace hccl {
-constexpr u64 HCCL_INPLACE_MEMCOPY_SIZE = 1048576; // 1M数据量 = 1048576B数据量
+constexpr u64 HCCL_INPLACE_MEMCOPY_SIZE = 131072; // 128K数据量 = 131072B数据量
 
 struct ExecMem {
     u64 count = 0;
