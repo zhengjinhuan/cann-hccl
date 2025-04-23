@@ -1425,4 +1425,19 @@ HcclResult hcclComm::GetBlockDim(u32& blockDim)
 {
     return communicator_->GetBlockDim(blockDim);
 }
+
+HcclResult hcclComm::GetCustomOp(HcclCustomOpType opType, std::unique_ptr<CollAlgOperator> &algOperator)
+{
+    CHK_SMART_PTR_NULL(communicator_);
+    CHK_RET(communicator_->GetCustomOp(opType, algOperator));
+    return HCCL_SUCCESS;
+}
+
+HcclResult hcclComm::CustomOpAllocAlgResource(const std::string &newTag, const OpParam &opParam,
+    AlgResourceRequest &resRequest, AlgResourceResponse &algResResponse)
+{
+    CHK_SMART_PTR_NULL(communicator_);
+    CHK_RET(communicator_->CustomOpAllocAlgResource(newTag, opParam, resRequest, algResResponse));
+    return HCCL_SUCCESS;
+}
 }  // namespace hccl

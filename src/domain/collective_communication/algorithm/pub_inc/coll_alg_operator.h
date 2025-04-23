@@ -25,6 +25,12 @@
 #include "coll_alg_utils.h"
 #include "alg_configurator.h"
 
+enum class HcclCustomOpType {
+    HCCL_CUSTOM_OP_INVALID = 0,
+    HCCL_CUSTOM_OP_ALLGATHER = 1,
+    HCCL_CUSTOM_OP_MAX = 65535
+};
+
 namespace hccl {
 struct PreProcessMetaInfo {
     HcclCMDType opType;

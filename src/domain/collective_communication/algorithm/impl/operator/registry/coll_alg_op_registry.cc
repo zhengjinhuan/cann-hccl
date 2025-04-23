@@ -41,4 +41,27 @@ std::unique_ptr<CollAlgOperator> CollAlgOpRegistry::GetAlgOp(
         algConfigurator, cclBufferManager, dispatcher, topoMatcher));
 }
 
+HcclResult CollAlgOpRegistry::Register(const HcclCustomOpType &opType, const CollAlgOpCreator &collAlgOpCreator)
+{
+    const std::lock_guard<std::mutex> lock(mu_);
+    if (customOpCreators_.find(opType) != customOpCreators_.end()) {
+        HCCL_ERROR("[CollAlgOpRegistry]Op Type[%d] already registered.", opType);
+        return HcclResult::HCCL_E_INTERNAL;
+    }
+    customOpCreators_.emplace(opType, collAlgOpCreator);
+    return HcclResult::HCCL_SUCCESS;
+}
+
+std::unique_ptr<CollAlgOperator> CollAlgOpRegistry::GetAlgOp(
+    const HcclCustomOpType &opType, AlgConfigurator* algConfigurator, CCLBufferManager &cclBufferManager,
+    HcclDispatcher dispatcher, std::unique_ptr<TopoMatcher> &topoMatcher)
+{
+    if (customOpCreators_.find(opType) == customOpCreators_.end()) {
+        HCCL_ERROR("[CollAlgOpRegistry]Creator for op type[%d] has not registered.", opType);
+        return nullptr;
+    }
+    return std::unique_ptr<CollAlgOperator>(customOpCreators_[opType](
+        algConfigurator, cclBufferManager, dispatcher, topoMatcher));
+}
+
 } // namespace Hccl

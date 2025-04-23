@@ -142,6 +142,7 @@ endif()
 
 add_subdirectory(base)
 add_subdirectory(impl)
+add_subdirectory(contributions)
 
 install(TARGETS hccl_alg
     LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL
