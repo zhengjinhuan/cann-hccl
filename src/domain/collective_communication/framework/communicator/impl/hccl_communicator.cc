@@ -7871,4 +7871,21 @@ HcclResult HcclCommunicator::SetDevIbverbsData(CommBase *comm, bool isSupportNor
     }
     return HCCL_SUCCESS;
 }
+
+HcclResult HcclCommunicator::GetCustomOp(HcclCustomOpType opType, std::unique_ptr<CollAlgOperator> &algOperator)
+{
+    algOperator = implAlg_->GetAlgOperator(opType);
+    CHK_SMART_PTR_NULL(algOperator);
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclCommunicator::CustomOpAllocAlgResource(const std::string &newTag, const OpParam &opParam,
+    AlgResourceRequest &resRequest, AlgResourceResponse &algResResponse)
+{
+    if (resMap_.find(newTag) == resMap_.end()) {
+        CHK_RET(AllocAlgResource(newTag, HcclCMDType::HCCL_CMD_INVALID, opParam, resRequest, resMap_[newTag]));
+    }
+    algResResponse = resMap_[newTag];
+    return HCCL_SUCCESS;
+}
 }

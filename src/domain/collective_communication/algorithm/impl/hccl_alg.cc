@@ -381,4 +381,15 @@ HcclResult HcclAlg::SetHDCModeInfo(
     pimpl_->SetHDCModeInfo(rankDevicePhyIdNicInfoMap, ranksPort, isSetHDCModeInfo, isUseRankPort);
     return HCCL_SUCCESS;
 }
+
+std::unique_ptr<CollAlgOperator> HcclAlg::GetAlgOperator(const HcclCustomOpType &opType)
+{
+    if (!topoMatcher_) {
+        HCCL_ERROR("[HcclAlg][GetAlgOperator] topoMatcher ptr is null, get algorithm operator failed.");
+        return nullptr;
+    }
+    std::unique_ptr<CollAlgOperator> operation = CollAlgOpRegistry::Instance().GetAlgOp(
+        opType, algConfigurator_.get(), cclBufferManager_, dispatcher_, topoMatcher_);
+    return operation;
+}
 }

@@ -47,8 +47,13 @@ public:
     std::unique_ptr<CollAlgOperator> GetAlgOp(const HcclCMDType &opType, AlgConfigurator* algConfigurator,
         CCLBufferManager &cclBufferManager, HcclDispatcher dispatcher, std::unique_ptr<TopoMatcher> &topoMatcher);
 
+    HcclResult Register(const HcclCustomOpType &opType, const CollAlgOpCreator &collAlgOpCreator);
+    std::unique_ptr<CollAlgOperator> GetAlgOp(const HcclCustomOpType &opType, AlgConfigurator* algConfigurator,
+        CCLBufferManager &cclBufferManager, HcclDispatcher dispatcher, std::unique_ptr<TopoMatcher> &topoMatcher);
+
 private:
     std::unordered_map<HcclCMDType, const CollAlgOpCreator, EnumClassHash> opCreators_;
+    std::unordered_map<HcclCustomOpType, const CollAlgOpCreator, EnumClassHash> customOpCreators_;
     mutable std::mutex mu_;
 };
 
@@ -59,6 +64,14 @@ private:
 #define REGISTER_OP_HELPER_1(ctr, type, name, collOpBase) REGISTER_OP_HELPER(ctr, type, name, collOpBase)
 
 #define REGISTER_OP(type, name, collOpBase) REGISTER_OP_HELPER_1(__COUNTER__, type, name, collOpBase)
+
+#define REGISTER_CUSTOM_OP_HELPER(ctr, type, name, collOpBase)       \
+    static HcclResult g_func_##name##_##ctr             \
+        = CollAlgOpRegistry::Instance().Register(type, DefaultOpCreator<collOpBase>)
+
+#define REGISTER_CUSTOM_OP_HELPER_1(ctr, type, name, collOpBase) REGISTER_CUSTOM_OP_HELPER(ctr, type, name, collOpBase)
+
+#define REGISTER_CUSTOM_OP(type, name, collOpBase) REGISTER_CUSTOM_OP_HELPER_1(__COUNTER__, type, name, collOpBase)
 
 }   // namespace hccl
 

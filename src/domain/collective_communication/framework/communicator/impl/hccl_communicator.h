@@ -350,6 +350,10 @@ public:
     static HcclResult GetTransportCqeErrors(const HcclNetDevCtx netDevCtx, std::vector<ErrCqeInfo> &infos, u32 &num);
     ErrorMessageReport GetAicpuTaskException();
 
+    HcclResult GetCustomOp(HcclCustomOpType opType, std::unique_ptr<CollAlgOperator> &algOperator);
+    HcclResult CustomOpAllocAlgResource(const std::string &newTag, const OpParam &opParam,
+        AlgResourceRequest &resRequest, AlgResourceResponse &algResResponse);
+
 private:
 
     bool IsEnableRoce();

@@ -35,6 +35,7 @@
 #include "comm_config_pub.h"
 #include "kernel_tiling/kernel_tiling.h"
 #include "external/runtime/rt_error_codes.h"
+#include "coll_alg_operator.h"
 
 #define DOUBLE_SIZE 2
 
@@ -3552,6 +3553,37 @@ HcclResult HcclCommDeactivateCommMemory(HcclComm comm, void *virPtr)
     return HCCL_SUCCESS;
 }
 
+#ifdef __cplusplus
+}
+#endif // __cplusplus
+
+#ifdef __cplusplus
+extern "C" {
+#endif // __cplusplus
+HcclResult HcclGetCustomOp(HcclComm comm, HcclCustomOpType opType, std::unique_ptr<CollAlgOperator> &algOperator)
+{
+    // 入参合法性校验
+    RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"HcclGetTopoDesc", "comm", "nullptr", "please check comm"}));
+
+    hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
+    CHK_RET(hcclComm->GetCustomOp(opType, algOperator));
+
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclCustomOpAllocAlgResource(HcclComm comm, const std::string &newTag, const OpParam &opParam,
+        AlgResourceRequest &resRequest, AlgResourceResponse &algResResponse)
+{
+    // 入参合法性校验
+    RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"HcclGetTopoDesc", "comm", "nullptr", "please check comm"}));
+
+    hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
+    CHK_RET(hcclComm->CustomOpAllocAlgResource(newTag, opParam, resRequest, algResResponse));
+
+    return HCCL_SUCCESS;
+}
 #ifdef __cplusplus
 }
 #endif // __cplusplus
