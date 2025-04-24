@@ -27,12 +27,14 @@ target_include_directories(hccl_custom_op PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/communicator # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/communicator/legacy # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/inc # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/resource_manager # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/task # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/alg_template # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/alg_template/component/inc # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/health # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/debug/profiling/inc # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/coll_executor/registry # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/operator/registry # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/coll_executor/coll_all_gather # 不合理
     ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/hccl
