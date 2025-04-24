@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "coll_alg_exec_registry.h"
 #include "coll_custom_all_gather_mesh_opbase_executor.h"
 #include "custom_all_gather_mesh_direct.h"
 
@@ -231,7 +232,6 @@ HcclResult CollCustomAllGatherMeshOpbaseExecutor::RunLoop(OpParam &param, AlgRes
 
 HcclResult CollCustomAllGatherMeshOpbaseExecutor::Orchestrate(OpParam& param, AlgResourceResponse& algRes)
 {
-    HcclUs startut = TIME_NOW();
     tag_ = param.tag;
     algResResp_ = &algRes;
 
