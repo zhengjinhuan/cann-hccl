@@ -14,6 +14,7 @@
 #include "executor_impl.h"
 #include "coll_alg_op_registry.h"
 #include "hccl_aiv.h"
+#include "coll_alg_exec_registry.h"
 
 namespace hccl {
 CustomAllGatherOperator::CustomAllGatherOperator(AlgConfigurator* algConfigurator, CCLBufferManager &cclBufferManager,
@@ -29,7 +30,7 @@ CustomAllGatherOperator::~CustomAllGatherOperator()
 HcclResult CustomAllGatherOperator::SelectAlg(const std::string& tag, const OpParam& param, std::string& algName,
                                         std::string& newTag)
 {
-    HcclTopoInfo topoInfo = topoMatcher_.GetTopoInfo();
+    HcclTopoInfo topoInfo = topoMatcher_->GetTopoInfo();
     if (topoInfo.isSingleMeshAggregation == false) {
         return HCCL_E_PARA;
     }

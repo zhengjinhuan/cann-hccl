@@ -23,14 +23,14 @@ private:
     HcclResult CalcNotifyNum(u32 streamNum, u32 &notifyNum) override;
     HcclResult CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport) override;
     HcclResult BuildResourceRequest(u64 scratchMemSize, u32 streamNum, u32 notifyNum, bool needAivBuffer,
-        std::vector<LevelNSubCommTransport>& opTransport, AlgResourceRequest& resourceRequest) override;
+        std::vector<LevelNSubCommTransport>& opTransport, AlgResourceRequest& resourceRequest);
     HcclResult CalcResRequest(const OpParam& param, AlgResourceRequest& resourceRequest) override;
 
     /* *************** 算法编排 *************** */
     u64 CalcLoopMaxCount(const u64 cclBuffSize, const u32 unitSize);
     HcclResult KernelRun(const OpParam &param, ExecMem &execMem) override;
     HcclResult Orchestrate(OpParam& param, AlgResourceResponse& algRes) override;
-    HcclResult RunLoop(OpParam &param, AlgResourceResponse &algRes) override;
+    HcclResult RunLoop(OpParam &param, AlgResourceResponse &algRes);
 
     bool DMAReduceFlag_{false}; // 是否DMA消减的标志
 };
