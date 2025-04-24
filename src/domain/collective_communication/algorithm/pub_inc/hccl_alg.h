@@ -91,6 +91,7 @@ public:
     HcclResult GetCommPlaneSubGroupVector(std::vector<std::vector<std::vector<std::vector<u32>>>> &GetCommPlaneSubGroupVector);
     HcclResult GetAHCAlgOption(std::map<std::string, std::string> &ahcAlgOption);
     std::unique_ptr<CollAlgOperator> GetAlgOperator(const HcclCMDType &opType);
+    std::unique_ptr<CollAlgOperator> GetAlgOperator(const HcclCustomOpType &opType);
     HcclResult GetTopoType(TopoType &topoType);
 private:
     // 只有流流程和异构场景在使用
