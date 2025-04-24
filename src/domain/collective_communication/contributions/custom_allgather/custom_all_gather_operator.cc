@@ -29,40 +29,29 @@ CustomAllGatherOperator::~CustomAllGatherOperator()
 HcclResult CustomAllGatherOperator::SelectAlg(const std::string& tag, const OpParam& param, std::string& algName,
                                         std::string& newTag)
 {
-    if (userRankSize_ == 1 && (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE)) {
-        algName = "AllGatherSingleExecutor";
-        return HCCL_SUCCESS;
+    HcclTopoInfo topoInfo = topoMatcher_.GetTopoInfo();
+    if (topoInfo.isSingleMeshAggregation == false) {
+        return HCCL_E_PARA;
     }
-    HcclResult ret;
-
-    if (deviceType_ == DevType::DEV_TYPE_910) {
-        ret = SelectAlgfor910A(param, algName);
-    } else if (deviceType_ == DevType::DEV_TYPE_910B) {
-        ret = SelectAlgfor910B(param, algName);
-    } else {
-        HCCL_ERROR("[SelectAlg] device type[%d] is out of range for selector.", deviceType_);
-        return HCCL_E_NOT_SUPPORT;
-    }
-    CHK_PRT_RET(ret != HCCL_SUCCESS,
-        HCCL_ERROR("[AllGatherSelector][SelectAlg]tag[%s], all_gather failed, return[%d]", tag.c_str(), ret), ret);
+    algName = "CustomAllGatherMeshOpbaseExecutor";
 
     newTag = tag + algName;
     HCCL_INFO("[SelectAlg] all_gather newTag is [%s]", newTag.c_str());
     return ret;
 }
 
-HcclResult CustomAllGatherOperator::SelectAlgfor910A(const OpParam& param, std::string& algName)
+HcclResult CustomAllGatherOperator::CalcResRequest(const std::string& algName, const OpParam& param,
+    AlgResourceRequest& resourceRequest)
 {
-    algName = "CustomAllGatherComm";
-    HCCL_INFO("[SelectAlgfor910A] all_gather SelectAlgfor910A is algName [%s]", algName.c_str());
-    return HCCL_SUCCESS;
-}
-
-HcclResult CustomAllGatherOperator::SelectAlgfor910B(const OpParam& param, std::string& algName)
-{
-    algName = "CustomAllGatherMeshOpbaseExecutor";
-    HCCL_INFO("[SelectAlgfor910B] all_gather SelectAlgfor910B is algName [%s]", algName.c_str());
-    return HCCL_SUCCESS;
+    if (executor_.get() == nullptr) {
+        executor_ = CollAlgExecRegistry::Instance().GetAlgExec(algName, dispatcher_, topoMatcher_);
+        CHK_PRT_RET(executor_.get() == nullptr,
+            HCCL_ERROR("[CollAlgOperator][CalcResRequest]Fail to find executor for algName[%s]", algName.c_str()),
+            HCCL_E_PARA);
+        // CHK_RET(executor_->SetAlgType(algType_));
+        CHK_RET(executor_->SetCCLInBuffer(cclBufferManager_.GetInCCLbufferSize()));
+    }
+    return executor_->CalcResRequest(param, resourceRequest);
 }
 
 REGISTER_CUSTOM_OP(HcclCustomOpType::HCCL_CUSTOM_OP_ALLGATHER, CustomAllGather, CustomAllGatherOperator);

@@ -21,7 +21,7 @@ target_include_directories(hccl_custom_op PRIVATE
     ${ASCEND_CANN_PACKAGE_PATH}/include
     ${ASCEND_CANN_PACKAGE_PATH}/include/hccl
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/pub_inc
-    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/inc # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/coll_executor # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/legacy # 不合理
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/communicator # 不合理

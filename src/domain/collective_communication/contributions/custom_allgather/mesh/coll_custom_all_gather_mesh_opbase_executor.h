@@ -10,9 +10,9 @@
 
 #ifndef COLL_CUSTOM_ALLGATHER_OPBASE_EXECUTOR_H
 #define COLL_CUSTOM_ALLGATHER_OPBASE_EXECUTOR_H
-#include "coll_all_gather_executor.h"
+#include "coll_native_executor_base.h"
 namespace hccl {
-class CollCustomAllGatherMeshOpbaseExecutor : public CollAllGatherExecutor {
+class CollCustomAllGatherMeshOpbaseExecutor : public CollNativeExecutorBase {
 public:
     explicit CollCustomAllGatherMeshOpbaseExecutor(const HcclDispatcher dispatcher, std::unique_ptr<TopoMatcher> &topoMatcher);
     ~CollCustomAllGatherMeshOpbaseExecutor() = default;

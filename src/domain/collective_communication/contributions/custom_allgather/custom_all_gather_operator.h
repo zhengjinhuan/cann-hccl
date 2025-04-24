@@ -21,9 +21,7 @@ public:
     ~CustomAllGatherOperator();
     HcclResult SelectAlg(const std::string& tag, const OpParam& param, std::string& algName, std::string& newTag) override;
 private:
-    HcclResult SelectAlgfor910A(const OpParam& param, std::string& algName);
 
-    HcclResult SelectAlgfor910B(const OpParam& param, std::string& algName);
 };
 
 }

@@ -14,7 +14,7 @@
 namespace hccl {
 CollCustomAllGatherMeshOpbaseExecutor::CollCustomAllGatherMeshOpbaseExecutor(const HcclDispatcher dispatcher,
     std::unique_ptr<TopoMatcher> &topoMatcher)
-    : CollAllGatherExecutor(dispatcher, topoMatcher)
+    : CollCustomAllGatherMeshOpbaseExecutor(dispatcher, topoMatcher)
 {
     DMAReduceFlag_ = true;
 }
@@ -28,56 +28,74 @@ HcclResult CollCustomAllGatherMeshOpbaseExecutor::CalcStreamNum(u32& streamNum)
     return HCCL_SUCCESS;
 }
 
+HcclResult CollCustomAllGatherMeshOpbaseExecutor::CalcNotifyNum(u32 streamNum, u32 &notifyNum)
+{
+    // notify数量是从流的两倍
+    notifyNum = 2U * streamNum;
+    HCCL_INFO("[CollCustomAllGatherMeshOpbaseExecutor][CalcNotifyNum]tag[%s] notifyNum_ is [%u]", tag_.c_str(), notifyNum);
+    return HCCL_SUCCESS;
+}
+
 HcclResult CollCustomAllGatherMeshOpbaseExecutor::CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport)
 {
-    TransportMemType inputType = TransportMemType::RESERVED;
-    TransportMemType outputType = TransportMemType::RESERVED;
-    CHK_RET(CalcTransportMemType(inputType, outputType));
-    CHK_RET(CalcLevel0CommInfo(inputType, outputType, opTransport));
-    return HCCL_SUCCESS;
-}
+    TransportMemType inputType = TransportMemType::CCL_INPUT;
+    TransportMemType outputType = TransportMemType::CCL_OUTPUT;
 
-HcclResult CollCustomAllGatherMeshOpbaseExecutor::CalcTransportMemType(TransportMemType &inputType,
-    TransportMemType &outputType)
-{
-    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
-        inputType = TransportMemType::CCL_INPUT;
-        outputType = TransportMemType::CCL_OUTPUT;
-    } else {
-        inputType = TransportMemType::PARAM_INPUT;
-        outputType = TransportMemType::PARAM_OUTPUT;
+    SingleSubCommTransport singleSubCommTransport = opTransport[COMM_LEVEL0];
+    HcclTopoInfo topoInfo = topoMatcher_.GetTopoInfo();
+    u32 rankSize = topoInfo.userRankSize;
+    u32 userRank = topoInfo.userRank;
+    singleSubCommTransport.transportRequests.resize(rankSize);
+
+    for (u32 rankIndex = 0; rankIndex < rankSize; rankIndex++) {
+        TransportRequest &tmpTransport = singleSubCommTransport.transportRequests[rankIndex];
+        if (rankIndex != userRank) {
+            tmpTransport.isValid = true;
+            tmpTransport.localUserRank = userRank;
+            tmpTransport.remoteUserRNK = rankIndex;
+            tmpTransport.inputMemType = inputType;
+            tmpTransport.outputMemType = outputType;
+        } else {
+            tmpTransport.isValid = false;
+        }
     }
-    HCCL_INFO("[CollCustomAllGatherMeshOpbaseExecutor][CalcTransportMemType] tag[%s] inputType[%d], outputType[%d]",
-        tag_.c_str(), inputType, outputType);
     return HCCL_SUCCESS;
 }
 
-HcclResult CollCustomAllGatherMeshOpbaseExecutor::CalcLevel0CommInfo(TransportMemType inputType,
-    TransportMemType outputType,
-    std::vector<LevelNSubCommTransport>& opTransport)
+HcclResult CollCustomAllGatherMeshOpbaseExecutor::BuildResourceRequest(u64 scratchMemSize, u32 streamNum, u32 notifyNum,
+    bool needAivBuffer, std::vector<LevelNSubCommTransport>& opTransport, AlgResourceRequest& resourceRequest)
 {
-    CommParaInfo commParaLevel0(COMM_LEVEL0, CommType::COMM_TAG_MESH);
-    CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0, opTransport[COMM_LEVEL0], inputType, outputType));
+    resourceRequest.scratchMemSize = scratchMemSize;
+    resourceRequest.streamNum = streamNum;
+    resourceRequest.notifyNum = notifyNum;
+    resourceRequest.needAivBuffer = needAivBuffer;
+    resourceRequest.opTransport = opTransport;
     return HCCL_SUCCESS;
 }
 
-u64 CollCustomAllGatherMeshOpbaseExecutor::CalcLoopMaxCount(const u64 cclBuffSize, const u32 unitSize)
+HcclResult CollCustomAllGatherMeshOpbaseExecutor::CalcResRequest(const OpParam& param, AlgResourceRequest& resourceRequest)
 {
-    u64 maxCountPerLoop = (cclBuffSize - HCCL_MIN_SLICE_ALIGN_910B) / HCCL_MIN_SLICE_ALIGN
-        * HCCL_MIN_SLICE_ALIGN / unitSize;
-    return maxCountPerLoop;
-}
+    (void)ParseParam(param);
 
-bool CollCustomAllGatherMeshOpbaseExecutor::IsHugeData(const u64 curSize)
-{
-    // 该算法只涉及mesh内，不对RDMA多qp做强制刷新
-    bool hugeData = curSize > SDMA_SEND_MAX_SIZE;
-    return hugeData;
-}
+    u64 scratchMemSize = 0U;
+    u32 streamNum = 0U;
+    u32 notifyNum = 0U;
+    bool needAivBuffer = false;
+    std::vector<LevelNSubCommTransport> opTransport {
+        std::vector<LevelNSubCommTransport>(static_cast<u32>(COMM_LEVEL_RESERVED))
+    };
 
-bool CollCustomAllGatherMeshOpbaseExecutor::IsSmallData(const u64 size)
-{
-    return topoAttr_.deviceType == DevType::DEV_TYPE_910_93;
+    CHK_RET(CalcStreamNum(streamNum));
+    CHK_RET(CalcNotifyNum(streamNum, notifyNum));
+    CHK_RET(CalcCommInfo(opTransport));
+
+    CHK_RET(BuildResourceRequest(scratchMemSize, streamNum, notifyNum, needAivBuffer, opTransport, resourceRequest));
+    HCCL_INFO("streamNum[%u], notifyNum[%u], sctrachMemSize[%llu], needAivBuffer[%u]",
+        resourceRequest.streamNum, resourceRequest.notifyNum, resourceRequest.scratchMemSize,
+        resourceRequest.needAivBuffer);
+    // 打印建链诉求
+    // PrintTransportRequest(resourceRequest);
+    return HCCL_SUCCESS;
 }
 
 HcclResult CollCustomAllGatherMeshOpbaseExecutor::KernelRun(const OpParam &param, ExecMem &execMem)
@@ -123,6 +141,106 @@ HcclResult CollCustomAllGatherMeshOpbaseExecutor::KernelRun(const OpParam &param
     CHK_RET(RunTemplate(level0TempAlg, level0CommInfo));
 
     HCCL_INFO("all gather mesh level0 run success");
+    return HCCL_SUCCESS;
+}
+
+u64 CollCustomAllGatherMeshOpbaseExecutor::CalcLoopMaxCount(const u64 cclBuffSize, const u32 unitSize)
+{
+    u64 maxCountPerLoop = (cclBuffSize - HCCL_MIN_SLICE_ALIGN_910B) / HCCL_MIN_SLICE_ALIGN
+        * HCCL_MIN_SLICE_ALIGN / unitSize;
+    return maxCountPerLoop;
+}
+
+HcclResult CollCustomAllGatherMeshOpbaseExecutor::RunLoop(OpParam &param, AlgResourceResponse &algRes)
+{
+    u32 unitSize = SIZE_TABLE[param.DataDes.dataType];
+
+    u8 *curInputPtr = static_cast<u8 *>(param.inputPtr);
+    u8 *curOutputPtr = static_cast<u8 *>(param.outputPtr);
+    void *commInputPtr = algRes.cclInputMem.ptr();
+    u8 *commOutputPtr = static_cast<u8 *>(algRes.cclOutputMem.ptr());
+    CHK_PTR_NULL(curInputPtr);
+    CHK_PTR_NULL(curOutputPtr);
+    CHK_PTR_NULL(commInputPtr);
+    CHK_PTR_NULL(commOutputPtr);
+
+    u64 maxCountPerLoop = CalcLoopMaxCount(algRes.cclInputMem.size(), unitSize);   // override
+    CHK_PRT_RET(maxCountPerLoop == 0,
+        HCCL_ERROR("[CollCustomAllGatherMeshOpbaseExecutor][RunLoop]tag[%s], userRankSize is [%u], maxCountPerLoop is [%llu].",
+            param.tag.c_str(), topoAttr_.userRankSize, maxCountPerLoop),
+        HCCL_E_PARA);
+
+    for (u64 countLeft = param.DataDes.count, curCount = 0, inputOffset = 0, outputOffset = 0;
+            countLeft > 0; countLeft -= curCount) {
+        curInputPtr += inputOffset;
+        curOutputPtr += outputOffset;
+        // 判断剩余数据量对应的output size是否大于中转output size
+        curCount = (countLeft > maxCountPerLoop) ? maxCountPerLoop : countLeft;
+        u64 curSize = curCount * unitSize; // 单位：字节
+
+        HCCL_DEBUG("[CollCustomAllGatherMeshOpbaseExecutor][RunLoop]tag[%s], inputOffset[%llu], outputOffset[%llu], " \
+            "sendBuf[%p], recvBuf[%p], sendCount[%llu], dataType[%d].",
+            param.tag.c_str(), inputOffset, outputOffset, curInputPtr, curOutputPtr, curCount, param.DataDes.dataType);
+
+        /* 设置子图复用标志 */
+        std::string key;
+        CHK_RET(InitTask(dispatcher_, param.stream, false, key));
+
+        // 执行
+        if (!DMAReduceFlag_) {
+            // 如果使用in CCL buffer，需要将user buffer in中的结果拷贝到CCL buffer in
+            DeviceMem srcMem = DeviceMem::create(curInputPtr, curSize);
+            DeviceMem dstMem = DeviceMem::create(commInputPtr, curSize);
+            CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dstMem, srcMem, param.stream));
+            HCCL_DEBUG("[CollCustomAllGatherMeshOpbaseExecutor][RunLoop]copy from user in to ccl in.");
+        }
+
+        // 使用当前Loop偏移到的地址作为当前的inputPtr和outputPtr
+        ExecMem execMem;
+        execMem.count = curCount;
+        execMem.inputMem = DeviceMem::create(commInputPtr, curSize);
+        execMem.outputMem = DeviceMem::create(commOutputPtr, curSize * topoAttr_.userRankSize);
+        execMem.scratchMem = algRes.scratchMem;
+        execMem.inputPtr = curInputPtr;
+        execMem.outputPtr = curOutputPtr;
+        HcclResult ret = KernelRun(param, execMem);
+        CHK_PRT_RET(ret != HCCL_SUCCESS,
+            HCCL_ERROR("[CollCustomAllGatherMeshOpbaseExecutor][RunLoop]errNo[0x%016llx]kernel run error, tag[%s], " \
+            "inputMem ptr[%p], outputMem ptr[%p], count[%llu], dataType[%d]",
+            HCCL_ERROR_CODE(ret), param.tag.c_str(), commInputPtr, commOutputPtr,
+            curCount, param.DataDes.dataType),
+            ret);
+
+        if (!DMAReduceFlag_) {
+            // 如果使用CCL buffer，需要将CCL buffer out中的结果拷贝到user buffer out
+            for (u32 i = 0; i < topoAttr_.userRankSize; i++) {
+                // 拷贝中转output上每个slice的数据到output内存，目的端中每个slice的size固定为output的size
+                DeviceMem dstMem = DeviceMem::create(curOutputPtr + param.DataDes.count * unitSize * i, curSize);
+                DeviceMem srcMem = DeviceMem::create(commOutputPtr + curSize * i, curSize);
+                CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dstMem, srcMem, param.stream));
+            }
+        }
+
+        CHK_RET(LaunchTaskExtend(dispatcher_, param.stream, algResResp_->slaveStreams));
+
+        inputOffset = curSize;
+        outputOffset = curSize;
+    }
+    return HCCL_SUCCESS;
+}
+
+HcclResult CollCustomAllGatherMeshOpbaseExecutor::Orchestrate(OpParam& param, AlgResourceResponse& algRes)
+{
+    HcclUs startut = TIME_NOW();
+    tag_ = param.tag;
+    algResResp_ = &algRes;
+
+    HcclResult ret = HCCL_SUCCESS;
+    ret = RunLoop(param, algRes);
+    CHK_PRT_RET(ret != HCCL_SUCCESS,
+        HCCL_ERROR("[CollCustomAllGatherMeshOpbaseExecutor][Orchestrate]errNo[0x%016llx]all gather excutor kernel run failed",
+            HCCL_ERROR_CODE(ret)), ret);
+
     return HCCL_SUCCESS;
 }
 
