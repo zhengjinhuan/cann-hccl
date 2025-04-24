@@ -22,6 +22,7 @@
 #include "comm.h"
 #include "topoinfo_struct.h"
 #include "transport_heterog_def.h"
+#include "coll_alg_operator.h"
 
 namespace hccl {
 /* * 默认的rank_table, ranklist为空数组;  后续HCCL可以用于判断是否走新分支 */
@@ -322,6 +323,9 @@ public:
     HcclResult ActivateCommMemory(void *virPtr, size_t size, size_t offset, void* handle, uint64_t flags);
     HcclResult DeactivateCommMemory(void *virPtr);
     HcclResult GetBlockDim(u32& blockDim);
+    HcclResult GetCustomOp(HcclCustomOpType opType, std::unique_ptr<CollAlgOperator> &algOperator);
+    HcclResult CustomOpAllocAlgResource(const std::string &newTag, const OpParam &opParam,
+        AlgResourceRequest &resRequest, AlgResourceResponse &algResResponse);
 
 protected:
     /* * 禁止用户对API类的实体做拷贝构造或拷贝赋值的操作，内部有指针成员变量 */

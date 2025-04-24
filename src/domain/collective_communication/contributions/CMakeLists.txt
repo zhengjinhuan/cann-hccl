@@ -17,9 +17,31 @@ target_sources(hccl_custom_op PRIVATE
 )
 
 target_include_directories(hccl_custom_op PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
     ${ASCEND_CANN_PACKAGE_PATH}/include
+    ${ASCEND_CANN_PACKAGE_PATH}/include/hccl
     ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/pub_inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/coll_executor # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/legacy # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/communicator # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/communicator/legacy # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/resource_manager # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/task # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/alg_template # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/base/alg_template/component/inc # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../common/health # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../common/debug/profiling/inc # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/operator/registry # 不合理
+    ${CMAKE_CURRENT_SOURCE_DIR}/../algorithm/impl/coll_executor/coll_all_gather # 不合理
     ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/hccl
+    ${ASCEND_CANN_PACKAGE_PATH}/include/experiment
+    ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/slog/toolchain/
+    ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/metadef/common/util/error_manager/
+    ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/msprof/
+    ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/msprof/toolchain
+    ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/runtime/
 )
 
 target_compile_definitions(hccl_custom_op PRIVATE

@@ -50,7 +50,6 @@ target_include_directories(hccl_alg PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/impl/coll_executor/coll_broadcast
     ${CMAKE_CURRENT_SOURCE_DIR}/impl/coll_executor/coll_broadcast/310P
     ${CMAKE_CURRENT_SOURCE_DIR}/pub_inc
-    ${CMAKE_CURRENT_SOURCE_DIR}/contributions
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/health
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/debug/profiling/inc
     ${HCCL_BASE_DIR}/../../../../inc/external
@@ -143,7 +142,6 @@ endif()
 
 add_subdirectory(base)
 add_subdirectory(impl)
-add_subdirectory(contributions)
 
 install(TARGETS hccl_alg
     LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL

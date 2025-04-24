@@ -14,6 +14,7 @@
 #include <string>
 #include <hccl/hccl_types.h>
 
+#include "hccl.h"
 #include "hccl/base.h"
 #include "contirbute.h"
 

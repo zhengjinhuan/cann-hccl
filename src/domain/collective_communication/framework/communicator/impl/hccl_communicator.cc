@@ -7888,3 +7888,4 @@ HcclResult HcclCommunicator::CustomOpAllocAlgResource(const std::string &newTag,
     algResResponse = resMap_[newTag];
     return HCCL_SUCCESS;
 }
+}

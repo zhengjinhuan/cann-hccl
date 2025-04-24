@@ -35,6 +35,7 @@
 #include "comm_config_pub.h"
 #include "kernel_tiling/kernel_tiling.h"
 #include "external/runtime/rt_error_codes.h"
+#include "coll_alg_operator.h"
 
 #define DOUBLE_SIZE 2
 

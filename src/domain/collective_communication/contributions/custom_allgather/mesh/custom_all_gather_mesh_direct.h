@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef ALL_GATHER_MESH_DIRECT_H
-#define ALL_GATHER_MESH_DIRECT_H
+#ifndef CUSTOM_ALL_GATHER_MESH_DIRECT_H
+#define CUSTOM_ALL_GATHER_MESH_DIRECT_H
 
 #include "alg_template_base_pub.h"
 
