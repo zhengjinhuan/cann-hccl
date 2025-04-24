@@ -21,7 +21,7 @@ using namespace std;
 using namespace hccl;
 
 HcclResult HcclCustomAllGather(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType,
-                         HcclComm comm, aclrtStream stream)
+                         HcclComm comm, void *stream)
 {
 
     CHK_PRT_RET(sendCount == 0, HCCL_WARNING("input sendCount is 0, return HcclAllGather success"), HCCL_SUCCESS);
