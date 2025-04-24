@@ -20,8 +20,10 @@ public:
         HcclDispatcher dispatcher, std::unique_ptr<TopoMatcher> &topoMatcher);
     ~CustomAllGatherOperator();
     HcclResult SelectAlg(const std::string& tag, const OpParam& param, std::string& algName, std::string& newTag) override;
+    HcclResult CalcResRequest(const std::string& algName, const OpParam& param,
+        AlgResourceRequest& resourceRequest) override;
 private:
-
+    
 };
 
 }

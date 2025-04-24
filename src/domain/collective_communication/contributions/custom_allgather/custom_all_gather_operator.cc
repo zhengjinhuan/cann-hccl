@@ -37,7 +37,7 @@ HcclResult CustomAllGatherOperator::SelectAlg(const std::string& tag, const OpPa
 
     newTag = tag + algName;
     HCCL_INFO("[SelectAlg] all_gather newTag is [%s]", newTag.c_str());
-    return ret;
+    return HCCL_SUCCESS;
 }
 
 HcclResult CustomAllGatherOperator::CalcResRequest(const std::string& algName, const OpParam& param,

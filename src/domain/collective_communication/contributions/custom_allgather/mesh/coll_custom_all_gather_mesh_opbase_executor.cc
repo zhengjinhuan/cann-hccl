@@ -41,8 +41,8 @@ HcclResult CollCustomAllGatherMeshOpbaseExecutor::CalcCommInfo(std::vector<Level
     TransportMemType inputType = TransportMemType::CCL_INPUT;
     TransportMemType outputType = TransportMemType::CCL_OUTPUT;
 
-    SingleSubCommTransport singleSubCommTransport = opTransport[COMM_LEVEL0];
-    HcclTopoInfo topoInfo = topoMatcher_.GetTopoInfo();
+    SingleSubCommTransport singleSubCommTransport = opTransport[COMM_LEVEL0][COMM_INDEX_0];
+    HcclTopoInfo topoInfo = topoMatcher_->GetTopoInfo();
     u32 rankSize = topoInfo.userRankSize;
     u32 userRank = topoInfo.userRank;
     singleSubCommTransport.transportRequests.resize(rankSize);
@@ -52,7 +52,7 @@ HcclResult CollCustomAllGatherMeshOpbaseExecutor::CalcCommInfo(std::vector<Level
         if (rankIndex != userRank) {
             tmpTransport.isValid = true;
             tmpTransport.localUserRank = userRank;
-            tmpTransport.remoteUserRNK = rankIndex;
+            tmpTransport.remoteUserRank = rankIndex;
             tmpTransport.inputMemType = inputType;
             tmpTransport.outputMemType = outputType;
         } else {

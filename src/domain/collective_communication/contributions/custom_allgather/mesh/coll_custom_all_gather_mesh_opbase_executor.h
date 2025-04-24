@@ -31,6 +31,8 @@ private:
     HcclResult KernelRun(const OpParam &param, ExecMem &execMem) override;
     HcclResult Orchestrate(OpParam& param, AlgResourceResponse& algRes) override;
     HcclResult RunLoop(OpParam &param, AlgResourceResponse &algRes) override;
+
+    bool DMAReduceFlag_{false}; // 是否DMA消减的标志
 };
 
 } // namespace hccl
