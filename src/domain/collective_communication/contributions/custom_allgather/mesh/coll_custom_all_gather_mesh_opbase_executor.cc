@@ -14,7 +14,7 @@
 namespace hccl {
 CollCustomAllGatherMeshOpbaseExecutor::CollCustomAllGatherMeshOpbaseExecutor(const HcclDispatcher dispatcher,
     std::unique_ptr<TopoMatcher> &topoMatcher)
-    : CollCustomAllGatherMeshOpbaseExecutor(dispatcher, topoMatcher)
+    : CollNativeExecutorBase(dispatcher, topoMatcher)
 {
     DMAReduceFlag_ = true;
 }
