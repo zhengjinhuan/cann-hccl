@@ -20,16 +20,17 @@ public:
 private:
     /* *************** 资源计算 *************** */
     HcclResult CalcStreamNum(u32& streamNum) override;
+    HcclResult CalcNotifyNum(u32 streamNum, u32 &notifyNum) override;
     HcclResult CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport) override;
-    HcclResult CalcLevel0CommInfo(TransportMemType inputType, TransportMemType outputType,
-        std::vector<LevelNSubCommTransport>& opTransport);
-    HcclResult CalcTransportMemType(TransportMemType &inputType, TransportMemType &outputType);
+    HcclResult BuildResourceRequest(u64 scratchMemSize, u32 streamNum, u32 notifyNum, bool needAivBuffer,
+        std::vector<LevelNSubCommTransport>& opTransport, AlgResourceRequest& resourceRequest) override;
+    HcclResult CalcResRequest(const OpParam& param, AlgResourceRequest& resourceRequest) override;
 
     /* *************** 算法编排 *************** */
-    u64 CalcLoopMaxCount(const u64 cclBuffSize, const u32 unitSize) override;
-    bool IsHugeData(const u64 curSize) override;
-    bool IsSmallData(const u64 size) override;
+    u64 CalcLoopMaxCount(const u64 cclBuffSize, const u32 unitSize);
     HcclResult KernelRun(const OpParam &param, ExecMem &execMem) override;
+    HcclResult Orchestrate(OpParam& param, AlgResourceResponse& algRes) override;
+    HcclResult RunLoop(OpParam &param, AlgResourceResponse &algRes) override;
 };
 
 } // namespace hccl
