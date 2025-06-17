@@ -9,6 +9,7 @@ target_sources(hccl_alg PRIVATE
     ${src_list}
 )
 
+add_subdirectory(coll_custom)
 add_subdirectory(coll_all_gather)
 add_subdirectory(coll_all_gather_v)
 add_subdirectory(coll_all_reduce)
