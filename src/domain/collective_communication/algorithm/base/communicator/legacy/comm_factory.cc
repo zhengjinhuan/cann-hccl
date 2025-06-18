@@ -81,7 +81,6 @@ HcclResult CommFactory::Init()
     reusedSocketManager_.reset(new (std::nothrow) HcclSocketManager(nicDeployInner_, deviceLogicId_,
         rankVector_[userRank_].devicePhyId, userRank_));
     CHK_PTR_NULL(reusedSocketManager_);
-    CHK_RET(reusedSocketManager_->Init());
 
     return HCCL_SUCCESS;
 }
@@ -113,9 +112,12 @@ HcclResult CommFactory::CheckCommPara(const std::string &tag, const DeviceMem &i
             break;
         }
         case CommType::COMM_TAG_RING_COMBINED:
-        case CommType::COMM_TAG_MESH_COMBINED:
         case CommType::COMM_TAG_P2P: {
             isSupport = commParaInfo.commPlane == COMM_COMBINE;
+            break;
+        }
+        case CommType::COMM_TAG_MESH_COMBINED: {
+            isSupport = commParaInfo.commPlane == COMM_COMBINE_ORDER;
             break;
         }
         case CommType::COMM_TAG_ASYMMETRIC_HIERARCHICAL_CONCATENATE:
@@ -169,7 +171,10 @@ HcclResult CommFactory::CreateCommPlane(const std::string &tag, const DeviceMem 
 
     switch (commParaInfo.commType) {
         case CommType::COMM_TAG_RING_INNER:
-        case CommType::COMM_TAG_RING_COMBINED: {
+        case CommType::COMM_TAG_RING_COMBINED:
+        case CommType::COMM_TAG_NONUNIFORM_BRUCK:
+        case CommType::COMM_TAG_NONUNIFORM_HIERARCHICAL_RING:
+        case CommType::COMM_TAG_NONUNIFORM_HIERARCHICAL_RING_V1:{
             ret = CreateCommRing(tag, inputMem, outputMem, commParaInfo, CommPlaneVector_[commParaInfo.commPlane],
                 isUsedRdma, commVec);
             break;
@@ -187,44 +192,15 @@ HcclResult CommFactory::CreateCommPlane(const std::string &tag, const DeviceMem 
             ret = CreateCommStar(tag, inputMem, outputMem, commParaInfo, commPlaneVec, isUsedRdma, commVec);
             break;
         }
-        case CommType::COMM_TAG_NONUNIFORM_HIERARCHICAL_RING: {
-            ret = CreateCommNHR(tag, inputMem, outputMem, commParaInfo, CommPlaneVector_[commParaInfo.commPlane],
-                isUsedRdma, commVec);
-            break;
-        }
-        case CommType::COMM_TAG_WHOLE_NHR: {
-            ret = CreateCommNHR(tag, inputMem, outputMem, commParaInfo, CommPlaneVector_[commParaInfo.commPlane],
-                isUsedRdma, commVec);
-            break;
-        }
-        case CommType::COMM_TAG_NONUNIFORM_HIERARCHICAL_RING_V1: {
-            ret = CreateCommNHRV1(tag, inputMem, outputMem, commParaInfo, CommPlaneVector_[commParaInfo.commPlane],
-                isUsedRdma, commVec);
-            break;
-        }
-        case CommType::COMM_TAG_WHOLE_NHR_V1: {
-            ret = CreateCommNHRV1(tag, inputMem, outputMem, commParaInfo, CommPlaneVector_[commParaInfo.commPlane],
-                isUsedRdma, commVec);
-            break;
-        }
-        case CommType::COMM_TAG_NONUNIFORM_BRUCK: {
-            ret = CreateCommNB(tag, inputMem, outputMem, commParaInfo, CommPlaneVector_[commParaInfo.commPlane],
-                isUsedRdma, commVec);
-            break;
-        }
-        case CommType::COMM_TAG_WHOLE_NB: {
-            ret = CreateCommNB(tag, inputMem, outputMem, commParaInfo, CommPlaneVector_[commParaInfo.commPlane],
-                isUsedRdma, commVec);
-            break;
-        }
-        case CommType::COMM_TAG_MESH: {
+        case CommType::COMM_TAG_MESH:
+        case CommType::COMM_TAG_MESH_COMBINED: {
             if (commParaInfo.meshSinglePlane == true) {
                 // 910B非确定性计算场景，server内MESH组网只需要创建一个commbase平面
                 std::vector<std::vector<RankInfo> > commPlaneVec;
                 commPlaneVec.push_back(CommPlaneVector_[commParaInfo.commPlane][0]);
                 ret = CreateCommMesh(tag, inputMem, outputMem, commParaInfo, commPlaneVec, isUsedRdma, commVec, expMem);
             } else {
-                ret = CreateCommMesh(tag, inputMem, outputMem, commParaInfo,  CommPlaneVector_[commParaInfo.commPlane],
+                ret = CreateCommMesh(tag, inputMem, outputMem, commParaInfo, CommPlaneVector_[commParaInfo.commPlane],
                     isUsedRdma, commVec, expMem);
             }
             break;
@@ -434,147 +410,14 @@ HcclResult CommFactory::CreateCommStar(const std::string &tag, const DeviceMem &
     return HCCL_SUCCESS;
 }
 
-HcclResult CommFactory::CreateCommNHR(const std::string &tag, const DeviceMem &inputMem, const DeviceMem &outputMem,
-    const CommParaInfo &commParaInfo, const std::vector<std::vector<RankInfo> > &commPlaneVec,
-    bool isUsedRdma, std::vector<std::unique_ptr<CommBase> > &commVec)
-{
-    u32 ringSize = commPlaneVec.size();
-    commVec.resize(ringSize);
-
-    for (u32 ringIndex = 0; ringIndex < ringSize; ++ringIndex) {
-        // 只有在当前环是bridge rank才需要创建comm实例
-        if (commParaInfo.commPlane == COMM_LEVEL1 && !isBridgeVector_[ringIndex]) {
-            continue; // 跳出本次循环
-        }
-
-        u32 rank = GetSubCollectiveRank(commPlaneVec[ringIndex]);
-        if (rank == INVALID_VALUE_RANKID) {
-            continue;
-        }
-
-        IntraExchanger exchangerNetwork {};
-        exchangerNetwork.socketManager = reusedSocketManager_;
-
-        HCCL_INFO("[Create][CommNHR]comm is used %s. userRank = %u, rank = %u",
-            isUsedRdma ? "rdma" : "sdma", userRank_, rank);
-
-        commVec[ringIndex].reset(new (std::nothrow) CommNHR(identifier_, userRank_, userRankSize_,
-            rank, commPlaneVec[ringIndex].size(), topoFlag_, dispatcher_, notifyPool_, netDevCtxMap_, exchangerNetwork,
-            commPlaneVec[ringIndex], inputMem, outputMem, isUsedRdma, transportResourceInfoAddr_,
-            transportResourceInfoSize_, tag, nicDeployInner_));
-
-        CHK_PRT_RET(!commVec[ringIndex], HCCL_ERROR("[Create][CommNHR]comm array[%u] reset failed",
-            ringIndex), HCCL_E_PARA);
-
-        if (JudgmentSetHeterogP2p(rank)) {
-            commVec[ringIndex]->SetHeterogP2PType();
-        }
-        commVec[ringIndex]->SetHDCModeInfo(rankDevicePhyIdNicInfoMap_, ranksPort_, isSetHDCModeInfo_, isUseRankPort_);
-        if (commVec[ringIndex]->Init() != HCCL_SUCCESS) {
-            HCCL_ERROR("[Create][CommNHR]comm array[%u] init failed", ringIndex);
-            commVec[ringIndex].reset(nullptr);
-            return HCCL_E_PARA;
-        }
-    }
-    return HCCL_SUCCESS;
-}
-
-HcclResult CommFactory::CreateCommNHRV1(const std::string &tag, const DeviceMem &inputMem, const DeviceMem &outputMem,
-    const CommParaInfo &commParaInfo, const std::vector<std::vector<RankInfo> > &commPlaneVec,
-    bool isUsedRdma, std::vector<std::unique_ptr<CommBase> > &commVec)
-{
-    u32 ringSize = commPlaneVec.size();
-    commVec.resize(ringSize);
-
-    for (u32 ringIndex = 0; ringIndex < ringSize; ++ringIndex) {
-        // 只有在当前环是bridge rank才需要创建comm实例
-        if (commParaInfo.commPlane == COMM_LEVEL1 && !isBridgeVector_[ringIndex]) {
-            continue; // 跳出本次循环
-        }
-
-        u32 rank = GetSubCollectiveRank(commPlaneVec[ringIndex]);
-        if (rank == INVALID_VALUE_RANKID) {
-            continue;
-        }
-
-        IntraExchanger exchangerNetwork {};
-        exchangerNetwork.socketManager = reusedSocketManager_;
-
-        HCCL_INFO("[Create][CommNHRV1]comm is used %s. userRank = %u, rank = %u",
-            isUsedRdma ? "rdma" : "sdma", userRank_, rank);
-
-        commVec[ringIndex].reset(new (std::nothrow) CommNHRV1(identifier_, userRank_, userRankSize_,
-            rank, commPlaneVec[ringIndex].size(), topoFlag_, dispatcher_, notifyPool_, netDevCtxMap_, exchangerNetwork,
-            commPlaneVec[ringIndex], inputMem, outputMem, isUsedRdma, transportResourceInfoAddr_,
-            transportResourceInfoSize_, tag, nicDeployInner_));
-
-        CHK_PRT_RET(!commVec[ringIndex], HCCL_ERROR("[Create][CommNHRV1]comm array[%u] reset failed",
-            ringIndex), HCCL_E_PARA);
-
-        if (JudgmentSetHeterogP2p(rank)) {
-            commVec[ringIndex]->SetHeterogP2PType();
-        }
-        commVec[ringIndex]->SetHDCModeInfo(rankDevicePhyIdNicInfoMap_, ranksPort_, isSetHDCModeInfo_, isUseRankPort_);
-        if (commVec[ringIndex]->Init() != HCCL_SUCCESS) {
-            HCCL_ERROR("[Create][CommNHRV1]comm array[%u] init failed", ringIndex);
-            commVec[ringIndex].reset(nullptr);
-            return HCCL_E_PARA;
-        }
-    }
-    return HCCL_SUCCESS;
-}
-
-HcclResult CommFactory::CreateCommNB(const std::string &tag, const DeviceMem &inputMem, const DeviceMem &outputMem,
-    const CommParaInfo &commParaInfo, const std::vector<std::vector<RankInfo> > &commPlaneVec,
-    bool isUsedRdma, std::vector<std::unique_ptr<CommBase> > &commVec)
-{
-    u32 ringSize = commPlaneVec.size();
-    commVec.resize(ringSize);
-
-    for (u32 ringIndex = 0; ringIndex < ringSize; ++ringIndex) {
-        // 只有在当前环是bridge rank才需要创建comm实例
-        if (commParaInfo.commPlane == COMM_LEVEL1 && !isBridgeVector_[ringIndex]) {
-            continue; // 跳出本次循环
-        }
-
-        u32 rank = GetSubCollectiveRank(commPlaneVec[ringIndex]);
-        if (rank == INVALID_VALUE_RANKID) {
-            continue;
-        }
-
-        IntraExchanger exchangerNetwork {};
-        exchangerNetwork.socketManager = reusedSocketManager_;
-
-        HCCL_INFO("[Create][CommNB]comm is used %s. userRank = %u, rank = %u",
-            isUsedRdma ? "rdma" : "sdma", userRank_, rank);
-
-        commVec[ringIndex].reset(new (std::nothrow) CommNB(identifier_, userRank_, userRankSize_,
-            rank, commPlaneVec[ringIndex].size(), topoFlag_, dispatcher_, notifyPool_, netDevCtxMap_, exchangerNetwork,
-            commPlaneVec[ringIndex], inputMem, outputMem, isUsedRdma, transportResourceInfoAddr_,
-            transportResourceInfoSize_, tag, nicDeployInner_));
-
-        CHK_PRT_RET(!commVec[ringIndex], HCCL_ERROR("[Create][CommNB]comm array[%u] reset failed",
-            ringIndex), HCCL_E_PARA);
-
-        if (JudgmentSetHeterogP2p(rank)) {
-            commVec[ringIndex]->SetHeterogP2PType();
-        }
-        commVec[ringIndex]->SetHDCModeInfo(rankDevicePhyIdNicInfoMap_, ranksPort_, isSetHDCModeInfo_, isUseRankPort_);
-        if (commVec[ringIndex]->Init() != HCCL_SUCCESS) {
-            HCCL_ERROR("[Create][CommNB]comm array[%u] init failed", ringIndex);
-            commVec[ringIndex].reset(nullptr);
-            return HCCL_E_PARA;
-        }
-    }
-    return HCCL_SUCCESS;
-}
-
 HcclResult CommFactory::CreateCommMesh(const std::string &tag, const DeviceMem &inputMem, const DeviceMem &outputMem,
     const CommParaInfo &commParaInfo, const std::vector<std::vector<RankInfo> > &commPlaneVec, bool isUsedRdma,
     std::vector<std::unique_ptr<CommBase> > &commVec, DeviceMem &expMem)
 {
     u32 ringSize = commPlaneVec.size();
     commVec.resize(ringSize);
+    bool intraIsUseRdma = isUsedRdma;
+    bool isAlltoAllCommMesh = false;
 
     for (u32 ringIndex = 0; ringIndex < ringSize; ++ringIndex) {
         u32 rank = GetSubCollectiveRank(commPlaneVec[ringIndex]);
@@ -585,11 +428,21 @@ HcclResult CommFactory::CreateCommMesh(const std::string &tag, const DeviceMem &
 
         HCCL_INFO("[Create][CommMesh]comm is used %s. userRank = %u, rank = %u",
             isUsedRdma ? "rdma" : "sdma", userRank_, rank);
+        bool isMC2Hie = (SalGetEnv("HCCL_INTRA_PCIE_ENABLE") == "1") && (GetExternalInputIntraRoceSwitch() == 0)
+            && commVec[ringIndex]->IsSupportMC2(tag);
+        if (isMC2Hie) {
+            intraIsUseRdma = false;
+            isAlltoAllCommMesh = false;
+        } else if (commVec[ringIndex]->IsSupportMC2(tag)) {
+            intraIsUseRdma = true;
+        }
+        HCCL_INFO("[Create][CommMesh]comm is created by intraIsUseRdma = %u, isAlltoAllCommMesh = %u.",
+            intraIsUseRdma, isAlltoAllCommMesh);
 
         commVec[ringIndex].reset(new (std::nothrow) CommMesh(identifier_, userRank_, userRankSize_,
             rank, commPlaneVec[ringIndex].size(), topoFlag_, dispatcher_, notifyPool_, netDevCtxMap_, exchangerNetwork,
-            commPlaneVec[ringIndex], inputMem, outputMem, isUsedRdma, transportResourceInfoAddr_,
-            transportResourceInfoSize_, tag, false, nicDeployInner_, false, commParaInfo.isAicpuModeEn,
+            commPlaneVec[ringIndex], inputMem, outputMem, intraIsUseRdma, transportResourceInfoAddr_,
+            transportResourceInfoSize_, tag, isAlltoAllCommMesh, nicDeployInner_, false, commParaInfo.isAicpuModeEn,
             isHaveCpuRank_, useSuperPodMode_, expMem));
 
         CHK_PRT_RET(!commVec[ringIndex], HCCL_ERROR("[Create][CommMesh]comm array[%u] reset failed",

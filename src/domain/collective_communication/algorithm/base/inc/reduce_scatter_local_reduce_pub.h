@@ -32,7 +32,7 @@ HcclResult SubWaitMain(u32 strean_num = -1);
 HcclResult MainWaitSub(u32 strean_num = -1);
 HcclResult SubRecordMain(u32 strean_num = -1);
 HcclResult PrepareOffset(u32 rankSize);
-HcclResult CalAlign(u32 totalSize, u32 rankSize, u32 &alignSize);
+HcclResult CalAlign(u64 totalSize, u32 rankSize, u64 &alignSize);
 HcclResult RunReduceScatter(u32 rank, u32 rankSize, const std::vector<LINK> &links);
 HcclResult RunLocalReduce(u32 rank, u32 rankSize);
 const u64 reduceAttr_;
