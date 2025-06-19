@@ -23,7 +23,6 @@ CollReduceScatterVMeshOpbaseExecutor::CollReduceScatterVMeshOpbaseExecutor(
 
 void CollReduceScatterVMeshOpbaseExecutor::ParseParam(const OpParam& param)
 {
-    tag_ = param.tag;
     aicpuUnfoldMode_ = param.aicpuUnfoldMode;
 }
 

@@ -35,7 +35,7 @@ void CollReduceScatterDeterExecutor::ParseParam(const OpParam& param)
 HcclResult CollReduceScatterDeterExecutor::CalcScratchMemSize(u64& scratchMemSize)
 {
     if (scratchMemFlag_) { // 确定性计算只有图模式需要scratch memory
-        scratchMemSize = totalSize_ + CCE_REDUCE_ALIGN_FACTOR * CCE_REDUCE_ALIGN_SIZE;
+        scratchMemSize = totalSize_;
     } else {
         scratchMemSize = 0U;
     }
