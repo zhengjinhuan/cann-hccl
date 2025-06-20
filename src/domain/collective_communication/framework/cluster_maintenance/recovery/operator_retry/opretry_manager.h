@@ -13,11 +13,18 @@
 #include <thread>
 #include <mutex>
 #include "opretry_base.h"
+#include "c3_opretry_base.h"
 
 namespace hccl {
 struct RetryCtrl {
     std::unique_ptr<std::thread> thread;
     std::shared_ptr<RetryContext> retryCtx;
+    bool startExec = false;
+};
+
+struct C3RetryCtrl {
+    std::unique_ptr<std::thread> thread;
+    std::shared_ptr<C3RetryContext> c3RetryCtx;
     bool startExec = false;
 };
 
@@ -50,12 +57,20 @@ private:
         const OpRetryAgentInfo& agentInfo);
     HcclResult RegisterServerRetryMachine(const std::string& group,
         std::map<u32, std::shared_ptr<HcclSocket>> &serverConnections, const OpRetryAgentInfo& agentInfo);
+    HcclResult RegisterC3AgentRetryMachine(const std::string& group, std::shared_ptr<HcclSocket> socket,
+        std::shared_ptr<HcclOpStreamRes> opStreamPtr, const OpRetryAgentInfo& agentInfo);
+    HcclResult RegisterC3ServerRetryMachine(const std::string& group,
+        std::map<u32, std::shared_ptr<HcclSocket>> &serverConnections, const OpRetryAgentInfo& agentInfo);
     void RetryStateMonitor(const std::string &group, std::shared_ptr<RetryContext> retryCtx, const bool &startExec,
         HcclRtContext rtCtx_);
+    void C3RetryStateMonitor(const std::string &group, std::shared_ptr<C3RetryContext> c3RetryCtx,
+        const bool &startExec, HcclRtContext rtCtx_);
 
 private:
     std::map<std::string, RetryCtrl> serverOpRetry;
     std::map<std::string, RetryCtrl> agentOpRetry_;
+    std::map<std::string, C3RetryCtrl> c3ServerOpRetry_;
+    std::map<std::string, C3RetryCtrl> c3AgentOpRetry_;
     bool initialized_ = false;
     std::mutex ProcessLock_;
 };

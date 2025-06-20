@@ -13,6 +13,8 @@
 #include "opretry_connection_pub.h"
 #include "opretry_agent.h"
 #include "opretry_server.h"
+#include "c3_opretry_agent.h"
+#include "c3_opretry_server.h"
 #include "adapter_rts_common.h"
 #include "sal_pub.h"
 
@@ -85,6 +87,70 @@ HcclResult OpRetryManager::RegisterOpRetryMachine(const std::string& group, u32 
         CHK_RET(RegisterServerRetryMachine(group, serverConnections, agentInfo));
     }
     HCCL_INFO("[Register][RetryMachine]group[%s] register success", group.c_str());
+
+    // 注册c3_agent状态机
+    CHK_RET(RegisterC3AgentRetryMachine(group, agentConnection, opStreamPtr, agentInfo));
+
+    // 注册c3_server状态机
+    if (isRoot) {
+        CHK_RET(RegisterC3ServerRetryMachine(group, serverConnections, agentInfo));
+    }
+    HCCL_INFO("[Register][C3RetryMachine]group[%s] register success", group.c_str());
+    return HCCL_SUCCESS;
+}
+
+HcclResult OpRetryManager::RegisterC3AgentRetryMachine(const std::string& group, std::shared_ptr<HcclSocket> socket,
+        std::shared_ptr<HcclOpStreamRes> opStreamPtr, const OpRetryAgentInfo& agentInfo)
+{
+    if (c3AgentOpRetry_.find(group) != c3AgentOpRetry_.end()) {
+        HCCL_INFO("[Register][C3AgentRetryMachine]group[%s] has Registered to c3AgentOpRetry, skip", group.c_str());
+        return HCCL_SUCCESS;
+    }
+
+    C3RetryCtrl c3RetryCtrl;
+    c3AgentOpRetry_.insert(std::make_pair(group, std::move(c3RetryCtrl)));
+    std::shared_ptr<C3OpRetryBase> c3RetryPtr;
+    EXECEPTION_CATCH((c3RetryPtr = std::make_shared<C3OpRetryAgentRunning>()), return HCCL_E_PTR);
+    EXECEPTION_CATCH((c3AgentOpRetry_[group].c3RetryCtx =
+        std::make_shared<C3RetryContext>(group, socket, opStreamPtr, c3RetryPtr, agentInfo)), return HCCL_E_PTR);
+    c3AgentOpRetry_[group].startExec = true;
+
+    HcclRtContext ctx = nullptr;
+    CHK_RET(hrtCtxGetCurrent(&ctx));
+    c3AgentOpRetry_[group].thread.reset(new (std::nothrow) std::thread(&OpRetryManager::C3RetryStateMonitor, this,
+        group, c3AgentOpRetry_[group].c3RetryCtx, std::ref(c3AgentOpRetry_[group].startExec), ctx));
+    CHK_SMART_PTR_NULL(c3AgentOpRetry_[group].thread);
+    HCCL_INFO("[%s]group[%s] rank[%u], register to C3AgentOpRetry success", __func__, group.c_str(), agentInfo.userRank);
+    return HCCL_SUCCESS;
+}
+
+HcclResult OpRetryManager::RegisterC3ServerRetryMachine(const std::string& group,
+        std::map<u32, std::shared_ptr<HcclSocket>> &serverConnections, const OpRetryAgentInfo& agentInfo)
+{
+    if (c3ServerOpRetry_.find(group) != c3ServerOpRetry_.end()) {
+        HCCL_INFO("[Register][C3ServerRetryMachine]group[%s] has Registered to C3ServerOpRetry, skip", group.c_str());
+        return HCCL_SUCCESS;
+    }
+
+    for (auto it = serverConnections.begin(); it != serverConnections.end(); ++it) {
+        CHK_SMART_PTR_NULL(it->second);
+    }
+
+    C3RetryCtrl c3RetryCtrl;
+    c3ServerOpRetry_.insert(std::make_pair(group, std::move(c3RetryCtrl)));
+    std::shared_ptr<C3OpRetryBase> c3RetryPtr = nullptr;
+    EXECEPTION_CATCH((c3RetryPtr = std::make_shared<C3OpRetryServerRunning>()), return HCCL_E_PTR);
+
+    EXECEPTION_CATCH((c3ServerOpRetry_[group].c3RetryCtx =
+        std::make_shared<C3RetryContext>(serverConnections, c3RetryPtr, agentInfo)), return HCCL_E_PTR);
+    serverOpRetry[group].startExec = true;
+
+    HcclRtContext ctx = nullptr;
+    CHK_RET(hrtCtxGetCurrent(&ctx));
+    serverOpRetry[group].thread.reset(new (std::nothrow) std::thread(&OpRetryManager::C3RetryStateMonitor, this,
+        group, c3ServerOpRetry_[group].c3RetryCtx, std::ref(c3ServerOpRetry_[group].startExec), ctx));
+    CHK_SMART_PTR_NULL(c3ServerOpRetry_[group].thread);
+    HCCL_INFO("[%s]group[%s] rank[%u], register to C3ServerOpRetry success", __func__, group.c_str(), agentInfo.userRank);
     return HCCL_SUCCESS;
 }
 
@@ -198,6 +264,28 @@ void OpRetryManager::RetryStateMonitor(const std::string &group, std::shared_ptr
         group.c_str(), ret, initialized_, startExec);
 }
 
+void OpRetryManager::C3RetryStateMonitor(const std::string &group, std::shared_ptr<C3RetryContext> c3RetryCtx,
+    const bool &startExec, HcclRtContext rtCtx)
+{
+    CHK_SMART_PTR_RET_NULL(c3RetryCtx);
+    CHK_SMART_PTR_RET_NULL(rtCtx);
+    CHK_RET_NULL(hrtCtxSetCurrent(rtCtx));
+
+    // 给当前线程添加名字
+    SetThreadName("C3_AIV_OpRetry");
+
+    HCCL_RUN_INFO("[%s]%s start, group[%s], rankId[%u], IpInfo[%s]", __func__, c3RetryCtx->GetCtxOpC3RetryMachineType(),
+        group.c_str(), c3RetryCtx->GetRankId());
+
+    HcclResult ret = HCCL_SUCCESS;
+    while(initialized_ && startExec) {
+        ret = c3RetryCtx->Request();
+        CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("C3RetryStateMonitor group[%s] exec fail", group.c_str()), );
+    }
+    HCCL_INFO("C3RetryStateMonitor group[%s] exit, ret[%d], initialized_[%d], startExec[%d]",
+        group.c_str(), ret, initialized_, startExec);
+}
+
 HcclResult OpRetryManager::AddLinkInfoByIdentifier(s32 deviceLogicID, const std::string &identifier, 
         const std::string &newTag, std::vector<u32> &remoteRankList, bool incre)
 {
@@ -214,5 +302,4 @@ HcclResult OpRetryManager::DeleteLinkInfoByIdentifier(s32 deviceLogicID, const s
 {
     return OpretryLinkManage::GetInstance(deviceLogicID).DeleteLinkInfoByIdentifier(identifier);
 }
-
 }
