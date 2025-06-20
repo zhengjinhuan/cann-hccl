@@ -54,6 +54,7 @@ struct ParaAiv{
 };
 struct TaskInfo {
     u32 streamID;
+    rtStream_t stream;
     u32 taskID;
     std::string tag;
     TaskType taskType;
@@ -73,6 +74,7 @@ struct TaskInfo {
     TaskInfo(u32 &streamID, u32 &taskID, std::string &tag, TaskType &taskType, AlgType &algType, u32 &index,
         const TaskParaNotify &para);
     TaskInfo(u32 &streamID, u32 &taskID, std::string &tag, const TaskParaAiv& para);
+    TaskInfo(u32 &streamID, rtStream_t &stream, u32 &taskID, string &tag, const TaskParaAiv& para)
     std::string GetBaseInfoStr(); // 防止tag字符串过长，base信息和para信息分开打印
     std::string GetParaInfoStr();
     std::string GetParaDMA();
@@ -122,6 +124,7 @@ public:
     HcclResult Save(u32 &streamID, u32 &taskID, TaskType &taskType, const TaskParaReduce &para) override;
     HcclResult Save(u32 &streamID, u32 &taskID, TaskType &taskType, const TaskParaNotify &para) override;
     HcclResult Save(u32 &streamID, u32 &taskID, const TaskParaAiv &para) override;
+    HcclResult Save(u32 &streamID, rtStream_t &stream, u32 &taskID, const TaskParaAiv &para) override;
     HcclResult Save(u32 &streamID, u32 &taskID) override;
     HcclResult SaveToLog(const TaskParaHost &paraHost) override;
     HcclResult Save(u32 captureStreamID, u32 streamID, u32 taskID, TaskType &taskType, const TaskParaDMA &para) override;

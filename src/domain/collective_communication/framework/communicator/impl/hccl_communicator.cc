@@ -143,6 +143,7 @@ HcclCommunicator::~HcclCommunicator()
     if (opRetryManager_ != nullptr) {
         OpRetryManager::DeleteLinkInfoByIdentifier(deviceLogicId_, identifier_);
         opRetryManager_->UnRegisterOpRetryManager(identifier_);
+        // opRetryManager_->UnRegisterC3OpRetryManager(identifier_);
         opRetryManager_ = nullptr;
     }
     resMap_.clear();
@@ -1314,6 +1315,9 @@ HcclResult HcclCommunicator::InitOpRetry()
             commConnections_.agentConnection, commConnections_.serverConnections,
             kfcControlTransferH2D_, kfcStatusTransferD2H_, opRetryStreamPtr_, notifyResetCallback,
             setTransportStatusCallback, IsEnableBackupLink(), serverInfo, agentInfo));
+
+        // CHK_RET(opRetryManager_->RegisterC3OpRetryMachine(identifier_, userRankSize_, commConnections_.isRoot,
+        //     opRetryStreamPtr_, serverInfo, agentInfo));
     }
     return HCCL_SUCCESS;
 }

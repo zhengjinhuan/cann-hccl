@@ -101,6 +101,11 @@ HcclResult TaskOverflow::Save(u32 &streamID, u32 &taskID, const TaskParaAiv &par
     return HCCL_SUCCESS;
 }
 
+HcclResult TaskOverflow::Save(u32 &streamID, rtStream_t &stream, u32 &taskID, const TaskParaAiv &paraAiv)
+{
+    return HCCL_SUCCESS;
+}
+
 HcclResult TaskOverflow::Save(u32 &streamID, u32 &taskID)
 {
     return HCCL_SUCCESS;

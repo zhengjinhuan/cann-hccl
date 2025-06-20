@@ -164,8 +164,14 @@ void PluginRunner::operator () (rtStream_t stream, const TaskParaAiv &paraAiv) c
     ret = hrtGetTaskIdAndStreamID(taskID, streamID);
     CHK_PRT_RET(ret != HCCL_SUCCESS,
             HCCL_ERROR("[PluginRunner][Operator]rtGet task id and stream id fail. return[%d]", ret),);
-
-    if (profiler_ != nullptr) {
+    
+    TaskExceptionHandler *taskExceptionHandler = dynamic_cast<TaskExceptionHandler*>(profiler_);
+    if (taskExceptionHandler != nullptr) {
+        taskExceptionHandler->Save(streamID, stream, taskID, paraAiv);
+    } else {
         profiler_->Save(streamID, taskID, paraAiv);
     }
+    // if (profiler_ != nullptr) {
+    //     profiler_->Save(streamID, taskID, paraAiv);
+    // }
 }

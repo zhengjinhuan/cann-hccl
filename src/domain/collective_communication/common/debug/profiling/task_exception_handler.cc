@@ -19,6 +19,8 @@
 #include "sal_pub.h"
 #include "../../../algorithm/pub_inc/common.h"
 #include "runtime/rt_error_codes.h"
+#include "/ssd_0/nfs/t00567959/community_cann_path/ascend-toolkit/8.2.RC1.alpha001/aarch64-linux/include/experiment/runtime/runtime/stream.h"
+
 
 using namespace hccl;
 using namespace std;
@@ -192,6 +194,19 @@ TaskInfo::TaskInfo(u32 &streamID, u32 &taskID, string &tag, const TaskParaAiv& p
     taskPara.Aiv.flagMem = para.flagMem;
     taskPara.Aiv.aivRdmaStep = para.aivRdmaStep;
 }
+
+TaskInfo::TaskInfo(u32 &streamID, rtStream_t &stream, u32 &taskID, string &tag, const TaskParaAiv& para) :
+    streamID(streamID), stream(stream), taskID(taskID), tag(tag), isAlgInfo(true)
+{
+    taskPara.Aiv.cmdType = para.cmdType;
+    taskPara.Aiv.tag = para.tag;
+    taskPara.Aiv.size = para.size;
+    taskPara.Aiv.blockDim = para.blockDim;
+    taskPara.Aiv.rankSize = para.rankSize;
+    taskPara.Aiv.flagMem = para.flagMem;
+    taskPara.Aiv.aivRdmaStep = para.aivRdmaStep;
+}
+
 CtxInfo::CtxInfo(TaskType &taskType, const TaskParaDMA &para)
     : taskType(taskType)
 {
@@ -1052,6 +1067,17 @@ void TaskExceptionHandler::PrintTaskAivInfo(const std::shared_ptr<std::deque<Tas
     return;
 }
 
+struct RetryTaskInfo {
+    int streamId;
+    uint32_t sqId;
+    int taskId;
+    int deviceId;
+    std::string tag;
+};
+
+extern std::map<int, std::shared_ptr<std::deque<RetryTaskInfo>>> retryTaskMap;
+extern std::mutex retryTaskMapMutex;
+
 bool TaskExceptionHandler::DealExceptionTask(rtExceptionInfo *exceptionInfo)
 {
     std::unique_lock<std::mutex> lock(taskMapMutex[exceptionInfo->deviceid]);
@@ -1074,6 +1100,42 @@ bool TaskExceptionHandler::DealExceptionTask(rtExceptionInfo *exceptionInfo)
     }
     if (!taskFound) {
         return false;
+    }
+
+    RetryTaskInfo retryTaskInfo;
+    retryTaskInfo.deviceId = exceptionInfo->deviceid;
+    retryTaskInfo.streamId = exceptionInfo->streamid;
+    retryTaskInfo.taskId = exceptionInfo->taskid;
+    retryTaskInfo.tag = exceptionTaskInfo.tag;
+    rtStreamGetSqid(exceptionTaskInfo.stream, &retryTaskInfo.sqId);
+    
+    auto it = retryTaskMap.find(retryTaskInfo.streamId);
+    if (it == retryTaskMap.end()) {
+        std::lock_guard<std::mutex> lock(retryTaskMapMutex);
+        CHK_PRT_RET(retryTaskMap.size() >= maxStrCount, HCCL_ERROR("[Insert][retryTaskMap]retryTaskMap size is "
+            "bigger than max stream count[%u]. stream add fail", maxStrCount), HCCL_E_INTERNAL);
+        std::shared_ptr<std::deque<RetryTaskInfo>> tmpRetryTaskInfoQue = nullptr;
+        EXECEPTION_CATCH((tmpRetryTaskInfoQue = make_shared<std::deque<RetryTaskInfo>>()), return HCCL_E_PTR);
+        tmpRetryTaskInfoQue->push_back(retryTaskInfo);
+        retryTaskMap.insert({ retryTaskInfo.streamId, tmpRetryTaskInfoQue });
+    } else {
+        std::lock_guard<std::mutex> lock(retryTaskMapMutex);
+        it->second->push_back(retryTaskInfo);
+        if (it->second->size() > maxTaskCount) {
+            it->second->pop_front();
+        }
+    }
+
+    for (auto it = retryTaskMap.begin(); it != retryTaskMap.end(); it++) {
+        HCCL_ERROR("[DealExceptionTask_debug] retryTaskInfo stream_id is %d", it->first);
+        std::shared_ptr<std::deque<RetryTaskInfo>> dq = it->second;
+        for (auto dqIt = dq->begin(); dqIt != dq->end(); dqIt++) {
+            HCCL_ERROR("[DealExceptionTask_debug] retryTaskInfo taskInfo.streamId is %d", dqIt->streamId);
+            HCCL_ERROR("[DealExceptionTask_debug] retryTaskInfo taskInfo.sqId is %d", dqIt->sqId);
+            HCCL_ERROR("[DealExceptionTask_debug] retryTaskInfo taskInfo.taskId is %d", dqIt->taskId);
+            HCCL_ERROR("[DealExceptionTask_debug] retryTaskInfo taskInfo.deviceId is %d", dqIt->deviceId);
+            HCCL_ERROR("[DealExceptionTask_debug] retryTaskInfo taskInfo.tag is %s", dqIt->tag);
+        }
     }
 
     if (exceptionTaskInfo.isAlgInfo){
@@ -1359,6 +1421,21 @@ HcclResult TaskExceptionHandler::Save(u32 &streamID, u32 &taskID, const TaskPara
     std::string tag;
     CHK_RET(ProfilerBase::GetTagByStream(streamID, tag));
     TaskInfo tmpTaskInfo(streamID, taskID, tag, para);
+    CHK_RET(InsertTaskMap(streamID, tmpTaskInfo));
+    CHK_RET(InsertRankInfo(tag));
+    CHK_RET(InsertOpData(tag));
+    return HCCL_SUCCESS;
+}
+
+HcclResult TaskExceptionHandler::Save(u32 &streamID, rtStream_t &stream, u32 &taskID, const TaskParaAiv &para)
+{
+    CHK_PRT_RET(deviceLogicId_ >= MAX_MODULE_DEVICE_NUM,
+        HCCL_ERROR("[TaskExceptionHandler][Save]deviceLogicId_[%u] is bigger than MAX_MODULE_DEVICE_NUM[%u]",
+            deviceLogicId_, MAX_MODULE_DEVICE_NUM), HCCL_E_INTERNAL);
+
+    std::string tag;
+    CHK_RET(ProfilerBase::GetTagByStream(streamID, tag));
+    TaskInfo tmpTaskInfo(streamID, stream, taskID, tag, para);
     CHK_RET(InsertTaskMap(streamID, tmpTaskInfo));
     CHK_RET(InsertRankInfo(tag));
     CHK_RET(InsertOpData(tag));

@@ -370,6 +370,10 @@ HcclResult TaskProfiling::Save(u32 &streamID, u32 &taskID, const TaskParaAiv &pa
     return HCCL_SUCCESS;
 }
 
+HcclResult TaskProfiling::Save(u32 &streamID, rtStream_t &stream, u32 &taskID, const TaskParaAiv &para) {
+    return HCCL_SUCCESS;
+}
+
 HcclResult TaskProfiling::Save(u32 &streamID, u32 &taskID)
 {
     return HCCL_SUCCESS;

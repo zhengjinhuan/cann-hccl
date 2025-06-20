@@ -186,6 +186,16 @@ HcclResult GetDeviceComm(uint32_t ndev, const HcclRootInfo &rootHandle, const s3
     return HCCL_SUCCESS;
 }
 
+struct RetryTaskInfo {
+    int streamId;
+    int taskId;
+    int deviceId;
+    std::string tag;
+};
+
+std::map<int, std::shared_ptr<std::deque<RetryTaskInfo>>> retryTaskMap;
+std::mutex retryTaskMapMutex;
+
 HcclResult HcclGetCommAll(uint32_t ndev, int32_t *devices, HcclComm *comms)
 {
     // 入参校验
