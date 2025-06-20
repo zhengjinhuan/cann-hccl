@@ -55,9 +55,9 @@ HcclResult CollReduceScatterMixExecutor::CalcScratchMemSize(u64& scratchMemSize)
 {
     if (scratchMemFlag_) {
         if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
-            scratchMemSize = inCCLbufferSize_ + CCE_REDUCE_ALIGN_FACTOR * CCE_REDUCE_ALIGN_SIZE;
+            scratchMemSize = inCCLbufferSize_;
         } else {
-            scratchMemSize = totalSize_ + CCE_REDUCE_ALIGN_FACTOR * CCE_REDUCE_ALIGN_SIZE;
+            scratchMemSize = totalSize_;
         }
     } else {
         scratchMemSize = 0U;
@@ -367,14 +367,14 @@ HcclResult CollReduceScatterMixExecutor::KernelRun(const OpParam &param, ExecMem
 
     CHK_RET(CalLevel1DataSegsSlice(execMem, commIndex, sliceNum, level1RankSize, level1DataSegsSlice));
 
-    if (UseInterServerRingAlgo(algType_)) {
+    if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING) {
         level1Executor.reset(new (std::nothrow) ReduceScatterRing(dispatcher_, reduceAttr));
         HCCL_INFO("[CollReduceScatterMixExecutor][KernelRun]reducescatter mix: using ring algo inter-server.");
-    } else if (UseInterServerNHRAlgo(algType_)) {
+    } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR) {
         level1Executor.reset(new (std::nothrow) ReduceScatterNHR(dispatcher_, reduceAttr));
         HCCL_INFO("[CollReduceScatterMixExecutor][KernelRun]reducescatter mix: using nhr algo inter-server.");
     } else {
-        HCCL_ERROR("[CollReduceScatterMixExecutor][KernelRun]reducescatter mix: algType[%u] is not supported.", algType_);
+        HCCL_ERROR("[CollReduceScatterMixExecutor][KernelRun]reducescatter mix: algType[%u] is not supported.", algType_.algoLevel1);
         return HCCL_E_NOT_SUPPORT;
     }
     CHK_SMART_PTR_NULL(level1Executor);

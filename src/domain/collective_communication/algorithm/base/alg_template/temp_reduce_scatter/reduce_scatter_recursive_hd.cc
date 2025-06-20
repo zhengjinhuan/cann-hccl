@@ -211,7 +211,8 @@ HcclResult ReduceScatterRecursiveHalvingDoubling::ScatterInPartOne(u32 rank, u32
 
             u64 offset = peerRank * bytesPerSlice; // 计算对端rank的slice偏移
             void *srcAddr = reinterpret_cast<s8 *>(inputMem_.ptr()) + offset;
-            ret = ExecuteTxSync(links[peerRank], UserMemType::INPUT_MEM, offset, srcAddr, bytesPerSlice, stream_);
+            ret = ExecuteTxSync(links[peerRank], UserMemType::INPUT_MEM, offset + baseOffset_, srcAddr, bytesPerSlice,
+                stream_);
             CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Scatter][InPartOne]tx sync to peerank[%u] failed",
                 peerRank), ret);
             ret = links[peerRank]->TxWaitDone(stream_);
@@ -232,7 +233,8 @@ HcclResult ReduceScatterRecursiveHalvingDoubling::ScatterInPartOne(u32 rank, u32
 
             u64 offset = rank * bytesPerSlice; // 本rank slice偏移
             void *dstAddr = reinterpret_cast<s8 *>(inputMem_.ptr()) + offset;
-            ret = ExecuteRxSync(links[peerRank], UserMemType::INPUT_MEM, offset, dstAddr, bytesPerSlice, stream_);
+            ret = ExecuteRxSync(links[peerRank], UserMemType::INPUT_MEM, offset + baseOffset_, dstAddr, bytesPerSlice,
+                stream_);
             CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Scatter][InPartOne]rx sync from peerank[%u] failed",
                 peerRank), ret);
             ret = links[peerRank]->RxWaitDone(stream_);
