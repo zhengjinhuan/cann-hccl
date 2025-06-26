@@ -226,7 +226,7 @@ HCCL仓欢迎广大开发者体验并参与贡献，在参与社区贡献前，�
 2. 若您的修改不是简单的bug修复，而是涉及到新增特性、新增接口、新增配置参数或者修改代码流程等，请务必先通过Issue进行方案讨论，以避免您的代码被拒绝合入。若您不确定本次修改是否可被归为“简单的bug修复”，亦可通过提交Issue进行方案讨论。
 
 ## 安全声明
-- 请参考配套版本的“[CANN软件安装指南](https://hiascend.com/document/redirect/CannCommunityInstSoftware)”对系统进行安全加固。
+- 请参考配套版本的“[CANN软件安装指南](https://hiascend.com/document/redirect/CannCommunityInstSoftware)”的“安全加固”章节对系统进行安全加固。
 - HCCL开放的端口、端口使用的传输层协议、认证方式以及用途等信息说明请参见配套版本的“[通信矩阵](https://hiascend.com/document/redirect/CannCommunityCommMatrix)”。
 
 ## 许可证
