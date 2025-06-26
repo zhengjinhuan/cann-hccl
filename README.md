@@ -227,7 +227,7 @@ HCCL仓欢迎广大开发者体验并参与贡献，在参与社区贡献前，�
 
 ## 安全声明
 - 请参考配套版本的“[CANN软件安装指南](https://hiascend.com/document/redirect/CannCommunityInstSoftware)”对系统进行安全加固。
-- HCCL开放的端口、端口使用的传输层协议、认证方式以及用途等信息说明请参见配套版本的“[通信矩阵](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/82RC1alpha002/maintenref/commumatrix/commumatrix_01.html)”。
+- HCCL开放的端口、端口使用的传输层协议、认证方式以及用途等信息说明请参见配套版本的“[通信矩阵](https://hiascend.com/document/redirect/CannCommunityCommMatrix)”。
 
 ## 许可证
 
