@@ -1,0 +1,27 @@
+target_sources(open_hccl_test
+        PUBLIC
+        main.cc
+        testcase_utils.cc
+        testcase_ahc.cc
+        testcase_aiv.cc
+        testcase_all_reduce.cc
+        testcase_temp_register.cc
+        testcase_all_gather.cc
+        testcase_all_gather_v.cc
+        testcase_reduce_scatter.cc
+        testcase_reduce_scatter_v.cc
+        testcase_all_to_all.cc
+        testcase_all_to_allvc.cc
+        testcase_all_to_allv.cc
+        testcase_send_recv.cc
+        testcase_broadcast.cc
+        testcase_reduce.cc
+        testcase_scatter.cc
+        testcase_batchsendrecv.cc
+        testcase_all_gather_v_for_310p.cc
+        testcase_reduce_scatter_v_for_310p.cc
+        testcase_template_base.cc
+        testcase_misc.cc
+        testcase_all_to_all_A3_pipeline.cc
+)
+

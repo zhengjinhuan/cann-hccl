@@ -73,7 +73,49 @@ function build_package(){
 
 function build_test() {
     cmake_config
-    build all
+
+    LIBRARY_DIR="${BUILD_DIR}/test:${ASCEND_HOME_PATH}/lib64:"
+    # 每日构建sdk包安装路径
+    if [ -d "${ASCEND_HOME_PATH}/opensdk" ];then
+        LIBRARY_DIR="${LIBRARY_DIR}${ASCEND_HOME_PATH}/opensdk/opensdk/gtest_shared/lib64:"
+    fi
+
+    # 社区sdk包安装路径
+    if [ -d "${ASCEND_HOME_PATH}/../../latest/opensdk" ];then
+        LIBRARY_DIR="${LIBRARY_DIR}${ASCEND_HOME_PATH}/../../latest/opensdk/opensdk/gtest_shared/lib64:"
+    fi
+
+    GCC_MAJOR=`gcc -dumpversion | cut -d. -f1`
+    if [ "${ASAN}" == "true" ];then
+        ARCH=$(uname -m)
+        if [[ $ARCH == "x86_64" || $ARCH == "i386" || $ARCH == "i686" ]]; then
+            PRELOAD="/usr/lib/gcc/x86_64-linux-gnu/${GCC_MAJOR}/libasan.so:/usr/lib/gcc/x86_64-linux-gnu/${GCC_MAJOR}/libstdc++.so"
+        elif [[ $ARCH == "aarch64" || $ARCH == "armv8l" || $ARCH == "armv7l" ]]; then
+            PRELOAD="/usr/lib/gcc/aarch64-linux-gnu/${GCC_MAJOR}/libasan.so:/usr/lib/gcc/aarch64-linux-gnu/${GCC_MAJOR}/libstdc++.so"
+        else
+            echo "未知架构: $ARCH"
+        fi
+        echo "PRELOAD is ${PRELOAD}"
+        ASAN_OPT="detect_leaks=0"
+    fi
+
+    if [ "${TEST_TASK_NAME}" == "open_hccl_test" ] || [ "$TEST" = "all" ];then
+        build open_hccl_test
+        export LD_LIBRARY_PATH=${LIBRARY_DIR}${LD_LIBRARY_PATH} && export LD_PRELOAD=${PRELOAD} && export ASAN_OPTIONS=${ASAN_OPT} \
+        && ${BUILD_DIR}/test/open_hccl_test
+    fi
+
+    if [ "${TEST_TASK_NAME}" == "executor_hccl_test" ] || [ "$TEST" = "all" ];then
+        build executor_hccl_test
+        export LD_LIBRARY_PATH=${LIBRARY_DIR}${LD_LIBRARY_PATH} && export LD_PRELOAD=${PRELOAD} && export ASAN_OPTIONS=${ASAN_OPT} \
+        && ${BUILD_DIR}/test/executor_hccl_test
+    fi
+
+    if [ "${TEST_TASK_NAME}" == "executor_reduce_hccl_test" ] || [ "$TEST" = "all" ];then
+        build executor_reduce_hccl_test
+        export LD_LIBRARY_PATH=${LIBRARY_DIR}${LD_LIBRARY_PATH} && export LD_PRELOAD=${PRELOAD} && export ASAN_OPTIONS=${ASAN_OPT} \
+        && ${BUILD_DIR}/test/executor_reduce_hccl_test
+    fi
 }
 
 while [[ $# -gt 0 ]]; do
@@ -92,6 +134,21 @@ while [[ $# -gt 0 ]]; do
         ;;
     -t|--test)
         TEST="all"
+        shift
+        ;;
+    --open_hccl_test)
+        TEST="partial"
+        TEST_TASK_NAME="open_hccl_test"
+        shift
+        ;;
+    --executor_hccl_test)
+        TEST="partial"
+        TEST_TASK_NAME="executor_hccl_test"
+        shift
+        ;;
+    --executor_reduce_hccl_test)
+        TEST="partial"
+        TEST_TASK_NAME="executor_reduce_hccl_test"
         shift
         ;;
     --asan)

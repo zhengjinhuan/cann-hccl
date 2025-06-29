@@ -98,8 +98,10 @@ public:
     HcclResult GetTopoType(TopoType &topoType);
 private:
 #ifndef CCL_KERNEL_AICPU
+#ifndef OPEN_HCCL_TEST
     // 只有流流程和异构场景在使用
     std::unique_ptr<hcclImpl> pimpl_;
+#endif
 #endif
     HcclResult InitTopoInfo(HcclTopoInfo& topoInfo, HcclTopoAttr &topoAttr);
     HcclResult InitAlgoInfo(HcclAlgoInfo& algoInfo, HcclAlgoAttr &algoAttr);

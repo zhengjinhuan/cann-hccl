@@ -70,7 +70,12 @@ __aicore__ inline void AivReduceScatterDeterMid910B::CPGM2GMAccordingFlag(__gm__
  
         LocalTensor<int32_t> localFlagX = flagInQue.AllocTensor<int32_t>();
 
+#ifndef OPEN_HCCL_TEST
         uint64_t localFlagValueX = GetSignalValue(ctrlFlagGMOther, localFlagX);
+#else
+        uint64_t localFlagValueX = GetSignalValueWithExpected(
+            ctrlFlagGMOther, localFlagX, CeilDiv(avgSizePerSlice, UB_DB_DATA_BATCH_SIZE) + tag);
+#endif
 
         flagInQue.FreeTensor(localFlagX);
  
@@ -166,8 +171,15 @@ __aicore__ inline void AivReduceScatterDeterMid910B::ReduceWithFlagWrap(__gm__ T
         LocalTensor<int32_t> localFlag = flagInQue.AllocTensor<int32_t>();
         LocalTensor<int32_t> localFlagY = flagInQue.AllocTensor<int32_t>();
 
+#ifndef OPEN_HCCL_TEST
         uint64_t localFlagValue = GetSignalValue(flagCntDoneBase, localFlag);
         uint64_t localFlagYValue = GetSignalValue(flagCntSelf, localFlagY);
+#else
+        uint64_t localFlagValue = GetSignalValueWithExpected(
+            flagCntDoneBase, localFlag, CeilDiv(avgSizePerSlice, UB_DB_DATA_BATCH_SIZE) + tag);
+        uint64_t localFlagYValue = GetSignalValueWithExpected(
+            flagCntSelf, localFlagY, CeilDiv(avgSizePerSlice, UB_DB_DATA_BATCH_SIZE) + tag);
+#endif
  
         flagInQue.FreeTensor(localFlag);
         flagInQue.FreeTensor(localFlagY);

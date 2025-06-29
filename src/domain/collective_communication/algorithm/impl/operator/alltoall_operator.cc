@@ -424,7 +424,19 @@ HcclResult AlltoAllOperator::SetExecutorAttr(const OpParam& param)
     CHK_RET(alltoAllExecutor->SetVirtualDispatcher(vDispatcher_));
     CHK_RET(alltoAllExecutor->SetCCLInBuffer(cclBufferManager_.GetInCCLbufferSize()));
     CHK_RET(alltoAllExecutor->SetParallelTaskLoader(parallelTaskLoader_));
+#ifdef OPEN_HCCL_TEST
+    if (!allMeshAggregationSendRecvInfo_.empty()) {
+        return HCCL_SUCCESS;
+    }
+    if (param.opType == HcclCMDType::HCCL_CMD_ALLTOALLV) {
+        CHK_RET(GetAlltoAllvSendRecvInfo(param, hostCollectBuffer_));
+    } else if (param.opType == HcclCMDType::HCCL_CMD_ALLTOALLVC || param.opType == HcclCMDType::HCCL_CMD_ALLTOALL){
+        CHK_RET(GetAlltoAllvcSendRecvInfo(param.All2AllDataDes.sendCountMatrix, param.All2AllDataDes.sendType,
+            param.All2AllDataDes.recvType));
+    }
 
+    CHK_RET(alltoAllExecutor->SetExcutorExtraInfo(allMeshAggregationSendRecvInfo_, cclBufferManager_.GetInCCLbufferSize()));
+#endif
     return HCCL_SUCCESS;
 }
 

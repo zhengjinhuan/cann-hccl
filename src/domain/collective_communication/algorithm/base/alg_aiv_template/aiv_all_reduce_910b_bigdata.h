@@ -38,8 +38,13 @@ __aicore__ inline void AivAllReduceBig910B::ReduceWithFlagWrap(__gm__ T *cclGmSe
         LocalTensor<int32_t> localFlag = flagInQue.AllocTensor<int32_t>();
         LocalTensor<int32_t> RemoteFlag = flagInQue.AllocTensor<int32_t>();
 
+#ifndef OPEN_HCCL_TEST
         uint64_t localFlagValue = GetSignalValue(ctrlFlagsGM, localFlag);
         uint64_t RemoteFlagValue = GetSignalValue(ctrlFlagsGMX, RemoteFlag);
+#else
+        uint64_t localFlagValue = GetSignalValueWithExpected(ctrlFlagsGM, localFlag, CeilDiv(avgSizePerSlice, UB_DB_DATA_BATCH_SIZE));
+        uint64_t RemoteFlagValue = GetSignalValueWithExpected(ctrlFlagsGMX, RemoteFlag, CeilDiv(avgSizePerSlice, UB_DB_DATA_BATCH_SIZE));
+#endif
 
         flagInQue.FreeTensor(localFlag);
         flagInQue.FreeTensor(RemoteFlag);

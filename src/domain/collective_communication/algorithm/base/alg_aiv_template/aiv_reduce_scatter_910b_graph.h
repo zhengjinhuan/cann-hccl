@@ -38,7 +38,11 @@ __aicore__ inline void AivReduceScatterBigGraph910B::ReduceWithFlagWrap(__gm__ T
 
         LocalTensor<int32_t> localFlag = flagInQue.AllocTensor<int32_t>();
 
+#ifndef OPEN_HCCL_TEST
         uint64_t localFlagValue = GetSignalValue(ctrlFlagsGM, localFlag);
+#else
+        uint64_t localFlagValue = GetSignalValueWithExpected(ctrlFlagsGM, localFlag, CeilDiv(avgSizePerSlice, UB_DB_DATA_BATCH_SIZE));
+#endif
 
         flagInQue.FreeTensor(localFlag);
 

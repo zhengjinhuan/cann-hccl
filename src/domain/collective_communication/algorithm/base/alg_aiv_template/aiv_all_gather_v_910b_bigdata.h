@@ -84,7 +84,11 @@ __aicore__ inline void AivAllGatherVBig910B::MemcpyWithFlagWrap(__gm__ T *cclGmS
 
         LocalTensor<int32_t> localFlagX = flagInQue.AllocTensor<int32_t>();
 
+#ifndef OPEN_HCCL_TEST
         uint64_t localFlagValueX = GetSignalValue(ctrlFlagsGMX, localFlagX);
+#else
+        uint64_t localFlagValueX = GetSignalValueWithExpected(ctrlFlagsGMX, localFlagX, CeilDiv(avgSizePerSlice, UB_DB_DATA_BATCH_SIZE) + tag);
+#endif
 
         flagInQue.FreeTensor(localFlagX);
 

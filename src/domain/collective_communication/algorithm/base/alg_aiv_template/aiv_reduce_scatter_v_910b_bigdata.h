@@ -80,8 +80,15 @@ __aicore__ inline void AivReduceScatterVBig910B::ReduceWithFlagWrap(__gm__ T *cc
         LocalTensor<int32_t> localFlag = flagInQue.AllocTensor<int32_t>();
         LocalTensor<int32_t> remoteFlag = flagInQue.AllocTensor<int32_t>();
 
+#ifndef OPEN_HCCL_TEST
         int64_t localFlagValue = GetSignalValue(ctrlFlagsGM, localFlag) - tag;
         int64_t remoteFlagValue = GetSignalValue(ctrlFlagsGMX, remoteFlag) - tag;
+#else
+        int64_t localFlagValue =
+            GetSignalValueWithExpected(ctrlFlagsGM, localFlag, CeilDiv(avgSizePerSlice, UB_DB_DATA_BATCH_SIZE));
+        int64_t remoteFlagValue =
+            GetSignalValueWithExpected(ctrlFlagsGMX, remoteFlag, CeilDiv(avgSizePerSlice, UB_DB_DATA_BATCH_SIZE));
+#endif
 
         flagInQue.FreeTensor(localFlag);
         flagInQue.FreeTensor(remoteFlag);

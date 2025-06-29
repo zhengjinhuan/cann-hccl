@@ -1381,10 +1381,12 @@ void HcclCommunicatorAttrs::GenUsedRdmaLevel0()
     isUsedRdmaLevel0_ = IsSupportEnableRoce();
 }
 
+#ifndef OPEN_HCCL_TEST
 void HcclCommunicatorAttrs::GenSupportRdmaLite()
 {
     isSupportRdmaLite_ = IsSupportRDMALite(deviceLogicId_);
 }
+#endif
 
 bool HcclCommunicatorAttrs::GetUsedRdmaLevel0()
 {

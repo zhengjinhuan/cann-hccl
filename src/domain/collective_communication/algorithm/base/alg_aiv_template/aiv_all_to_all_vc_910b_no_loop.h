@@ -90,7 +90,11 @@ __aicore__ inline void AivAll2AllVCNoLoop910B::Process(GM_ADDR input, GM_ADDR ou
 
             LocalTensor<int32_t> localFlagX = flagInQue.AllocTensor<int32_t>();
 
+#ifndef OPEN_HCCL_TEST
             uint64_t preparedBatchCount = GetSignalValue(ctrlFlagsGMX, localFlagX);
+#else
+            uint64_t preparedBatchCount = GetSignalValueWithExpected(ctrlFlagsGMX, localFlagX, CeilDiv(remoteSendSize, UB_DB_DATA_BATCH_SIZE));
+#endif
 
             flagInQue.FreeTensor(localFlagX);
 

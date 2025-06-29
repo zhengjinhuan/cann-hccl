@@ -31,7 +31,9 @@ HcclAlg::HcclAlg(CCLBufferManager &cclBufferManager, const HcclDispatcher dispat
 HcclAlg::~HcclAlg()
 {
 #ifndef CCL_KERNEL_AICPU
+#ifndef OPEN_HCCL_TEST
     pimpl_ = nullptr;
+#endif
 #endif
 }
 
@@ -44,12 +46,14 @@ HcclResult HcclAlg::Init(const void* transportResourceInfoAddr, size_t transport
 #ifndef CCL_KERNEL_AICPU
     CHK_RET(Init(algoAttr, topoAttr, isHeterogComm));
 
+#ifndef OPEN_HCCL_TEST
     // 老流程使用，新流程的LLT不编译相关的代码
     pimpl_.reset((new (std::nothrow) hcclImpl(dispatcher_, notifyPool, netDevCtxMap, queueNotifyManager,
         workSpaceRes, cclBufferManager_, transportResourceInfoAddr, transportResourceInfoSize, algoAttr_, topoAttr_,
         algConfigurator_, topoInfoEx_)));
     CHK_SMART_PTR_NULL(pimpl_);
     CHK_RET(pimpl_->Init(isHeterogComm));
+#endif
 
     return HCCL_SUCCESS;
 #else
@@ -95,10 +99,12 @@ HcclResult HcclAlg::Init(HcclAlgoAttr &algoAttr, HcclTopoAttr &topoAttr, bool is
         topoAttr_.deviceLogicId, dispatcher_)));
     CHK_SMART_PTR_NULL(parallelTaskLoader_);
 
+#ifndef OPEN_HCCL_TEST
     if (static_cast<s32>(topoAttr_.devicePhyId) != HOST_DEVICE_ID) {
         tinySendRecvMem_ = DeviceMem::alloc(TINY_MEMORY_SIZE);
         CHK_PTR_NULL(tinySendRecvMem_.ptr());
     }
+#endif
 
     return HCCL_SUCCESS;
 #else
@@ -346,6 +352,7 @@ HcclResult HcclAlg::InitAlgoInfo(HcclAlgoInfo& algoInfo, HcclAlgoAttr &algoAttr)
     return HCCL_SUCCESS;
 }
 
+#ifndef OPEN_HCCL_TEST
 // 上层保证，以下方法在初始化成功后才会调用，所以未对pimpl_进行保护判断
 HcclResult HcclAlg::ReleaseCommInfos()
 {
@@ -517,4 +524,5 @@ HcclResult HcclAlg::SetHDCModeInfo(
 #endif
     return HCCL_SUCCESS;
 }
+#endif
 }
