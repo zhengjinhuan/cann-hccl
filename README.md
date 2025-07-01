@@ -102,21 +102,20 @@ HCCL支持源码编译，在源码编译前，请根据如下步骤完成相关�
 3. 安装CANN开发套件包与communitysdk包。
    
    执行安装命令时，请确保安装用户对软件包具有可执行权限。
-   - 使用默认路径安装
+   - 使用默认路径安装。
      ```shell
-     ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install
-     ./Ascend-cann-communitysdk_<cann_version>_linux-<arch>.run --install
+     ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --full
+     ./Ascend-cann-communitysdk_<cann_version>_linux-<arch>.run --full
      ```
      若使用root用户安装，安装完成后相关软件存储在`/usr/local/Ascend/`路径下。
 
      若使用非root用户安装，安装完成后相关软件存储在`$HOME/Ascend/`路径下。
-   - 指定路径安装
+   - 指定路径安装，需指定相同的路径。
      ```shell
-     ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install --install-path=${install_path}
-     ./Ascend-cann-communitysdk_<cann_version>_linux-<arch>.run --install --install-path=${install_path}
+     ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --full --install-path=${install_path}
+     ./Ascend-cann-communitysdk_<cann_version>_linux-<arch>.run --full --install-path=${install_path}
      ```
-     安装完成后，相关软件存储在${install_path}指定路径下,Ascend-cann-toolkit与Ascend-cann-communitysdk请指定相同的${install_path}。
-
+   
 4. 设置环境变量。
 
    - 默认路径，root用户安装
@@ -164,7 +163,11 @@ bash build.sh --nlohmann_path /home/nlohmann_json/include
 ## 安装
 
 安装编译生成的HCCL软件包：
-c
+
+```shell
+./output/CANN-hccl_alg-<version>-linux.<arch>.run
+```
+
 请注意：编译时需要将上述命令中的软件包名称替换为实际编译生成的软件包名称。
 
 安装完成后，用户编译生成的HCCL软件包会替换已安装CANN开发套件包中的HCCL相关软件。
@@ -227,9 +230,9 @@ HCCL软件包安装完成后，开发者可通过HCCL Test工具进行集合通�
 
    安装`CANN开发套件包` -> 安装`HCCL自定义软件包1` -> 安装`HCCL自定义软件包2`，然后执行回退命令，则仅支持回退到安装`HCCL自定义软件包1`的状态。
 
-## 源码定制指南
+## 相关文档
 
-开发者可以基于本源码仓中的源码进行通信算法与通信算子的定制开发，详细的定制开发指引文档及相关API说明文档可参见[HCCL源码定制开发指南](docs/hccl_customized_dev/README.md)。<!--此路径待替换-->>
+HCCL提供了使用指南、环境变量参考、基于本源码仓进行定制的开发指南、算法分析工具使用指导等，详细可参见[HCCL资料书架总览](https://gitee.com/ascend/cann-hccl/wikis/HCCL%E8%B5%84%E6%96%99%E4%B9%A6%E6%9E%B6%E6%80%BB%E8%A7%88)。
 
 ## 贡献指南
 
