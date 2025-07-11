@@ -1052,6 +1052,16 @@ void TaskExceptionHandler::PrintTaskAivInfo(const std::shared_ptr<std::deque<Tas
     return;
 }
 
+struct RetryTaskInfo {
+    int streamId;
+    int taskId;
+    int deviceId;
+    std::string tag;
+};
+
+extern std::map<int, std::shared_ptr<std::deque<RetryTaskInfo>>> retryTaskMap;
+extern std::mutex retryTaskMapMutex;
+
 bool TaskExceptionHandler::DealExceptionTask(rtExceptionInfo *exceptionInfo)
 {
     std::unique_lock<std::mutex> lock(taskMapMutex[exceptionInfo->deviceid]);
@@ -1074,6 +1084,40 @@ bool TaskExceptionHandler::DealExceptionTask(rtExceptionInfo *exceptionInfo)
     }
     if (!taskFound) {
         return false;
+    }
+
+    RetryTaskInfo retryTaskInfo;
+    retryTaskInfo.deviceId = exceptionInfo->deviceid;
+    retryTaskInfo.streamId = exceptionInfo->streamid;
+    retryTaskInfo.taskId = exceptionInfo->taskid;
+    retryTaskInfo.tag = exceptionTaskInfo.tag;
+
+    auto it = retryTaskMap.find(retryTaskInfo.streamId);
+    if (it == retryTaskMap.end()) {
+        std::lock_guard<std::mutex> lock(retryTaskMapMutex);
+        CHK_PRT_RET(retryTaskMap.size() >= maxStrCount, HCCL_ERROR("[Insert][retryTaskMap]retryTaskMap size is "
+            "bigger than max stream count[%u]. stream add fail", maxStrCount), HCCL_E_INTERNAL);
+        std::shared_ptr<std::deque<RetryTaskInfo>> tmpRetryTaskInfoQue = nullptr;
+        EXECEPTION_CATCH((tmpRetryTaskInfoQue = make_shared<std::deque<RetryTaskInfo>>()), return HCCL_E_PTR);
+        tmpRetryTaskInfoQue->push_back(retryTaskInfo);
+        retryTaskMap.insert({ retryTaskInfo.streamId, tmpRetryTaskInfoQue });
+    } else {
+        std::lock_guard<std::mutex> lock(retryTaskMapMutex);
+        it->second->push_back(retryTaskInfo);
+        if (it->second->size() > maxTaskCount) {
+            it->second->pop_front();
+        }
+    }
+
+    for (auto it = retryTaskMap.begin(); it != retryTaskMap.end(); it++) {
+        HCCL_ERROR("[DealExceptionTask_debug] retryTaskInfo stream_id is %d", it->first);
+        std::shared_ptr<std::deque<RetryTaskInfo>> dq = it->second;
+        for (auto dqIt = dq->begin(); dqIt != dq->end(); dqIt++) {
+            HCCL_ERROR("[DealExceptionTask_debug] retryTaskInfo taskInfo.streamId is %d", dqIt->streamId);
+            HCCL_ERROR("[DealExceptionTask_debug] retryTaskInfo taskInfo.taskId is %d", dqIt->taskId);
+            HCCL_ERROR("[DealExceptionTask_debug] retryTaskInfo taskInfo.deviceId is %d", dqIt->deviceId);
+            HCCL_ERROR("[DealExceptionTask_debug] retryTaskInfo taskInfo.tag is %s", dqIt->tag);
+        }
     }
 
     if (exceptionTaskInfo.isAlgInfo){
