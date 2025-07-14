@@ -73,7 +73,7 @@ HcclResult AllGatherOperator::SelectAlg(const std::string& tag, const OpParam& p
     HCCL_INFO("[SelectAlg] all_gather newTag is [%s]", newTag.c_str());
 
     if (UNLIKELY(EnvConfig::GetExternalInputDebugConfig() & HCCL_ALG)) {
-        HCCL_CONFIG_INFO(HCCL_ALG, 
+        HCCL_CONFIG_INFO(HCCL_ALG,
             "[AllGatherOperator][SelectAlg]userRank_[%u], algName[%s] actual level1 algo[%d], level2 algo[%d]",
             userRank_, algName.c_str(), algType_.algoLevel1, algType_.algoLevel2);
     }
@@ -104,7 +104,7 @@ HcclResult AllGatherOperator::SelectAlgfor310P3(const OpParam& param, std::strin
 {
     if(HCCL_310P_DATA_SIZE_SMALL_COUNT< param.DataDes.count &&param.DataDes.count <= HCCL_310P_DATA_SIZE_MID_COUNT && userRankSize_ <= HCCL_310P_SLIM_RING_MAX_SIZE){
         algName = "AllGatherSlimRingFor310PExecutor";
-    }else {         
+    }else {
         algName = "AllGatherFor310PExecutor";
     }
     HCCL_INFO("[SelectAlgfor310P3] all_gather SelectAlgfor310P3 is algName [%s]", algName.c_str());
@@ -129,20 +129,23 @@ HcclResult AllGatherOperator::SelectAlgfor910A(const OpParam& param, std::string
 
 HcclResult AllGatherOperator::SelectAlgfor910B(const OpParam& param, std::string& algName)
 {
+    algName = "CustomAllGatherMesh";
+    return HCCL_SUCCESS;
+
     u32 unitSize = SIZE_TABLE[param.DataDes.dataType];
     u64 dataSize = param.DataDes.count * unitSize; // 单位：字节
     bool isMeshTopo = topoType_ == TopoType::TOPO_TYPE_NP_MESH || topoType_ == TopoType::TOPO_TYPE_4P_MESH ||
         topoType_ == TopoType::TOPO_TYPE_2P_MESH || topoType_ == TopoType::TOPO_TYPE_1P_MESH;
     bool isRingTopo = topoType_ == TopoType::TOPO_TYPE_NP_SINGLE_RING;
-    
+
     bool isAivMode = topoMatcher_->GetAivModeConfig() && isSingleMeshAggregation_ &&
         IsSupportAIVCopy(param.DataDes.dataType) && dataSize <= AIV_BIG_SIZE;
     if (isAivMode) {
         if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && dataSize <= AIV_ALL_GATHER_SMALL_SIZE) {
-            algName = "AllGatherMeshAivSmallCountExecutor"; 
+            algName = "AllGatherMeshAivSmallCountExecutor";
             HCCL_INFO("[SelectAlgfor910BAIV] AllGather SelectAlgfor910B is algName [%s]", algName.c_str());
         } else {
-            algName = "AllGatherMeshAivExecutor"; 
+            algName = "AllGatherMeshAivExecutor";
             HCCL_INFO("[SelectAlgfor910BAIV] AllGather SelectAlgfor910B is algName [%s]", algName.c_str());
         }
         return HCCL_SUCCESS;
@@ -262,23 +265,23 @@ HcclResult AllGatherOperator::SelectAlgfor91093(const OpParam& param, std::strin
                      (!isOpbase && dataSize <= AIV_ALL_GATHER_A3_GRAPH_ENTRY_SIZE))) || isAivCrossnodeMode);
     if (isAivMode) {
         if (isAivCrossnodeMode) {
-            algName = "AllGatherMeshAivFor91093Executor"; 
+            algName = "AllGatherMeshAivFor91093Executor";
         } else if ((isOpbase && dataSize <= AIV_ALL_GATHER_SMALL_SIZE)
             || (!isOpbase && dataSize <= AIV_A3_ALL_GATHER_GRAPH_GUIYI_SIZE)) {
             algName = "AllGatherMeshAivSmallCountExecutor"; // 目前a3 aivmode下单算子模式正好全走小数据
         } else {
-            algName = "AllGatherMeshAivExecutor"; 
+            algName = "AllGatherMeshAivExecutor";
         }
         HCCL_INFO("[SelectAlgfor91093] all_gather SelectAlgfor91093 is algName [%s]", algName.c_str());
         return HCCL_SUCCESS;
-    }  
+    }
     bool smallCountOptimSingleServer = (serverNum_ == 1) &&
         ((workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) ||
         (workflowMode_ != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && !param.aicpuUnfoldMode)) &&
         (param.DataDes.count * unitSize <= HCCL_SMALL_COUNT_512_KB) &&
         (deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) && !GetExternalInputInterHccsDisable();
     bool smallCountOptimMultiServer = SmallCountOptimMultiServer(param);
- 
+
     // AHC 算法选择逻辑
     bool isAHCAlgo = (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_AHC) || (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_AHC_BROKE);
     if (isAHCAlgo) {
@@ -334,7 +337,7 @@ HcclResult AllGatherOperator::SelectAlgfor91093(const OpParam& param, std::strin
     HCCL_INFO("[SelectAlgfor91093] all_gather SelectAlgfor91093 is algName [%s]", algName.c_str());
     return HCCL_SUCCESS;
 }
- 
+
 REGISTER_OP(HcclCMDType::HCCL_CMD_ALLGATHER, AllGather, AllGatherOperator);
 
 }

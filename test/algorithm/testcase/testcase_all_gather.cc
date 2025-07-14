@@ -1179,3 +1179,108 @@ TEST_F(AllGatherTest, allgather_91093_AllGatherRingZerocopyExchangeExecutor)
     ret = checker.Check(checkerOpParam, topoMeta);
     EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
 }
+
+TEST_F(AllGatherTest, allgather_custom_mesh_rankcnt_5)
+{
+    RankTable_For_LLT gen;
+    TopoMeta topoMeta;
+    gen.GenTopoMeta(topoMeta, 1, 1, 5);
+
+    CheckerOpParam checkerOpParam;
+    checkerOpParam.opType = CheckerOpType::ALLGATHER;
+    checkerOpParam.tag = "AllGather";
+    checkerOpParam.opMode = CheckerOpMode::OPBASE;
+    checkerOpParam.DataDes.count = 300 * 1024 * 1024;
+    checkerOpParam.DataDes.dataType = CheckerDataType::DATA_TYPE_INT8;
+    checkerOpParam.devtype = CheckerDevType::DEV_TYPE_910B;
+
+    Checker checker;
+    HcclResult ret;
+    // checker.EnableTaskPrint();
+    ret = checker.Check(checkerOpParam, topoMeta);
+    EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
+}
+
+TEST_F(AllGatherTest, allgather_custom_mesh_rankcnt_8)
+{
+    RankTable_For_LLT gen;
+    TopoMeta topoMeta;
+    gen.GenTopoMeta(topoMeta, 1, 1, 8);
+
+    CheckerOpParam checkerOpParam;
+    checkerOpParam.opType = CheckerOpType::ALLGATHER;
+    checkerOpParam.tag = "AllGather";
+    checkerOpParam.opMode = CheckerOpMode::OPBASE;
+    checkerOpParam.DataDes.count = 300 * 1024 * 1024;
+    checkerOpParam.DataDes.dataType = CheckerDataType::DATA_TYPE_INT8;
+    checkerOpParam.devtype = CheckerDevType::DEV_TYPE_910B;
+
+    Checker checker;
+    HcclResult ret;
+    // checker.EnableTaskPrint();
+    ret = checker.Check(checkerOpParam, topoMeta);
+    EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
+}
+
+TEST_F(AllGatherTest, allgather_custom_mesh_rankcnt_8_512k)
+{
+    RankTable_For_LLT gen;
+    TopoMeta topoMeta;
+    gen.GenTopoMeta(topoMeta, 1, 1, 8);
+
+    CheckerOpParam checkerOpParam;
+    checkerOpParam.opType = CheckerOpType::ALLGATHER;
+    checkerOpParam.tag = "AllGather";
+    checkerOpParam.opMode = CheckerOpMode::OPBASE;
+    checkerOpParam.DataDes.count = 512 * 1024 / 2;
+    checkerOpParam.DataDes.dataType = CheckerDataType::DATA_TYPE_FP16;
+    checkerOpParam.devtype = CheckerDevType::DEV_TYPE_910B;
+
+    Checker checker;
+    HcclResult ret;
+    // checker.EnableTaskPrint();
+    ret = checker.Check(checkerOpParam, topoMeta);
+    EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
+}
+
+TEST_F(AllGatherTest, allgather_custom_mesh_rankcnt_8_2M)
+{
+    RankTable_For_LLT gen;
+    TopoMeta topoMeta;
+    gen.GenTopoMeta(topoMeta, 1, 1, 8);
+
+    CheckerOpParam checkerOpParam;
+    checkerOpParam.opType = CheckerOpType::ALLGATHER;
+    checkerOpParam.tag = "AllGather";
+    checkerOpParam.opMode = CheckerOpMode::OPBASE;
+    checkerOpParam.DataDes.count = 2 * 1024 * 1024 / 4;
+    checkerOpParam.DataDes.dataType = CheckerDataType::DATA_TYPE_FP32;
+    checkerOpParam.devtype = CheckerDevType::DEV_TYPE_910B;
+
+    Checker checker;
+    HcclResult ret;
+    // checker.EnableTaskPrint();
+    ret = checker.Check(checkerOpParam, topoMeta);
+    EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
+}
+
+TEST_F(AllGatherTest, allgather_custom_mesh_rankcnt_8_64M)
+{
+    RankTable_For_LLT gen;
+    TopoMeta topoMeta;
+    gen.GenTopoMeta(topoMeta, 1, 1, 8);
+
+    CheckerOpParam checkerOpParam;
+    checkerOpParam.opType = CheckerOpType::ALLGATHER;
+    checkerOpParam.tag = "AllGather";
+    checkerOpParam.opMode = CheckerOpMode::OPBASE;
+    checkerOpParam.DataDes.count = 64 * 1024 * 1024 / 4;
+    checkerOpParam.DataDes.dataType = CheckerDataType::DATA_TYPE_FP32;
+    checkerOpParam.devtype = CheckerDevType::DEV_TYPE_910B;
+
+    Checker checker;
+    HcclResult ret;
+    // checker.EnableTaskPrint();
+    ret = checker.Check(checkerOpParam, topoMeta);
+    EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
+}
