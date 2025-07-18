@@ -13,8 +13,7 @@
 
 HCCL 资料：
 
-- [昇腾社区官网][1]
-- [HCCL集合通信库——昇腾社区][2]
+- [昇腾社区官网][1腾社区][2]
 - [HCCL概述——昇腾社区][3]
 - [集合通信原语——昇腾社区][4]
 - [HCCL代码仓][5]
@@ -24,7 +23,7 @@ HCCL 资料：
 
 1. [HCCL源码定制开发指南][7]
 2. [AllGather 定制算法实现][8]
-3. [HCCL 通信库创新大赛参赛 FAQ](#11-参赛-faq)
+3. [HCCL 通信库创新大赛参赛 FAQ](./faq.md)
 
 [1]: https://www.hiascend.com
 [2]: https://www.hiascend.com/hccl
@@ -63,8 +62,6 @@ ssh root@ip -p port
 
 ## 2. 环境目录
 
-> 【注意】选手只需下载 [ascend/cann-hccl](https://gitee.com/ascend/cann-hccl.git) 代码仓即可，编译运行所需全部依赖已提前安装
-
 选手开发环境是运行在物理机上的 Docker 容器，目录结构如下：
 
 ```
@@ -84,7 +81,10 @@ ssh root@ip -p port
 
 ## 3. 软件版本
 
-> 【注意】最终评测环境的软件版本与选手开发环境一致
+> 【注意】
+> 
+> 1. 选手开发环境中已安装下列软件依赖
+> 2. 最终评测环境的软件版本与选手开发环境一致
 
 - gcc 11.4.0
 - g++ 11.4.0
@@ -97,6 +97,8 @@ ssh root@ip -p port
 ## 4. 代码开发
 
 ### 4.1 下载代码
+
+> 【注意】选手只需下载 [ascend/cann-hccl](https://gitee.com/ascend/cann-hccl.git) 代码仓即可，编译运行所需全部依赖已提前安装
 
 ```bash
 cd /workspace
@@ -276,5 +278,3 @@ gdb --args mpirun -n 2 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o sum -p 2
 ### 10.3 Wrong answer 问题
 
 请选手仔细排查定制算法是否符合 AllReduce 算法逻辑
-
-## 11. 参赛 FAQ
