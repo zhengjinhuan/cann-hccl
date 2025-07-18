@@ -13,6 +13,7 @@ set(src_list
     ${CMAKE_CURRENT_SOURCE_DIR}/send_operator.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/receive_operator.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/batch_write_operator.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/custom_all_reduce_operator.cc
 )
 
 target_sources(hccl_alg PRIVATE

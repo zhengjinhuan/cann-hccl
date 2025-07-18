@@ -3,6 +3,8 @@ project(hccl)
 
 option(BUILD_OPEN_PROJECT "Build open hccl project." ON)
 
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 if(BUILD_OPEN_PROJECT)
     include(cmake/config.cmake)
     add_subdirectory(src/domain/collective_communication)
