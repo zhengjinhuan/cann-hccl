@@ -12,7 +12,7 @@ error() { echo -e "${red}$*${none}" && exit 1; }
 warning() { echo -e "${yellow}$*${none}"; }
 info() { echo -e "${green}$*${none}"; }
 
-src_dir="/workspace/cann-hccl"
+src_dir="/home/hccluser/cann-hccl"
 dst_dir="/result"
 
 operator_dir="src/domain/collective_communication/algorithm/impl/operator"

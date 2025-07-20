@@ -69,13 +69,13 @@ ssh root@ip -p port
 |-- /dev
 |   |-- davinci1                      # NPU1
 |   `-- davinci2                      # NPU2
-|-- /etc/Ascend
-|   `-- ascend_cann_install.info      # CANN 安装信息
 |-- /usr/local/Ascend
-|   |-- ascend-toolkit                # CANN Toolkit 安装目录
 |   `-- driver                        # NPU 驱动安装目录
-`-- /workspace
-    |-- cann-hccl                     # HCCL 代码仓，选手需自行下载
+|-- /home/hccluser/Ascend
+|   |-- ascend-toolkit                # CANN Toolkit 安装目录
+|   `-- ascend_cann_install.info      # CANN 安装信息
+`-- /home/hccluser
+    |-- cann-hccl                     # HCCL 代码仓（选手需自行下载）
     |-- mpich                         # MPICH 安装目录
     `-- nlohmann_json                 # nlohmann json inclue 目录
 ```
@@ -102,7 +102,7 @@ ssh root@ip -p port
 > 【注意】选手只需下载 [ascend/cann-hccl](https://gitee.com/ascend/cann-hccl.git) 代码仓即可，编译运行所需全部依赖已提前安装
 
 ```bash
-cd /workspace
+cd /home/hccluser
 
 git clone https://gitee.com/ascend/cann-hccl.git -b r1.5.1
 ```
@@ -130,17 +130,17 @@ git clone https://gitee.com/ascend/cann-hccl.git -b r1.5.1
 编译所需的依赖项均已安装，在 HCCL 代码仓执行编译即可：
 
 ```bash
-cd /workspace/cann-hccl
+cd /home/hccluser/cann-hccl
 
-bash build.sh --nlohmann_path /workspace/nlohmann_json/include
+bash build.sh --nlohmann_path /home/hccluser/nlohmann_json/include
 ```
 
 ## 6. 安装编译结果
 
-编译生成的 HCCL 软件包在 `/workspace/cann-hccl/output` 目录下：
+编译生成的 HCCL 软件包在 `/home/hccluser/cann-hccl/output` 目录下：
 
 ```bash
-cd /workspace/cann-hccl/output
+cd /home/hccluser/cann-hccl/output
 
 ./CANN-hccl_alg-8.2.t12.0.b077-linux.aarch64.run
 ```
@@ -156,10 +156,10 @@ cd /workspace/cann-hccl/output
 编译并执行算法分析器用例：
 
 ```bash
-cd /workspace/cann-hccl
+cd /home/hccluser/cann-hccl
 
 # 编译测试用例
-bash build.sh --nlohmann_path /workspace/nlohmann_json/include --test --open_hccl_test
+bash build.sh --nlohmann_path /home/hccluser/nlohmann_json/include --test --open_hccl_test
 
 # 执行测试用例
 ./build/test/open_hccl_test
@@ -172,10 +172,10 @@ bash build.sh --nlohmann_path /workspace/nlohmann_json/include --test --open_hcc
 基于 HCCL Test 工具在 NPU 设备上执行验证：
 
 ```bash
-cd /usr/local/Ascend/ascend-toolkit/latest/tools/hccl_test
+cd /home/hccluser/Ascend/ascend-toolkit/latest/tools/hccl_test
 
 # 编译 HCCL 性能测试工具
-make MPI_HOME=/workspace/mpich ASCEND_DIR=/usr/local/Ascend/ascend-toolkit/latest
+make MPI_HOME=/home/hccluser/mpich ASCEND_DIR=/home/hccluser/Ascend/ascend-toolkit/latest
 
 # 执行 HCCL Test
 # 512K
@@ -193,7 +193,9 @@ mpirun -n 4 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o sum -p 4
 执行下列脚本，将选手代码拷贝到 `/result` 目录下
 
 ```bash
-bash /workspace/cann-hccl/submit.sh
+cd /home/hccluser/cann-hccl
+
+bash submit.sh
 ```
 
 该脚本将选手编写的定制算法文件拷贝至 `/result` 目录下，用于后续评测：
@@ -242,7 +244,7 @@ export ASCEND_GLOBAL_LOG_LEVEL=1    # 0: debug, 1: info, 2: warn, 3: error
 设置日志存储目录：
 
 ```bash
-export ASCEND_PROCESS_LOG_PATH=/workspace/log  # 默认为：$HOME/ascend/log
+export ASCEND_PROCESS_LOG_PATH=/home/hccluser/log  # 默认为：$HOME/ascend/log
 ```
 
 设置日志输出到控制台：
@@ -266,14 +268,14 @@ export ASCEND_HOST_LOG_FILE_NUM=1000
 > 【注意】选手本地开发编译 HCCL 代码时默认已开启 `-O0 -g` 编译选项，但最终评测时会开启 `-O3`
 
 ```bash
-cd /usr/local/Ascend/ascend-toolkit/latest/tools/hccl_test
+cd /home/hccluser/Ascend/ascend-toolkit/latest/tools/hccl_test
 
 # 512K
-gdb --args mpirun -n 2 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 2
+gdb --args mpirun -n 4 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 4
 # 2M
-gdb --args mpirun -n 2 ./bin/all_reduce_test -b 2m -e 2m -d fp32 -o sum -p 2
+gdb --args mpirun -n 4 ./bin/all_reduce_test -b 2m -e 2m -d fp32 -o sum -p 4
 # 64M
-gdb --args mpirun -n 2 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o sum -p 2
+gdb --args mpirun -n 4 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o sum -p 4
 ```
 
 ### 10.3 Wrong answer 问题
