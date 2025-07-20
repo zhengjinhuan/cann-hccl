@@ -24,9 +24,9 @@ CustomAllReduceOperator::~CustomAllReduceOperator() {}
 HcclResult CustomAllReduceOperator::SelectAlg(const std::string &tag, const OpParam &param, std::string &algName,
                                               std::string &newTag)
 {
-    constexpr u64 HCCL_CONTEST_SMALL_COUNT_KB = 512 * 1024;       // 512KB
-    constexpr u64 HCCL_CONTEST_MEDIUM_COUNT_KB = 2 * 1024 * 1024; // 2MB
-    constexpr u64 HCCL_CONTEST_HUGE_COUNT_KB = 64 * 1024 * 1024;  // 64MB
+    constexpr u64 HCCL_CONTEST_SMALL_COUNT = 512 * 1024;       // 512KB
+    constexpr u64 HCCL_CONTEST_MEDIUM_COUNT = 2 * 1024 * 1024; // 2MB
+    constexpr u64 HCCL_CONTEST_HUGE_COUNT = 64 * 1024 * 1024;  // 64MB
 
     // 算法选择逻辑
     // TODO: 选手可根据数据量大小选择合适的 Executor
@@ -36,9 +36,9 @@ HcclResult CustomAllReduceOperator::SelectAlg(const std::string &tag, const OpPa
 
     u32 unitSize = SIZE_TABLE[param.DataDes.dataType];
     u64 dataSize = param.DataDes.count * unitSize; // 单位：字节，三种数据量：512K/2M/64M
-    if (dataSize <= HCCL_CONTEST_SMALL_COUNT_KB) {
+    if (dataSize <= HCCL_CONTEST_SMALL_COUNT) {
         algName = "CustomSmallAllReduceMeshExecutor";
-    } else if (dataSize <= HCCL_CONTEST_MEDIUM_COUNT_KB) {
+    } else if (dataSize <= HCCL_CONTEST_MEDIUM_COUNT) {
         algName = "CustomMediumAllReduceMeshExecutor";
     } else {
         algName = "CustomHugeAllReduceMeshExecutor";
