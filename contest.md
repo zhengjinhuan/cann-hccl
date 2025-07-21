@@ -67,8 +67,10 @@ ssh root@ip -p port
 
 ```
 |-- /dev
-|   |-- davinci1                      # NPU1
-|   `-- davinci2                      # NPU2
+|   |-- davinci0                      # NPU1
+|   |-- davinci1                      # NPU2
+|   |-- davinci2                      # NPU3
+|   `-- davinci3                      # NPU4
 |-- /usr/local/Ascend
 |   `-- driver                        # NPU 驱动安装目录
 |-- /home/hccluser/Ascend
@@ -158,10 +160,12 @@ cd /home/hccluser/cann-hccl/output
 ```bash
 cd /home/hccluser/cann-hccl
 
-# 编译测试用例
+# 编译测试用例，并自动执行
 bash build.sh --nlohmann_path /home/hccluser/nlohmann_json/include --test --open_hccl_test
 
-# 执行测试用例
+# 手动执行测试用例
+export BUILD_TEST_DIR="/home/hccluser/cann-hccl/build/test/"
+export LD_LIBRARY_PATH="${BUILD_TEST_DIR}:${LD_LIBRARY_PATH}"
 ./build/test/open_hccl_test
 ```
 
@@ -265,17 +269,15 @@ export ASCEND_HOST_LOG_FILE_NUM=1000
 
 使用 gdb 调试：
 
-> 【注意】选手本地开发编译 HCCL 代码时默认已开启 `-O0 -g` 编译选项，但最终评测时会开启 `-O3`
+> 【注意】编译算法分析器依赖的 HCCL 代码时默认已开启 `-O0 -g` 编译选项
 
 ```bash
-cd /home/hccluser/Ascend/ascend-toolkit/latest/tools/hccl_test
+cd /home/hccluser/cann-hccl
 
-# 512K
-gdb --args mpirun -n 4 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 4
-# 2M
-gdb --args mpirun -n 4 ./bin/all_reduce_test -b 2m -e 2m -d fp32 -o sum -p 4
-# 64M
-gdb --args mpirun -n 4 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o sum -p 4
+# 基于算法分析器调试 HCCL 定制算法
+export BUILD_TEST_DIR="/home/hccluser/cann-hccl/build/test/"
+export LD_LIBRARY_PATH="${BUILD_TEST_DIR}:${LD_LIBRARY_PATH}"
+gdb --args ./build/test/open_hccl_test
 ```
 
 ### 10.3 Wrong answer 问题
