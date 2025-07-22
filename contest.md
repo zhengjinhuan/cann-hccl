@@ -183,14 +183,31 @@ make MPI_HOME=/home/hccluser/mpich ASCEND_DIR=/home/hccluser/Ascend/ascend-toolk
 
 # 执行 HCCL Test
 # 512K
-mpirun -n 4 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 4
+mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 4 -w 100 -n 500
 # 2M
-mpirun -n 4 ./bin/all_reduce_test -b 2m -e 2m -d fp32 -o sum -p 4
+mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 2m -e 2m -d fp32 -o sum -p 4 -w 100 -n 500
 # 64M
-mpirun -n 4 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o sum -p 4
+mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o sum -p 4 -w 100 -n 500
 ```
 
-> 工具详细说明可参考：[昇腾文档中心-HCCL 性能测试工具使用指南](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/82RC1alpha003/devaids/hccltool/HCCLpertest_16_0001.html)
+各参数解释如下，详细说明可参考：[昇腾文档中心-HCCL 性能测试工具使用指南][9]
+
+[9]: https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/82RC1alpha003/devaids/hccltool/HCCLpertest_16_0001.html
+
+```bash
+mpirun -np 4 \                          # MPI 进程数量
+    taskset -c 0,2,4,6 \                # 将 MPI 进程绑定到 0,2,4,6 CPU 核（设置 CPU 亲和性，避免操作系统调度干扰，降低波动）
+    ./bin/all_reduce_test \             # 可执行文件路径
+    -b 512k \                           # 测试数据大小的最小值，单位：Byte
+    -e 512k \                           # 测试数据大小的最大值，单位：Byte
+    -d fp32 \                           # 测试数据的数据类型
+    -o sum \                            # Reduce 操作类型
+    -p 4 \                              # NPU 数量
+    -w 100 \                            # 预热迭代次数，不计入性能统计
+    -n 500                              # 迭代次数
+```
+
+> 【注意】赛事工作组评测选手代码时会执行 10 次上述命令，取带宽的均值作为性能得分
 
 ## 8. 提交代码
 
