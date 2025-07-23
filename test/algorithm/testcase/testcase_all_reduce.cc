@@ -1865,7 +1865,7 @@ TEST_F(AllReduceTest, allreduce_contest_test_910b_4g_int8)
     gen.GenTopoMeta(topoMeta, 1, 1, 8);
 
     // 4g + int8
-    u64 size = 4 * 1024 * 1024 * 1024;
+    u64 size = 4LLU * 1024 * 1024 * 1024;
     auto dataType = CheckerDataType::DATA_TYPE_INT8;
     CheckerOpParam checkerOpParam;
     checkerOpParam.opType = CheckerOpType::ALLREDUCE;
@@ -1995,7 +1995,7 @@ TEST_F(AllReduceTest, allreduce_contest_test_910b_4g_fp16)
     gen.GenTopoMeta(topoMeta, 1, 1, 8);
 
     // 4g + fp16
-    u64 size = 4 * 1024 * 1024 * 1024;
+    u64 size = 4LLU * 1024 * 1024 * 1024;
     auto dataType = CheckerDataType::DATA_TYPE_FP16;
     CheckerOpParam checkerOpParam;
     checkerOpParam.opType = CheckerOpType::ALLREDUCE;
@@ -2125,7 +2125,7 @@ TEST_F(AllReduceTest, allreduce_contest_test_910b_4g_fp32)
     gen.GenTopoMeta(topoMeta, 1, 1, 8);
 
     // 4g + fp32
-    u64 size = 4 * 1024 * 1024 * 1024;
+    u64 size = 4LLU * 1024 * 1024 * 1024;
     auto dataType = CheckerDataType::DATA_TYPE_FP32;
     CheckerOpParam checkerOpParam;
     checkerOpParam.opType = CheckerOpType::ALLREDUCE;
