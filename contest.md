@@ -151,6 +151,19 @@ cd /home/hccluser/cann-hccl/output
 
 ## 7. 测试代码
 
+> 【注意】选手可使用评测脚本进行验证：
+
+```bash
+cd /home/hccluser/cann-hccl
+
+# 查看使用方法（脚本作用：解析测试工具输出的字符串）
+python3 eval.py --help
+# 执行算法分析器用例
+python3 eval.py --llt
+# 执行 HCCLTest 工具用例（3 种数据量的用例各执行 10 次，每次执行间隔 5s）
+python3 eval.py --hccltest -n 10 -i 5
+```
+
 ### 7.1 算法分析器验证
 
 > 【注意】算法分析器能够在无昇腾 NPU 场景下离线测试算法逻辑，包括：死锁检测、资源校验、内存冲突校验等
@@ -208,6 +221,45 @@ mpirun -np 4 \                          # MPI 进程数量
 ```
 
 > 【注意】赛事工作组评测选手代码时会执行 10 次上述命令，取带宽的均值作为性能得分
+
+### 7.3 使用 Profiling 工具分析程序性能
+
+> 【注意】开启 profiling 后性能会有所下降
+
+1. 生成 profiling 数据
+
+```bash
+# 开启 Profiling 开关
+export HCCL_TEST_PROFILING=1
+export HCCL_TEST_PROFILING_PATH=/home/hccluser/prof
+
+# 执行 HCCLTest 用例
+# 会在 /home/hccluser/prof 目录下生成 4 个文件夹，对应每张 NPU 卡
+cd /home/hccluser/Ascend/ascend-toolkit/latest/tools/hccl_test
+mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 4 -w 100 -n 500
+
+# 导出 Profiling 结果
+cd /home/hccluser/prof
+msprof --export=on --output=./
+
+# 把每张 NPU 的 Profiling 结果复制到 timeline 目录，包含 4 个 json 文件
+mkdir -p timeline
+cp -i PROF*/mindstudio_profiler_output/msprof*.json timeline/
+```
+
+2. 复制 profiling 结果到本地
+
+在选手本地 PC 终端中使用 `scp` 命令将 profiling 结果复制到本地桌面：
+
+```bash
+scp -P PORT hccluser@IP:/home/hccluser/prof/timeline/*.json ~/Desktop
+```
+
+3. 使用 Chrome 浏览器打开 profiling 结果
+
+浏览器打开：`chrome://tracing`，将 json 文件拖拽到浏览器中，即可打开
+
+使用方法：通过键盘上的快捷键（w：放大，s：缩小，a：左移，d：右移）进行查看
 
 ## 8. 提交代码
 
