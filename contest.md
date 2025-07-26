@@ -77,6 +77,10 @@ ssh root@ip -p port
 |   |-- davinci1                      # NPU2
 |   |-- davinci2                      # NPU3
 |   `-- davinci3                      # NPU4
+|   |-- davinci4                      # NPU5
+|   |-- davinci5                      # NPU6
+|   |-- davinci6                      # NPU7
+|   `-- davinci7                      # NPU8
 |-- /usr/local/Ascend
 |   `-- driver                        # NPU 驱动安装目录
 |-- /home/hccluser/Ascend
