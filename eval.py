@@ -138,7 +138,7 @@ class HcclTestResult:
 
 def eval_hccl_test(
     *,
-    npus: int = 4,
+    npus: int = 8,
     iters: int = 10,
     interval: int = 5,
 ):
@@ -151,7 +151,7 @@ def eval_hccl_test(
     mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o sum -p 4 -w 100 -n 500
     """
 
-    data_sizes = ["512k", "2m", "64m"]
+    data_sizes = ["1k", "1m", "1g"]
     pwd = os.path.join(ascend_home_path, "tools", "hccl_test")
 
     # 3 种数据量
@@ -238,7 +238,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Evaluation tool")
     parser.add_argument("--llt", action="store_true", help="LLT tests")
     parser.add_argument("--hccltest", action="store_true", help="HCCLTest tests")
-    parser.add_argument("-p", "--npus", type=int, default=4, help="HCCLTest tests - NPU count")
+    parser.add_argument("-p", "--npus", type=int, default=8, help="HCCLTest tests - NPU count")
     parser.add_argument("-n", "--iters", type=int, default=10, help="HCCLTest tests - iterations")
     parser.add_argument("-i", "--interval", type=int, default=5, help="HCCLTest tests - interval")
     return parser.parse_args()

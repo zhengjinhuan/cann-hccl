@@ -95,7 +95,7 @@ HcclResult CollCustomMediumAllReduceMeshExecutor::Orchestrate(OpParam &param, Al
     // 循环处理数据
     for (u64 countLeft = param.DataDes.count, curCount = 0, inputOffset = 0, outputOffset = 0; countLeft > 0;) {
         curCount = (countLeft > maxCountPerLoop) ? maxCountPerLoop : countLeft;
-        u64 curSize = curCount * unitSize; // curSize 为三种数据量：512K/2M/64M
+        u64 curSize = curCount * unitSize; // curSize 为三种数据量：1K/1M/1G
 
         // 构造本次循环所使用的内存信息
         ExecMem execMem;
@@ -123,7 +123,7 @@ HcclResult CollCustomMediumAllReduceMeshExecutor::KernelRun(const OpParam &param
     // TODO: 选手可根据算法需要自行修改
 
     u32 unitSize = SIZE_TABLE[param.DataDes.dataType]; // 数据类型的字节数
-    u64 curSize = execMem.count * unitSize; // 本次循环需要处理的数据大小，三种数据量：512K/2m/64m，单位：字节
+    u64 curSize = execMem.count * unitSize; // 本次循环需要处理的数据大小，三种数据量：1K/1M/1G，单位：字节
     hccl::Stream &masterStream = const_cast<hccl::Stream &>(param.stream); // 主流
 
     // TODO: 流同步

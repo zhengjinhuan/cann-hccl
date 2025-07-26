@@ -1753,15 +1753,15 @@ TEST_F(AllReduceTest, allreduce_aiv_determinstic_test)
     // EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
 }
 
-TEST_F(AllReduceTest, allreduce_contest_test_910b_512k_int8)
+TEST_F(AllReduceTest, allreduce_contest_test_910b_1k_int8)
 {
     // 拓扑：单机 8 卡
     RankTable_For_LLT gen;
     TopoMeta topoMeta;
     gen.GenTopoMeta(topoMeta, 1, 1, 8);
 
-    // 512k + int8
-    u64 size = 512 * 1024;
+    // 1k + int8
+    u64 size = 1 * 1024;
     auto dataType = CheckerDataType::DATA_TYPE_INT8;
     CheckerOpParam checkerOpParam;
     checkerOpParam.opType = CheckerOpType::ALLREDUCE;
@@ -1779,15 +1779,15 @@ TEST_F(AllReduceTest, allreduce_contest_test_910b_512k_int8)
     EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
 }
 
-TEST_F(AllReduceTest, allreduce_contest_test_910b_2m_int8)
+TEST_F(AllReduceTest, allreduce_contest_test_910b_1m_int8)
 {
     // 拓扑：单机 8 卡
     RankTable_For_LLT gen;
     TopoMeta topoMeta;
     gen.GenTopoMeta(topoMeta, 1, 1, 8);
 
-    // 2m + int8
-    u64 size = 2 * 1024 * 1024;
+    // 1m + int8
+    u64 size = 1 * 1024 * 1024;
     auto dataType = CheckerDataType::DATA_TYPE_INT8;
     CheckerOpParam checkerOpParam;
     checkerOpParam.opType = CheckerOpType::ALLREDUCE;
@@ -1883,15 +1883,15 @@ TEST_F(AllReduceTest, allreduce_contest_test_910b_4g_int8)
     EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
 }
 
-TEST_F(AllReduceTest, allreduce_contest_test_910b_512k_fp16)
+TEST_F(AllReduceTest, allreduce_contest_test_910b_1k_fp16)
 {
     // 拓扑：单机 8 卡
     RankTable_For_LLT gen;
     TopoMeta topoMeta;
     gen.GenTopoMeta(topoMeta, 1, 1, 8);
 
-    // 512k + fp16
-    u64 size = 512 * 1024;
+    // 1k + fp16
+    u64 size = 1 * 1024;
     auto dataType = CheckerDataType::DATA_TYPE_FP16;
     CheckerOpParam checkerOpParam;
     checkerOpParam.opType = CheckerOpType::ALLREDUCE;
@@ -1909,15 +1909,15 @@ TEST_F(AllReduceTest, allreduce_contest_test_910b_512k_fp16)
     EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
 }
 
-TEST_F(AllReduceTest, allreduce_contest_test_910b_2m_fp16)
+TEST_F(AllReduceTest, allreduce_contest_test_910b_1m_fp16)
 {
     // 拓扑：单机 8 卡
     RankTable_For_LLT gen;
     TopoMeta topoMeta;
     gen.GenTopoMeta(topoMeta, 1, 1, 8);
 
-    // 2m + fp16
-    u64 size = 2 * 1024 * 1024;
+    // 1m + fp16
+    u64 size = 1 * 1024 * 1024;
     auto dataType = CheckerDataType::DATA_TYPE_FP16;
     CheckerOpParam checkerOpParam;
     checkerOpParam.opType = CheckerOpType::ALLREDUCE;
@@ -2013,15 +2013,15 @@ TEST_F(AllReduceTest, allreduce_contest_test_910b_4g_fp16)
     EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
 }
 
-TEST_F(AllReduceTest, allreduce_contest_test_910b_512k_fp32)
+TEST_F(AllReduceTest, allreduce_contest_test_910b_1k_fp32)
 {
     // 拓扑：单机 8 卡
     RankTable_For_LLT gen;
     TopoMeta topoMeta;
     gen.GenTopoMeta(topoMeta, 1, 1, 8);
 
-    // 512k + fp32
-    u64 size = 512 * 1024;
+    // 1k + fp32
+    u64 size = 1 * 1024;
     auto dataType = CheckerDataType::DATA_TYPE_FP32;
     CheckerOpParam checkerOpParam;
     checkerOpParam.opType = CheckerOpType::ALLREDUCE;
@@ -2039,15 +2039,15 @@ TEST_F(AllReduceTest, allreduce_contest_test_910b_512k_fp32)
     EXPECT_EQ(ret, HcclResult::HCCL_SUCCESS);
 }
 
-TEST_F(AllReduceTest, allreduce_contest_test_910b_2m_fp32)
+TEST_F(AllReduceTest, allreduce_contest_test_910b_1m_fp32)
 {
     // 拓扑：单机 8 卡
     RankTable_For_LLT gen;
     TopoMeta topoMeta;
     gen.GenTopoMeta(topoMeta, 1, 1, 8);
 
-    // 2m + fp32
-    u64 size = 2 * 1024 * 1024;
+    // 1m + fp32
+    u64 size = 1 * 1024 * 1024;
     auto dataType = CheckerDataType::DATA_TYPE_FP32;
     CheckerOpParam checkerOpParam;
     checkerOpParam.opType = CheckerOpType::ALLREDUCE;
