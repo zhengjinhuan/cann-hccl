@@ -4841,10 +4841,10 @@ HcclResult HcclCommunicator::ExecOp(HcclCMDType opType, OpParam &opParam)
             for (auto &req : singleSubCommTransport.transportRequests) {
               if ((req.localUserRank == rank1 && req.remoteUserRank == rank2) ||
                   (req.localUserRank == rank2 && req.remoteUserRank == rank1)) {
-                  HCCL_ERROR("[HcclCommunicator][ExecOp][HCCLContest], valid: "
-                             "%d, local: %u, remote: %u",
-                             req.isValid, req.localUserRank, req.remoteUserRank);
-                  return HCCL_E_INTERNAL;
+                  if (req.isValid) {
+                      HCCL_ERROR("[HCCLContest] Invalid request: local: %u, remote: %u", req.localUserRank, req.remoteUserRank);
+                      return HCCL_E_INTERNAL;
+                  }
               }
             }
           }
