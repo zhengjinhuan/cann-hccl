@@ -7,7 +7,6 @@
 ![image](img/final_round_question.jpg)
 
 - 由于0-1卡间已断链，则无需返回此条链路间的建链请求
-- 算法分析器不支持断链场景，请勿用算法分析器测试，请直接上板测试
 
 ### 0.1 技能要求
 
@@ -48,11 +47,11 @@ HCCL 资料：
 
 - 15 分功能分：15 个算法分析器用例，每个 1 分，通过得 1 分，不通过得 0 分
 
-    > 5 种数据量：512k/2m/64m/1g/4g，3 种数据格式：int8/fp16/fp32
+    > 5 种数据量：1k/1m/64m/1g/4g，3 种数据格式：int8/fp16/fp32
 
 - 75 分性能分：3 个 HCCLTest 用例，每个 25 分，不通过得 0 分，通过则按照性能计分，性能最佳得满分，按照排名依次递减
 
-    > 3 种数据量：512k/2m/64m，1 种数据格式：fp32
+    > 3 种数据量：1k/1m/1g，1 种数据格式：fp32
     >
     > 性能标准：基于 HCCLTest 工具测试的带宽使用量（字段：`alg_bandwidth(GB/s)`）作为评判标准，数值越高越好
 
@@ -113,7 +112,7 @@ ssh root@ip -p port
 ```bash
 cd /home/hccluser
 
-git clone https://gitee.com/ascend/cann-hccl.git -b r1.5.1
+git clone https://gitee.com/ascend/cann-hccl.git -b r1.5.2
 ```
 
 ### 4.2 IDE 远程开发
@@ -128,9 +127,9 @@ git clone https://gitee.com/ascend/cann-hccl.git -b r1.5.1
 在 HCCL 软件架构中，`Operator` 负责算法选择，`Exeutor` 负责算法编排。为简化流程，选手只需实现以下内容：
 
 1. [custom_all_reduce_operator.cc](src/domain/collective_communication/algorithm/impl/operator/custom_all_reduce_operator.cc) 中编写算法选择逻辑
-2. [coll_custom_small_all_reduce_mesh_executor.cc](src/domain/collective_communication/algorithm/impl/coll_executor/coll_all_reduce/coll_custom_small_all_reduce_mesh_executor.cc) 中编写小数据量（512K）场景的 AllReduce 算法
-3. [coll_custom_medium_all_reduce_mesh_executor.cc](src/domain/collective_communication/algorithm/impl/coll_executor/coll_all_reduce/coll_custom_medium_all_reduce_mesh_executor.cc) 中编写中等数据量（2M）场景的 AllReduce 算法
-4. [coll_custom_huge_all_reduce_mesh_executor.cc](src/domain/collective_communication/algorithm/impl/coll_executor/coll_all_reduce/coll_custom_huge_all_reduce_mesh_executor.cc) 中编写大数据量（64M）场景的 AllReduce 算法
+2. [coll_custom_small_all_reduce_mesh_executor.cc](src/domain/collective_communication/algorithm/impl/coll_executor/coll_all_reduce/coll_custom_small_all_reduce_mesh_executor.cc) 中编写小数据量（1K）场景的 AllReduce 算法
+3. [coll_custom_medium_all_reduce_mesh_executor.cc](src/domain/collective_communication/algorithm/impl/coll_executor/coll_all_reduce/coll_custom_medium_all_reduce_mesh_executor.cc) 中编写中等数据量（1M）场景的 AllReduce 算法
+4. [coll_custom_huge_all_reduce_mesh_executor.cc](src/domain/collective_communication/algorithm/impl/coll_executor/coll_all_reduce/coll_custom_huge_all_reduce_mesh_executor.cc) 中编写大数据量（1G）场景的 AllReduce 算法
 
 > 【注意】上述代码文件中，选手需要实现的内容已在代码注释中标明
 
@@ -202,12 +201,12 @@ cd /home/hccluser/Ascend/ascend-toolkit/latest/tools/hccl_test
 make MPI_HOME=/home/hccluser/mpich ASCEND_DIR=/home/hccluser/Ascend/ascend-toolkit/latest
 
 # 执行 HCCL Test
-# 512K
-mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 4 -w 100 -n 500
-# 2M
-mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 2m -e 2m -d fp32 -o sum -p 4 -w 100 -n 500
-# 64M
-mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o sum -p 4 -w 100 -n 500
+# 1K
+mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 1k -e 1k -d fp32 -o sum -p 4 -w 100 -n 500
+# 1M
+mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 1m -e 1m -d fp32 -o sum -p 4 -w 100 -n 500
+# 1G
+mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 1g -e 1g -d fp32 -o sum -p 4 -w 100 -n 500
 ```
 
 各参数解释如下，详细说明可参考：[昇腾文档中心-HCCL 性能测试工具使用指南][9]
@@ -215,14 +214,14 @@ mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o s
 [9]: https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/82RC1alpha003/devaids/hccltool/HCCLpertest_16_0001.html
 
 ```bash
-mpirun -np 4 \                          # MPI 进程数量
-    taskset -c 0,2,4,6 \                # 将 MPI 进程绑定到 0,2,4,6 CPU 核（设置 CPU 亲和性，避免操作系统调度干扰，降低波动）
+mpirun -np 8 \                          # MPI 进程数量
+    taskset -c 0,2,4,6,8,10,12,14\                # 将 MPI 进程绑定到 0,2,4,6,8,10,12,14 CPU 核（设置 CPU 亲和性，避免操作系统调度干扰，降低波动）
     ./bin/all_reduce_test \             # 可执行文件路径
-    -b 512k \                           # 测试数据大小的最小值，单位：Byte
-    -e 512k \                           # 测试数据大小的最大值，单位：Byte
+    -b 1k \                           # 测试数据大小的最小值，单位：Byte
+    -e 1k \                           # 测试数据大小的最大值，单位：Byte
     -d fp32 \                           # 测试数据的数据类型
     -o sum \                            # Reduce 操作类型
-    -p 4 \                              # NPU 数量
+    -p 8 \                              # NPU 数量
     -w 100 \                            # 预热迭代次数，不计入性能统计
     -n 500                              # 迭代次数
 ```
@@ -243,13 +242,13 @@ export HCCL_TEST_PROFILING_PATH=/home/hccluser/prof
 # 执行 HCCLTest 用例
 # 会在 /home/hccluser/prof 目录下生成 4 个文件夹，对应每张 NPU 卡
 cd /home/hccluser/Ascend/ascend-toolkit/latest/tools/hccl_test
-mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 4 -w 100 -n 500
+mpirun -np 8 taskset -c 0,2,4,6,8,10,12,14 ./bin/all_reduce_test -b 1k -e 1k -d fp32 -o sum -p 8 -w 100 -n 500
 
 # 导出 Profiling 结果
 cd /home/hccluser/prof
 msprof --export=on --output=./
 
-# 把每张 NPU 的 Profiling 结果复制到 timeline 目录，包含 4 个 json 文件
+# 把每张 NPU 的 Profiling 结果复制到 timeline 目录，包含 8 个 json 文件
 mkdir -p timeline
 cp -i PROF*/mindstudio_profiler_output/msprof*.json timeline/
 ```
