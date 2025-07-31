@@ -24,7 +24,6 @@
 #include "aiv_all_reduce_910b_rdma_smalldata_graph.h"
 #include "aiv_all_reduce_910b_rdma_middata_graph.h"
 #include "aiv_all_reduce_91093.h"
-#include "aiv_all_reduce_91093_bigdata_graph.h"
 
 #include "aiv_all_to_all_vc_910b_no_loop.h"
 #include "aiv_all_to_all_vc_910b_graph.h"
@@ -39,10 +38,8 @@
 #include "aiv_all_to_all_v_91093_graph.h"
 #include "aiv_all_to_all_v_91093_single.h"
 #include "aiv_all_to_all_91093_single.h"
-#include "aiv_all_to_all_91093_single_pingpong.h"
 
 #include "aiv_all_gather_910b_graph.h"
-#include "aiv_all_gather_91093_smalldata_graph.h"
 #include "aiv_all_gather_91093_smalldata.h"
 #include "aiv_all_gather_910b_smalldata.h"
 #include "aiv_all_gather_v_910b_smalldata.h"
@@ -89,7 +86,7 @@ extern "C" __global__ __aicore__ void aiv_all_reduce_##type(KERNEL_ARGS_DEF) { \
             if (len * sizeof(type) < AIV_ALL_REDUCE_DETER_MID_SIZE) { \
                 return aiv_all_reduce_deter_910b_smalldata<type>(KERNEL_ARGS_CALL); \
             } else if (len * sizeof(type) <= bufferSize / DETERMINISTIC_RANKSIZE) { \
-                return aiv_all_reduce_deter_910b_smalldata<type>(KERNEL_ARGS_CALL); \
+                return aiv_all_reduce_deter_910b_middata<type>(KERNEL_ARGS_CALL); \
             } else { \
                 return aiv_all_reduce_deter_910b_bigdata<type>(KERNEL_ARGS_CALL); \
             } \
@@ -240,7 +237,7 @@ extern "C" __global__ __aicore__ void aiv_reduce_scatter_##type(KERNEL_ARGS_DEF)
             if (rankSize * len * sizeof(type) < AIV_REDUCE_SCATTER_DETER_SMALL_SIZE) { \
                 return aiv_reduce_scatter_deter_910b_smalldata<type>(KERNEL_ARGS_CALL); \
             } else if (rankSize * len * sizeof(type) <= bufferSize / DETERMINISTIC_RANKSIZE) { \
-                return aiv_reduce_scatter_deter_910b_smalldata<type>(KERNEL_ARGS_CALL); \
+                return aiv_reduce_scatter_deter_910b_middata<type>(KERNEL_ARGS_CALL); \
             } else { \
                 return aiv_reduce_scatter_deter_910b_bigdata<type>(KERNEL_ARGS_CALL); \
             } \

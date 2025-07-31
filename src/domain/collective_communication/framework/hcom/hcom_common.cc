@@ -436,7 +436,6 @@ HcclResult HcomCreateGroup(const char *group, u32 rankNum, u32 *rankIds)
     // 入参合法性校验 END
     std::vector<u32> ranks(rankIds, rankIds + rankNum);
     HcomInfo &hcomInfo = HcomGetCtxHomInfo();
-
     if (hcomInfo.pComm == nullptr &&
         ((g_hcomCallBackGroupIsInit != nullptr) && (!(g_hcomCallBackGroupIsInit(hcomInfo))))) {
         CHK_RET(HcomStoreBackloggedGroup(group, ranks));
@@ -552,7 +551,6 @@ HcclResult HcomDestroyGroup(const char *group)
         HCCL_ERROR("[Destroy][Group]errNo[0x%016llx] destroy group is world group", HCOM_ERROR_CODE(HCCL_E_PARA));
         return HCCL_E_PARA;
     }
-
     HcomInfo &hcomInfo = HcomGetCtxHomInfo();
 
     if (hcomInfo.pComm == nullptr &&

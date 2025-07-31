@@ -63,19 +63,6 @@ struct SubCommInfo {
     std::vector<LINK> virtualLinks; // for alltoall 多线程性能提升使用
 };
 
-struct NslbDpAdjInfo {
-    uint16_t dstLocalRankId;
-    uint8_t phaseId;
-    uint8_t rev;
-};
-
-// 算法信息表AdjInfo
-struct AdjInfo {
-    uint16_t dstRankNum;
-    uint16_t rev;
-    std::vector<NslbDpAdjInfo> nsAdjInfo;
-};
-
 // coll_alg_utils.h
 u64 GetGlobalMaxUserInSize(const std::vector<SendRecvInfo> &allMeshAggregationSendRecvInfo);
 

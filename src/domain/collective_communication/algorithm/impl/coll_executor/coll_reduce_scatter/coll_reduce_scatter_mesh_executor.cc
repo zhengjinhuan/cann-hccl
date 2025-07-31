@@ -164,6 +164,7 @@ HcclResult CollReduceScatterMeshExecutor::KernelRun(const OpParam &param, ExecMe
             u64 ringCount = ringSize / perDataSize;
             CHK_RET(level1TempAlg->Prepare(execMem.inputMem, execMem.inputMem, execMem.scratchMem, ringCount,
                 param.DataDes.dataType, param.stream, param.reduceType, LEVEL0_BRIDGE_RANK_ID, std::vector<Slice>(0)));
+            level1TempAlg->CloseBarrier();
         } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR_V1) {
             level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
                 TemplateType::TEMPLATE_REDUCESCATTER_NHR_V1, dispatcher_);
@@ -245,50 +246,6 @@ HcclResult CollReduceScatterMeshExecutor::KernelRun(const OpParam &param, ExecMe
     CHK_SMART_PTR_NULL(srcMem);
     CHK_RET(HcclD2DMemcpyAsync(dispatcher_, execMem.outputMem, srcMem, const_cast<Stream&>(param.stream)));
 
-    return HCCL_SUCCESS;
-}
-
-
-HcclResult CollReduceScatterMeshExecutor::Getlevel1CommRank(SubCommInfo& level1CommInfo)
-{
-    CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0 + 1));
-    SubCommInfo level0CommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
-
-    u32 commIndex = level0CommInfo.localRank; // 找到rank所在的节点间平面
-    CHK_RET(CheckCommSize(COMM_LEVEL1, commIndex + 1));
-
-    level1CommInfo = GetSubCommInfo(COMM_LEVEL1, commIndex);
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollReduceScatterMeshExecutor::SelectTempAlg(std::unique_ptr<AlgTemplateBase> &level1TempAlg, u32 level1RankSize)
-{
-    if (level1RankSize > 1) {
-        if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_REDUCESCATTER_RING, dispatcher_);
-            CHK_SMART_PTR_NULL(level1TempAlg);
-        } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_REDUCESCATTER_NHR, dispatcher_);
-            HCCL_INFO("reducescatter mesh: using nhr algo inter-server.");
-            CHK_SMART_PTR_NULL(level1TempAlg);
-        } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR_V1) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_REDUCESCATTER_NHR_V1, dispatcher_);
-            HCCL_INFO("reducescatter mesh: using nhr_v1 algo inter-server.");
-            CHK_SMART_PTR_NULL(level1TempAlg);
-        } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_REDUCESCATTER_NB, dispatcher_);
-            HCCL_INFO("reducescatter mesh: using nonuniform-bruck algo inter-server.");
-            CHK_SMART_PTR_NULL(level1TempAlg);
-        } else {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_REDUCESCATTER_RECURSIVE_HD, dispatcher_);
-            CHK_SMART_PTR_NULL(level1TempAlg);
-        }
-    }
     return HCCL_SUCCESS;
 }
 

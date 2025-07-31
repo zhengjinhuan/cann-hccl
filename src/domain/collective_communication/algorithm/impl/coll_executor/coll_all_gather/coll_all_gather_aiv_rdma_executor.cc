@@ -28,14 +28,6 @@ HcclResult CollAllGatherAivRdmaExecutor::CalcStreamNum(u32& streamNum)
     return HCCL_SUCCESS;
 }
 
-HcclResult CollAllGatherAivRdmaExecutor::GetIfNeedAivBuffer(bool &needAivBuffer)
-{
-    needAivBuffer = true;
-    HCCL_INFO("[CollAllGatherAivRdmaExecutor][GetIfNeedAivBuffer]tag[%s] needAivBuffer is [%u]",
-        tag_.c_str(), needAivBuffer);
-    return HCCL_SUCCESS;
-}
-
 HcclResult CollAllGatherAivRdmaExecutor::CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport)
 {
     CHK_RET(CalcLevel0CommInfo(TransportMemType::CCL_OUTPUT, TransportMemType::AIV_INPUT, opTransport));
@@ -144,6 +136,7 @@ HcclResult CollAllGatherAivRdmaExecutor::KernelRun(const OpParam &param, ExecMem
     } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR) {
         innerExecutor = AlgTemplateRegistry::Instance().GetAlgTemplate(
             TemplateType::TEMPLATE_ALL_GATHER_NHR, dispatcher_);
+        innerExecutor->CloseBarrier();
         HCCL_INFO("allgather mesh: using nhr algo inter-server.");
     } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR_V1) {
         innerExecutor = AlgTemplateRegistry::Instance().GetAlgTemplate(
@@ -211,7 +204,7 @@ HcclResult CollAllGatherAivRdmaExecutor::KernelRun(const OpParam &param, ExecMem
     };
     AivTopoArgs topoArgs {
         localRank, localRankSize, topoAttr_.isDiffDeviceModule ? topoAttr_.devicePhyId : A_X_SIZE,
-        0, serverNum, topoAttr_.deviceType
+        0, serverNum, topoAttr_.deviceType, algoAttr_.identifier
     };
     blockDim_ = CalBlockDim(localRankSize);
     AivResourceArgs resourceArgs {
@@ -220,71 +213,12 @@ HcclResult CollAllGatherAivRdmaExecutor::KernelRun(const OpParam &param, ExecMem
     AivAlgArgs algArgs {0};
     struct AivProfilingInfo aivProfilingInfo;
     aivProfilingInfo.counter = opCounter_;
-    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE){
-        HCCL_PROFILER_ADD_TAG_AIV(param.tag, algoAttr_.identifier, workflowMode_);
-        HCCL_PROFILER_ADD_STREAM_BY_STREAMID(param.stream.id(), param.tag, 0, algType_);
-    }
-
     if (aivClearEnable_) {
         ClearAivSyncBuf(buffersOut, param.stream.ptr(), topoArgs);
     }
-
     CHK_RET(ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo));
-
-    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE){ 
-        HCCL_PROFILER_DEL_STREAM_BY_STREAMID(param.stream.id());
-        HCCL_PROFILER_DEL_TAG(param.tag);
-    }
-
     HCCL_INFO("[CollAllGatherAivRdmaExecutor][KernelRun]allGather aiv run success");
     return HCCL_SUCCESS;
-}
-
-HcclResult CollAllGatherAivRdmaExecutor::Getlevel1CommRank(SubCommInfo& level1CommInfo)
-{
-    if (CheckCommSize(COMM_LEVEL0, COMM_INDEX_0 + 1) != HCCL_SUCCESS) {
-        return HCCL_E_UNAVAIL;
-    }
-    SubCommInfo level0CommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
-    u32 ringNum = (topoType_ == TopoType::TOPO_TYPE_8P_RING) ? LEVEL0_PLANE_NUM_IN_8PRING :
-        LEVEL0_PLANE_NUM_IN_NPRING_SINGLE;
-    u32 commIndex = (ringNum == LEVEL0_PLANE_NUM_IN_8PRING) ? topoAttr_.devicePhyId : level0CommInfo.localRank;
-
-    if (CheckCommSize(COMM_LEVEL1, commIndex + 1) != HCCL_SUCCESS) {
-        return HCCL_E_UNAVAIL;
-    }
-    level1CommInfo = GetSubCommInfo(COMM_LEVEL1, commIndex);
-
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollAllGatherAivRdmaExecutor::SelectTempAlg(std::unique_ptr<AlgTemplateBase> &level1TempAlg, u32 level1RankSize)
-{
-    if (level1RankSize > 1) {
-        if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || (topoAttr_.isDiffDeviceModule && topoAttr_.serverNum == 1)) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_ALL_GATHER_RING, dispatcher_);
-            HCCL_INFO("allgather mesh: using ring algo inter-server.");
-        } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_ALL_GATHER_NHR, dispatcher_);
-            HCCL_INFO("allgather mesh: using nhr algo inter-server.");
-        } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR_V1) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_ALL_GATHER_NHRV1, dispatcher_);
-            HCCL_INFO("allgather mesh: using nhr_v1 algo inter-server.");
-        } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_ALL_GATHER_NB, dispatcher_);
-            HCCL_INFO("allgather mesh: using nonuniform-bruck algo inter-server.");
-        } else {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_ALL_GATHER_RECURSIVE_HALVING_DOUBLING, dispatcher_);
-            HCCL_INFO("allgather mesh: using halving-doubling algo inter-server.");
-        }
-        return HCCL_SUCCESS;
-    }
-    return HCCL_E_UNAVAIL;
 }
 
 REGISTER_EXEC("AllGatherAivRdmaExecutor", AllGatherAivRdma, CollAllGatherAivRdmaExecutor);

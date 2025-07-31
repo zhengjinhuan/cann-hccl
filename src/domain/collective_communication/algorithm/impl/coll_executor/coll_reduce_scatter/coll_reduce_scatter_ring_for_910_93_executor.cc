@@ -17,6 +17,18 @@ CollReduceScatterRingFor91093Executor::CollReduceScatterRingFor91093Executor(con
     : CollReduceScatterExecutor(dispatcher, topoMatcher)
 {
     DMAReduceFlag_ = (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
+    desc_.level1SupportedAlgos = {
+        AlgTypeLevel1::ALG_LEVEL1_NHR,
+        AlgTypeLevel1::ALG_LEVEL1_NB,
+        AlgTypeLevel1::ALG_LEVEL1_RING,
+        AlgTypeLevel1::ALG_LEVEL1_AHC,
+        AlgTypeLevel1::ALG_LEVEL1_AHC_BROKE
+    };
+    desc_.level2SupportedAlgos = {
+        AlgTypeLevel2::ALG_LEVEL2_NHR,
+        AlgTypeLevel2::ALG_LEVEL2_NB,
+        AlgTypeLevel2::ALG_LEVEL2_RING
+    };
 }
 
 void CollReduceScatterRingFor91093Executor::ParseParam(const OpParam& param)
@@ -513,38 +525,6 @@ HcclResult CollReduceScatterRingFor91093Executor::KernelRun(const OpParam &param
     HCCL_INFO("reducescatter double ring run success");
     return HCCL_SUCCESS;
 }
-
-HcclResult CollReduceScatterRingFor91093Executor::Getlevel1CommRank(SubCommInfo& level1CommInfo)
-{
-    if (CheckCommSize(COMM_LEVEL2, COMM_INDEX_0 + 1) != HCCL_SUCCESS) {
-        return HCCL_E_UNAVAIL;
-    }
-    level1CommInfo = GetSubCommInfo(COMM_LEVEL2, COMM_INDEX_0);
-
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollReduceScatterRingFor91093Executor::SelectTempAlg(std::unique_ptr<AlgTemplateBase> &level1TempAlg, u32 level1RankSize)
-{
-    if (level1RankSize > 1) {
-        if (algType_.algoLevel2 == AlgTypeLevel2::ALG_LEVEL2_NB) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_REDUCESCATTER_NB, dispatcher_);
-            CHK_SMART_PTR_NULL(level1TempAlg);
-        } else if (algType_.algoLevel2 == AlgTypeLevel2::ALG_LEVEL2_NHR) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_REDUCESCATTER_NHR, dispatcher_);
-            CHK_SMART_PTR_NULL(level1TempAlg);
-        } else {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_REDUCESCATTER_RING, dispatcher_);
-            CHK_SMART_PTR_NULL(level1TempAlg);
-        }
-        return HCCL_SUCCESS;
-    }
-    return HCCL_E_UNAVAIL;
-}
-
 
 REGISTER_EXEC("ReduceScatterRingFor91093Executor", ReduceScatterRingFor91093, CollReduceScatterRingFor91093Executor);
 }

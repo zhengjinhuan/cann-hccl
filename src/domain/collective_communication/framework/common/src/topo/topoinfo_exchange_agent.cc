@@ -280,7 +280,7 @@ HcclResult TopoInfoExchangeAgent::GetConnection(HcclIpAddress &serverIp, u32 por
         if ((std::chrono::steady_clock::now() - startTime) >= timeout) {
             RPT_INPUT_ERR(true, "EI0006", std::vector<std::string>({"reason"}), \
                 std::vector<std::string>({GET_SOCKET_TIMEOUT_REASON}));
-            HCCL_ERROR("[Get][Connection]topo exchange agent get socket timeout! timeout[%lld]", timeout);
+            HCCL_ERROR("[Get][Connection]topo exchange agent get socket timeout! timeout[%lld s]", timeout);
             sleep(WAIT_ERROR_BROADCAST_TIME);
             return HCCL_E_TIMEOUT;
         }

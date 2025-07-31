@@ -18,8 +18,7 @@ enum CommConfigVersion {
     COMM_CONFIG_VERSION_TWO = 2,
     COMM_CONFIG_VERSION_THREE = 3,
     COMM_CONFIG_VERSION_FOUR = 4,
-    COMM_CONFIG_VERSION_FIVE = 5,                     // 当前支持的最高版本
-    COMM_CONFIG_VERSION_SIX = 6
+    COMM_CONFIG_VERSION_FIVE = 5                     // 当前支持的最高版本
 };
 
 enum CommConfigOpExpansion {
@@ -47,8 +46,6 @@ typedef struct CommConfigHandleDef {
     u32 opExpansionMode;    // 0：默认值  1：host  2：aicpu  3:aiv
     u32 trafficClass;
     u32 serviceLevel;
-    u32 worldRankID;
-    u64 jobID;
 } CommConfigHandle;
 
 namespace hccl {
@@ -66,8 +63,6 @@ public:
     bool GetConfigAicpuUnfold() const;         // 获取AICPU配置, 在310P和A3中AICPU展开
     u32 GetConfigTrafficClass() const;
     u32 GetConfigServiceLevel() const;
-    u32 GetConfigWorldRankID() const;
-    u64 GetConfigJobID() const;
 
 private:
     HcclResult CheckMagicWord(const CommConfigHandle& config);      // 检查Magic Word是否合法
@@ -87,8 +82,6 @@ private:
     bool aicpuUnfold_;
     u32 trafficClass_;
     u32 serviceLevel_;
-    u32 worldRankID_;
-    u64 jobID_;
 };
 }
 #endif /* HCCL_COMM_CONFIG_PUB_H */

@@ -156,6 +156,9 @@ HcclResult CollReduceScatterCommExecutor::KernelRun(const OpParam &param, ExecMe
         CHK_RET(tempAlg->Prepare(reduceAttr, false));
         CHK_RET(tempAlg->Prepare(execMem.inputMem, execMem.outputMem, execMem.scratchMem, execMem.count,
             param.DataDes.dataType, param.stream, param.reduceType));
+        if (topoAttr_.deviceType != DevType::DEV_TYPE_910_93) {
+            tempAlg->CloseBarrier();
+        }
         CHK_RET(RunTemplate(tempAlg, combinedCommInfo));
     } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR_V1) {
         tempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(

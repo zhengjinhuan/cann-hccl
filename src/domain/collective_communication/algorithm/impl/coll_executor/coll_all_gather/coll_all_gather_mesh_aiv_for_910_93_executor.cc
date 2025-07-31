@@ -9,7 +9,6 @@
  */
  
 #include "coll_all_gather_mesh_aiv_for_910_93_executor.h"
-#include "alg_profiling.h"
 
 namespace hccl {
 CollAllGatherMeshAivFor91093Executor::CollAllGatherMeshAivFor91093Executor(const HcclDispatcher dispatcher,
@@ -18,6 +17,7 @@ CollAllGatherMeshAivFor91093Executor::CollAllGatherMeshAivFor91093Executor(const
 {
     DMAReduceFlag_ = false;
     desc_.isAivMode = true;
+    desc_.isAivCrossNode = true;
 }
  
 HcclResult CollAllGatherMeshAivFor91093Executor::CalcStreamNum(u32& streamNum)
@@ -25,15 +25,6 @@ HcclResult CollAllGatherMeshAivFor91093Executor::CalcStreamNum(u32& streamNum)
     streamNum = 0; // AIV通信不需要申请从流
     HCCL_INFO("[CollAllGatherMeshAivFor91093Executor][CalcStreamNum] tag[%s] streamNum[%u].",
         tag_.c_str(), streamNum);
-    return HCCL_SUCCESS;
-}
- 
-HcclResult CollAllGatherMeshAivFor91093Executor::GetIfNeedAivBuffer(bool &needAivBuffer)
-{
-    // AIV通信需要AIV buffer
-    needAivBuffer = true;
-    HCCL_INFO("[CollAllGatherMeshAivFor91093Executor][GetIfNeedAivBuffer]tag[%s] needAivBuffer is [%u].",
-        tag_.c_str(), needAivBuffer);
     return HCCL_SUCCESS;
 }
  
@@ -159,6 +150,8 @@ HcclResult CollAllGatherMeshAivFor91093Executor::KernelRun(const OpParam &param,
 
     buffersIn[0] = execMem.inputMem.ptr();
     buffersOut[0] = execMem.outputMem.ptr();
+    constexpr u32 BUFFER_IDX_ONE = 1;
+    buffersOut[BUFFER_IDX_ONE] = algResResp_->aivCommInfoMem.ptr(); // 通信域信息
 
     bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
     AivOpArgs opArgs {
@@ -166,7 +159,7 @@ HcclResult CollAllGatherMeshAivFor91093Executor::KernelRun(const OpParam &param,
         param.DataDes.dataType, param.reduceType, 0, isOpbase
     };
 
-    AivTopoArgs topoArgs { localRank, localRankSize, MAX_RANK_SIZE, 0, topoAttr_.serverNum, topoAttr_.deviceType };
+    AivTopoArgs topoArgs { localRank, localRankSize, MAX_RANK_SIZE, 0, topoAttr_.serverNum, topoAttr_.deviceType, algoAttr_.identifier };
     blockDim_ = CalBlockDim(localRankSize, opArgs.count * sizeof(opArgs.dataType));
     AivResourceArgs resourceArgs {
         param.tag, param.stream.ptr(), buffersIn, buffersOut, execMem.inputMem.size(), blockDim_, param.aivTag
@@ -174,23 +167,11 @@ HcclResult CollAllGatherMeshAivFor91093Executor::KernelRun(const OpParam &param,
     AivAlgArgs algArgs {};
     struct AivProfilingInfo aivProfilingInfo;
     aivProfilingInfo.counter = opCounter_;
-    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE){
-        HCCL_PROFILER_ADD_TAG(param.tag, algoAttr_.identifier, workflowMode_);
-        HCCL_PROFILER_ADD_STREAM_BY_STREAMID(param.stream.id(), param.tag, 0, algType_);
-    }
-
     if (aivClearEnable_) {
         ClearAivSyncBuf(buffersOut, param.stream.ptr(), topoArgs);
     }
 
     HcclResult ret = ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo);
-    
-    TaskAivProfilerWrap(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo);
-
-    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE){
-        HCCL_PROFILER_DEL_STREAM_BY_STREAMID(param.stream.id());
-        HCCL_PROFILER_DEL_TAG(param.tag);
-    }
 
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollAllGatherMeshAivFor91093Executor][KernelRun]allgather aiv failed, return[%d]", ret),

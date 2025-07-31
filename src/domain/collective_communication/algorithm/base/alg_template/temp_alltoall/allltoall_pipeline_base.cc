@@ -162,22 +162,4 @@ HcclResult AlltoallPipelineBase::WaitIntraStreamFinish()
     return HCCL_SUCCESS;
 }
 
-HcclResult AlltoallPipelineBase::GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                                                const std::vector<LINK> &links, AdjInfo& nslbAdjInfo)
-{
-    u32 numStep = rankSize - 1;
-
-    for (u32 step = 0; step < numStep; step++) {
-        u32 nextRank = (rank + 1 + step) % rankSize;
-        LINK nslbNext = links[nextRank];
-        NslbDpAdjInfo nextInfoStep = {0};
-        nextInfoStep.dstLocalRankId = nslbNext->GetRemoteRank();
-        nextInfoStep.phaseId = step + 1;
-        nextInfoStep.rev = 0;
-        nslbAdjInfo.nsAdjInfo.push_back(nextInfoStep);
-    }
-
-    nslbAdjInfo.dstRankNum = nslbAdjInfo.nsAdjInfo.size();
-    return HCCL_SUCCESS;
-}
 } // namespace hccl

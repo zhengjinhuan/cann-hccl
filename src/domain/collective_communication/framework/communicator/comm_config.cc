@@ -21,9 +21,7 @@ CommConfig::CommConfig(const std::string &commName)
       aivMode_(GetExternalInputHcclAivMode()),
       aicpuUnfold_(GetExternalInputHcclAicpuUnfold()),
       trafficClass_(HCCL_COMM_TRAFFIC_CLASS_CONFIG_NOT_SET),
-      serviceLevel_(HCCL_COMM_SERVICE_LEVEL_CONFIG_NOT_SET),
-      worldRankID_(0),
-      jobID_(0)
+      serviceLevel_(HCCL_COMM_SERVICE_LEVEL_CONFIG_NOT_SET)
 {}
 
 CommConfig::~CommConfig() {}
@@ -62,9 +60,9 @@ HcclResult CommConfig::Load(const HcclCommConfig *userConfig)
     // 根据版本号读取配置，检查配置参数合法性
     CHK_RET(SetConfigByVersion(configHandle));
 
-    HCCL_INFO("[Load] comm config info of [%s]: configSize[%llu], version[%u]", commName_.c_str(),
+    HCCL_RUN_INFO("[Load] comm config info of [%s]: configSize[%llu], version[%u]", commName_.c_str(),
         configHandle.info.configSize, configHandle.info.version);
-    HCCL_INFO("[Load] comm config of [%s]: bufferSize[%llu], deterministic[%u], trafficClass[%u], serviceLevel[%u]",
+    HCCL_RUN_INFO("[Load] comm config of [%s]: bufferSize[%llu], deterministic[%u], trafficClass[%u], serviceLevel[%u]",
         commName_.c_str(), bufferSize_, deterministic_, trafficClass_, serviceLevel_);
 
     return HCCL_SUCCESS;
@@ -125,12 +123,6 @@ HcclResult CommConfig::SetConfigByVersion(const CommConfigHandle &config)
         serviceLevel_ = config.serviceLevel;
     }
 
-    if (config.info.version >= CommConfigVersion::COMM_CONFIG_VERSION_SIX) {
-        // 版本大于等于6
-        worldRankID_ = config.worldRankID;
-        jobID_ = config.jobID;
-    }
-    HCCL_INFO("NSLBDP-VERSION config.info.version = [%u] .", config.info.version);
     return HCCL_SUCCESS;
 }
 
@@ -294,15 +286,5 @@ u32 CommConfig::GetConfigTrafficClass() const
 u32 CommConfig::GetConfigServiceLevel() const
 {
     return serviceLevel_;
-}
-
-u32 CommConfig::GetConfigWorldRankID() const
-{
-    return worldRankID_;
-}
-
-u64 CommConfig::GetConfigJobID() const
-{
-    return jobID_;
 }
 }

@@ -17,6 +17,7 @@
 #include <mutex>
 #include "base.h"
 #include "hccl_common.h"
+#include "common.h"
 #include "mem_device_pub.h"
 #include "topoinfo_struct.h"
 #include "comm.h"
@@ -294,7 +295,8 @@ public:
     HcclResult ResetDeviceEnable();
     HcclResult CommCheckErrorCqe(HcclResult &result);
     HcclResult SaveTraceInfo(std::string &logInfo);
-    HcclResult AllocComResourceByTiling(const std::string &algConfig, void *param);
+    HcclResult AllocComResourceByTiling(const std::string &algConfig, const std::string &tag, 
+        uint32_t opType, uint32_t reduceType, rtStream_t stream);
     HcclResult CreateCommResource(const std::string &tag, rtStream_t aiCpuStream, bool isOpbaseMode,
         void **commContext);
     bool GetCommResource(const std::string &tag, void **commContext);
@@ -333,7 +335,6 @@ public:
     HcclResult DeactivateCommMemory(void *virPtr);
     HcclResult GetBlockDim(u32& blockDim);
     HcclResult SwitchNic(uint32_t nRanks, uint32_t *ranks, bool *useBackup);
-    HcclResult InitHccp();
 
 protected:
     /* * 禁止用户对API类的实体做拷贝构造或拷贝赋值的操作，内部有指针成员变量 */

@@ -14,6 +14,7 @@
 #include "i_hccl_one_sided_service.h"
 #include "hccl_one_sided_conn.h"
 #include "hccl_common.h"
+#include "common.h"
 #include "externalinput_pub.h"
 #include "hccl_mem.h"
 

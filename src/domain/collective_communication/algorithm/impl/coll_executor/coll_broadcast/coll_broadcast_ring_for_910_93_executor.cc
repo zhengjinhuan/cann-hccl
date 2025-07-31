@@ -22,6 +22,15 @@ CollBroadCastRingFor91093::CollBroadCastRingFor91093(const HcclDispatcher dispat
     } else {
         DMAReduceFlag_ = false;
     }
+    desc_.level1SupportedAlgos = {
+        AlgTypeLevel1::ALG_LEVEL1_NHR,
+        AlgTypeLevel1::ALG_LEVEL1_NB
+    };
+    desc_.level2SupportedAlgos = {
+        AlgTypeLevel2::ALG_LEVEL2_NHR,
+        AlgTypeLevel2::ALG_LEVEL2_NB,
+        AlgTypeLevel2::ALG_LEVEL2_HD
+    };
 }
 
 HcclResult CollBroadCastRingFor91093::CalcStreamNum(u32& streamNum)
@@ -417,37 +426,6 @@ HcclResult CollBroadCastRingFor91093::DoubleRingScatter(const std::string &tag, 
     return HCCL_SUCCESS;
 }
 
-
-HcclResult CollBroadCastRingFor91093::Getlevel1CommRank(SubCommInfo& level1CommInfo)
-{
-    if (CheckCommSize(COMM_LEVEL2, COMM_INDEX_0 + 1) != HCCL_SUCCESS) {
-        return HCCL_E_UNAVAIL;
-    }
-    level1CommInfo = GetSubCommInfo(COMM_LEVEL2, COMM_INDEX_0);
-
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollBroadCastRingFor91093::SelectTempAlg(std::unique_ptr<AlgTemplateBase> &level1TempAlg, u32 level1RankSize)
-{
-    if (level1RankSize > 1) {
-        if (algType_.algoLevel2 == AlgTypeLevel2::ALG_LEVEL2_NB) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_BROADCAST_NB, dispatcher_);
-            HCCL_INFO("[superpod]Broadcast level2-broadcast: using nonuniform-bruck algo inter-superPod.");
-        } else if (algType_.algoLevel2 == AlgTypeLevel2::ALG_LEVEL2_NHR) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_BROADCAST_NHR, dispatcher_);
-            HCCL_INFO("[superpod]Broadcast level2-broadcast: using nonuniform-hierarchical-ring algo inter-superPod.");
-        } else {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_BROADCAST_RECURSIVE_HD, dispatcher_);
-            HCCL_INFO("[superpod]Broadcast level2-broadcast: using Recursive halving-doubling algo inter-superPod.");
-        }
-        return HCCL_SUCCESS;
-    }
-    return HCCL_E_UNAVAIL;
-}
 
 REGISTER_EXEC("BroadCastRingFor91093Executor", BroadCastRingFor91093, CollBroadCastRingFor91093);
 

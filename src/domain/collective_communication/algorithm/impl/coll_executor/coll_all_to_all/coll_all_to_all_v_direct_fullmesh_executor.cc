@@ -27,18 +27,6 @@ HcclResult CollRunAlltoAllDirectFullmesh::Orchestrate(OpParam& param, AlgResourc
     tag_ = param.tag;
     algResResp_ = &algRes;
     AlltoAllVParam_ = param;
-    rtModel_t rtModel = nullptr;
-    bool isCapture = false;
-    HcclResult retCapture = GetStreamCaptureInfo(param.stream.ptr(), rtModel, isCapture);
-    CHK_PRT_CONT(retCapture != HCCL_SUCCESS,
-        HCCL_ERROR("Get capture status error. return[%d], capture model", retCapture));
-    // isA2AlltoallvMutliModule_表示A2上的alltoallV多机场景
-    isA2AlltoallvMutliModule_ = (AlltoAllVParam_.opType == HcclCMDType::HCCL_CMD_ALLTOALLV &&
-                                topoAttr_.deviceType == DevType::DEV_TYPE_910B &&
-                                !topoAttr_.isSingleMeshAggregation &&
-                                isCapture);
-
-    HCCL_PROFILER_ADD_STREAM_BY_STREAMID(param.stream.id(), param.tag, 0, algType_);
 
     ExecMem execMem;
     execMem.count = 0;
@@ -51,55 +39,9 @@ HcclResult CollRunAlltoAllDirectFullmesh::Orchestrate(OpParam& param, AlgResourc
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollRunAlltoAllDirectFullmesh][Orchestrate]errNo[0x%016llx]excutor run failed",
             HCCL_ERROR_CODE(ret)), ret);
-
-    HCCL_PROFILER_DEL_STREAM_BY_STREAMID(param.stream.id());
-
     HCCL_INFO("tag[%s], AlltoAllDirectFullmesh tempAlg orchestrate success, take time [%lld]us.",
         param.tag.c_str(), DURATION_US(TIME_NOW() - startut));
 
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollRunAlltoAllDirectFullmesh::GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo)
-{
-    HCCL_INFO("[GetAdjInfo-nslbdp] GetAdjInfo.");
-    algResResp_ = &algRes;
-    SubCommInfo levelCommInfo = {0};
-    AdjInfo nslbAdjInfo = {0};
-    u32 devNumInlocalPod = INVALID_VALUE_RANKSIZE;
-
-    u32 localRank= topoAttr_.userRank;
-    u32 localRankSize = topoAttr_.userRankSize;
-
-    std::unique_ptr<AlgTemplateBase> levelTempAlg;
-
-    HCCL_INFO("[GetAdjInfo-nslbdp] SelectTempAlg.");
-    levelTempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-            TemplateType::TEMPLATE_ALL_2_ALL_V_DIRECT_FULL_MESH, dispatcher_);
-
-    u32 rankIdxInPod = INVALID_VALUE_RANKID;
-    CHK_RET(GetLocalSDMAGroupInfo(topoAttr_.userRank, devNumInlocalPod, rankIdxInPod));
-
-    if (devNumInlocalPod == INVALID_VALUE_RANKSIZE) {
-        HCCL_INFO("[GetAdjInfo-nslbdp] devNumInlocalPod == INVALID_VALUE_RANKSIZE.");
-        return HCCL_SUCCESS;
-    }
-
-    nslbAdjInfo.dstRankNum = devNumInlocalPod;
-    CHK_RET(levelTempAlg->GetNslbAdjInfo(localRank, localRankSize, levelCommInfo.links, nslbAdjInfo));
-
-    adjInfo.dstRankNum = nslbAdjInfo.dstRankNum;
-    HCCL_INFO("[GetAdjInfo-nslbdp] adjInfo.dstRankNum[%u].", adjInfo.dstRankNum);
-    
-    for (size_t i = 0; i < nslbAdjInfo.nsAdjInfo.size(); i++) {
-        NslbDpAdjInfo dpAdjInfo = {0};
-        dpAdjInfo.dstLocalRankId = nslbAdjInfo.nsAdjInfo[i].dstLocalRankId;
-        dpAdjInfo.phaseId = nslbAdjInfo.nsAdjInfo[i].phaseId;
-        dpAdjInfo.rev = 0;
-        adjInfo.nsAdjInfo.push_back(dpAdjInfo); 
-        HCCL_INFO("[nslbdp]GetAdjInfo dstLocalRankId[%u], phaseId[%u].",
-                   nslbAdjInfo.nsAdjInfo[i].dstLocalRankId, nslbAdjInfo.nsAdjInfo[i].phaseId);
-    }
     return HCCL_SUCCESS;
 }
 
@@ -319,9 +261,6 @@ HcclResult CollRunAlltoAllDirectFullmesh::KernelRun(const OpParam &param, ExecMe
     // 获取通信域
     CHK_RET(CheckCommSize(COMM_COMBINE_ORDER, COMM_INDEX_0 + 1));
     SubCommInfo level0CommInfo = GetSubCommInfo(COMM_COMBINE_ORDER, COMM_INDEX_0);
-
-    CHK_RET(AddSubStreamToProfiling());
-
     bool isA2MultiModule = topoAttr_.deviceType == DevType::DEV_TYPE_910B &&
                             !topoAttr_.isSingleMeshAggregation;
     // isSuPodAsym 表示A2A3卡数不一致场景或者A3多超节点server数不同场景
@@ -358,7 +297,6 @@ HcclResult CollRunAlltoAllDirectFullmesh::KernelRun(const OpParam &param, ExecMe
     prepareData.isSuPodAsym = isSuPodAsym;
     prepareData.opType = param.opType;
     prepareData.algOpContext = algOpContext_;
-    prepareData.isA2AlltoallvMutliModule = isA2AlltoallvMutliModule_;
 
     CHK_RET(tempAlg->Prepare(prepareData));
 
@@ -371,32 +309,6 @@ HcclResult CollRunAlltoAllDirectFullmesh::KernelRun(const OpParam &param, ExecMe
     }
     return HCCL_SUCCESS;
 }
-HcclResult CollRunAlltoAllDirectFullmesh::Getlevel1CommRank(SubCommInfo& level1CommInfo)
-{
-    HCCL_INFO("[GetAdjInfo-nslbdp] Getlevel1CommRank userRank[%u]--userRankSize[%u].",topoAttr_.userRank, topoAttr_.userRankSize);
-    level1CommInfo.localRank = topoAttr_.userRank;
-    level1CommInfo.localRankSize = topoAttr_.userRankSize;
-    return HCCL_SUCCESS;
-}
 
-HcclResult CollRunAlltoAllDirectFullmesh::SelectTempAlg(std::unique_ptr<AlgTemplateBase> &level1TempAlg, u32 level1RankSize)
-{
-    HCCL_INFO("[GetAdjInfo-nslbdp] SelectTempAlg.");
-    level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-            TemplateType::TEMPLATE_ALL_2_ALL_V_DIRECT_FULL_MESH, dispatcher_);
-    CHK_SMART_PTR_NULL(level1TempAlg);
-
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollRunAlltoAllDirectFullmesh::GetDevNumInlocalPod(u32& devNumInlocalPod)
-{
-    HCCL_INFO("[GetAdjInfo-nslbdp] GetDevNumInlocalPod.");
-    // 获取当前超节点内总卡数
-    u32 rankIdxInPod = INVALID_VALUE_RANKID;
-    CHK_RET(GetLocalSDMAGroupInfo(topoAttr_.userRank, devNumInlocalPod, rankIdxInPod));
-
-    return HCCL_SUCCESS;
-}
 REGISTER_EXEC("RunAlltoAllDirectFullmesh", AlltoAllVDirectFullMesh, CollRunAlltoAllDirectFullmesh);
 } // namespace hccl

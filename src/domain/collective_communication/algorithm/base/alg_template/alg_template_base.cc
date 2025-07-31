@@ -347,6 +347,9 @@ HcclResult ExecutorBase::Prepare(DeviceMem &cclInMem, DeviceMem &outputMem,
     std::vector<std::shared_ptr<LocalNotify>> &meshSignalAux, MemBlockInfo &memBlockInfo,
     const HcclReduceOp reductionOp, const HcclDataType dataType, bool isUseCclIn, bool isLevel0LastRank)
 {
+    (void) isUseCclIn;
+    (void) memBlockInfo;
+    (void) isLevel0LastRank;
     return HCCL_E_PARA;
 }
 
@@ -376,6 +379,9 @@ HcclResult ExecutorBase::Prepare(void *inputMemPtr, DeviceMem &cclInMem, DeviceM
     std::vector<std::shared_ptr<LocalNotify>> &meshSignal, std::vector<std::shared_ptr<LocalNotify>> &meshSignalAux,
     GroupSlicesInfo &grouSlicesInfo, const HcclReduceOp reductionOp, u32 all2allOffset, const HcclDataType dataType)
 {
+    (void) inputMemPtr;
+    (void) all2allOffset;
+    (void) grouSlicesInfo;
     return HCCL_E_PARA;
 }
 
@@ -1011,12 +1017,6 @@ HcclResult ExecutorBase::CheckConcurrentDirectParameters(const u32 rank, const u
     }
 
     HCCL_INFO("ExecutorBase finished to CheckParameters");
-    return HCCL_SUCCESS;
-}
-
-HcclResult ExecutorBase::GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                                        const std::vector<LINK> &links, AdjInfo& nslbAdjInfo)
-{
     return HCCL_SUCCESS;
 }
 }  // namespace hccl

@@ -30,8 +30,7 @@ public:
 
     HcclResult Prepare(u64 reduceAttrBitMap, HcomCollOpInfo *opInfo = nullptr) override;
     HcclResult RunAsync(const u32 rank, const u32 rankSize, const std::vector<LINK> &links) override;
-    HcclResult GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                              const std::vector<LINK> &links, AdjInfo& nslbAdjInfo) override;
+
 private:
     u64 reduceAttr_ = 0; /* 0x1:表示data_type + reduce_type支持inlinereduce  */
 

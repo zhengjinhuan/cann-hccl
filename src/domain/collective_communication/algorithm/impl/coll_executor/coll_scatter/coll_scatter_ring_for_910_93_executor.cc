@@ -75,7 +75,7 @@ HcclResult CollScatterRingFor91093Executor::CalcLevel2CommInfo(TransportMemType 
     std::vector<LevelNSubCommTransport>& opTransport)
 {
     // 910_93 level2当前仅支持nhr、nb、ring算法
-    CommParaInfo commParaLevel2(COMM_LEVEL2, CommType::COMM_TAG_MAX);
+    CommParaInfo commParaLevel2(COMM_LEVEL2, CommType::COMM_TAG_MAX, root_);
  
     if (algType_.algoLevel2 == AlgTypeLevel2::ALG_LEVEL2_NHR) {
         commParaLevel2.commType = CommType::COMM_TAG_NONUNIFORM_HIERARCHICAL_RING;
@@ -262,35 +262,6 @@ HcclResult CollScatterRingFor91093Executor::KernelRunLevel0(const OpParam &param
         mulRingSlice, subRoot_, stream, scatterOpInfoPtr, serverSliceOffset_));
     return HCCL_SUCCESS;
 }
-HcclResult CollScatterRingFor91093Executor::Getlevel1CommRank(SubCommInfo& level1CommInfo)
-{
-    if (CheckCommSize(COMM_LEVEL2, COMM_INDEX_0 + 1) != HCCL_SUCCESS) {
-        return HCCL_E_UNAVAIL;
-    }
-    level1CommInfo = GetSubCommInfo(COMM_LEVEL2, COMM_INDEX_0);
 
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollScatterRingFor91093Executor::SelectTempAlg(std::unique_ptr<AlgTemplateBase> &level1TempAlg, u32 level1RankSize)
-{
-    if (level1RankSize > 1) {
-        if (algType_.algoLevel2 == AlgTypeLevel2::ALG_LEVEL2_NB) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_SCATTER_NB, dispatcher_);
-            CHK_SMART_PTR_NULL(level1TempAlg);
-        } else if (algType_.algoLevel2 == AlgTypeLevel2::ALG_LEVEL2_NHR) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_SCATTER_NHR, dispatcher_);
-            CHK_SMART_PTR_NULL(level1TempAlg);
-        } else {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-                TemplateType::TEMPLATE_SCATTER_RING, dispatcher_);
-            CHK_SMART_PTR_NULL(level1TempAlg);
-        }
-        return HCCL_SUCCESS;
-    }
-    return HCCL_E_UNAVAIL;
-}
 REGISTER_EXEC("ScatterRingFor91093Executor", ScatterRingFor91093, CollScatterRingFor91093Executor);
 }

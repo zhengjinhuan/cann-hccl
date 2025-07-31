@@ -20,7 +20,29 @@ CollExecutorBase::CollExecutorBase(const HcclDispatcher dispatcher, std::unique_
 
 HcclResult CollExecutorBase::SetAlgType(const AlgType algType)
 {
+    const std::vector<AlgTypeLevel0> &l0Algo = desc_.level0SupportedAlgos;
+    const std::vector<AlgTypeLevel1> &l1Algo = desc_.level1SupportedAlgos;
+    const std::vector<AlgTypeLevel2> &l2Algo = desc_.level2SupportedAlgos;
+
     algType_ = algType;
+    if (!l0Algo.empty()
+        && std::find(l0Algo.begin(), l0Algo.end(), algType_.algoLevel0) == l0Algo.end()) {
+        HCCL_WARNING("[%s] not support level0 algo[%d], reset to algo[%d]", __func__,
+            algType_.algoLevel0, l0Algo[0]);
+        algType_.algoLevel0 = l0Algo[0];
+    }
+    if (!l1Algo.empty()
+        && std::find(l1Algo.begin(), l1Algo.end(), algType_.algoLevel1) == l1Algo.end()) {
+        HCCL_WARNING("[%s] not support level1 algo[%d], reset to algo[%d]", __func__,
+            algType_.algoLevel1, l1Algo[0]);
+        algType_.algoLevel1 = l1Algo[0];
+    }
+    if (!l2Algo.empty()
+        && std::find(l2Algo.begin(), l2Algo.end(), algType_.algoLevel2) == l2Algo.end()) {
+        HCCL_WARNING("[%s] not support level2 algo[%d], reset to algo[%d]", __func__,
+            algType_.algoLevel2, l2Algo[0]);
+        algType_.algoLevel2 = l2Algo[0];
+    }
     return HCCL_SUCCESS;
 }
 
@@ -54,6 +76,7 @@ HcclResult CollExecutorBase::GetAivExecParam(const OpParam& param, AlgResourceRe
 
 HcclResult CollExecutorBase::PrepareCommInfoToDevice(AlgResourceResponse& algResource)
 {
+    (void) algResource;
     return HCCL_SUCCESS;
 }
 
@@ -99,8 +122,4 @@ HcclResult CollExecutorBase::SetOpCounter(const OpCounterInfo& opCounter)
    opCounter_ = opCounter; 
    return HCCL_SUCCESS;
 }
-HcclResult CollExecutorBase::GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo){
-   return HCCL_SUCCESS;
-}
-
 }

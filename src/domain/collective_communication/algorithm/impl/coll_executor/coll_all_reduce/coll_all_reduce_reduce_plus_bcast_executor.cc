@@ -123,6 +123,7 @@ HcclResult CollAllReduceReducePlusBcastExecutor::KernelRun(const OpParam &param,
             HCCL_INFO("allreduce recursive hd: using nhr algo inter-server.");
             CHK_SMART_PTR_NULL(allreduceTempAlg);
             CHK_RET(allreduceTempAlg->Prepare(reduceAttr));
+            allreduceTempAlg->CloseBarrier();
         } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR_V1) {
             allreduceTempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(TemplateType::TEMPLATE_ALL_REDUCE_NHR_V1, dispatcher_);
             HCCL_INFO("allreduce recursive hd: using nhr_v1 algo inter-server.");

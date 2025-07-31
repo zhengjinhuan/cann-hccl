@@ -21,7 +21,6 @@ public:
     ~CollReceiveExecutor() = default;
  
     HcclResult Orchestrate(OpParam& param, AlgResourceResponse& algRes) override;
-    HcclResult GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo) override;
 
 private:
     /* *************** 资源计算 *************** */

@@ -51,7 +51,6 @@ public:
         OpParam& param, AlgResourceResponse& algResource);
     // AIV判断是否需要拷贝通信域信息到device上
     HcclResult PrepareCommInfoToDevice(const std::string& algName, AlgResourceResponse& algResource);
-    virtual HcclResult GetAdjInfo(const std::string& algName, OpParam& param, AlgResourceResponse& algResource, AdjInfo& nslbAdjInfo);
     // batchsendrecv判断是否需要增量建链
     HcclResult CalcIncreLinkRequest(const std::string& algName, const OpParam& param,
         AlgResourceRequest& resourceRequest);

@@ -21,11 +21,10 @@ public:
     std::unique_ptr<TopoMatcher> &topoMatcher);
     ~CollReduceScatterVAIVBigCountExecutor() = default;
     HcclResult Orchestrate(OpParam& param, AlgResourceResponse& algRes) override;
-    HcclResult GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo) override;
+
 private:
     /* *************** 资源计算 *************** */
     HcclResult CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport) override;
-    HcclResult GetIfNeedAivBuffer(bool &needAivBuffer) override;
     HcclResult CalcTransportMemType(TransportMemType &inputType, TransportMemType &outputType);
     HcclResult CalcLevel0CommInfo(TransportMemType inputType,
         TransportMemType outputType,

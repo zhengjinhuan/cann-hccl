@@ -164,4 +164,18 @@ HcclResult NHRBase::GetStepInfo(u32 step, u32 nSteps, u32 rank, u32 rankSize, In
     (void)stepInfo;
     return HCCL_SUCCESS;
 }
+
+HcclResult NHRBase::ExecuteBarrier(const std::shared_ptr<Transport> &preLink, const std::shared_ptr<Transport> &aftLink)
+{
+    CHK_RET(preLink->TxAck(stream_));
+    CHK_RET(aftLink->RxAck(stream_));
+
+    CHK_RET(aftLink->TxDataSignal(stream_));
+    CHK_RET(preLink->RxDataSignal(stream_));
+
+    CHK_RET(preLink->PostFinAck(stream_));
+    CHK_RET(aftLink->WaitFinAck(stream_));
+
+    return HCCL_SUCCESS;
+}
 }   // ~~ namespace hccl
