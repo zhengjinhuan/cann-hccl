@@ -103,6 +103,9 @@ HcclResult CollAllReduceCommExecutor::KernelRun(const OpParam &param, ExecMem &e
         HCCL_INFO("allreduce comm: using nhr algo inter-server.");
         CHK_SMART_PTR_NULL(tempAlg);
         CHK_RET(tempAlg->Prepare(reduceAttr));
+        if (topoAttr_.deviceType != DevType::DEV_TYPE_910_93) {
+            tempAlg->CloseBarrier();
+        }
     } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR_V1) {
         tempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(TemplateType::TEMPLATE_ALL_REDUCE_NHR_V1, dispatcher_);
         HCCL_INFO("allreduce comm: using nhr_v1 algo inter-server.");

@@ -20,6 +20,8 @@
 #include "externalinput_pub.h"
 #include "profiling_manager_pub.h"
 #include "adapter_rts_common.h"
+
+
 using namespace hccl;
 using namespace std;
 
@@ -203,7 +205,7 @@ HcclResult HcclExchangeMemDesc(HcclComm comm, u32 remoteRank, HcclMemDescs* loca
 
         hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
         std::string commIdentifier = hcclComm->GetIdentifier();
-        HCCL_RUN_INFO("Entry-%s:comm[%s], remoteRank[%u], localMemDescPtr[%p], timeout[%d], remoteMemDescPtr[%p], "
+        HCCL_RUN_INFO("Entry-%s:comm[%s], remoteRank[%u], localMemDescPtr[%p], timeout[%d s], remoteMemDescPtr[%p], "
                       "actualNum[%u]", __func__, commIdentifier.c_str(), remoteRank, local, timeout, remote, *actualNum);
         u32 localRank = INVALID_VALUE_RANKID;
         CHK_RET(hcclComm->GetUserRank(localRank));
@@ -216,7 +218,7 @@ HcclResult HcclExchangeMemDesc(HcclComm comm, u32 remoteRank, HcclMemDescs* loca
         CHK_RET(reinterpret_cast<HcclOneSidedService *>(service)->ExchangeMemDesc(
                 remoteRank, *local, *remote, *actualNum, commIdentifier, timeout));
 
-        HCCL_RUN_INFO("%s success:comm[%s], remoteRank[%u], localMemDescPtr[%p], timeout[%d], remoteMemDescPtr[%p], "
+        HCCL_RUN_INFO("%s success:comm[%s], remoteRank[%u], localMemDescPtr[%p], timeout[%d s], remoteMemDescPtr[%p], "
                       "actualNum[%u]", __func__, commIdentifier.c_str(), remoteRank, local, timeout, remote, *actualNum);
     EXCEPTION_HANDLE_END
     return HCCL_SUCCESS;
@@ -389,16 +391,6 @@ HcclResult HcclBatchGet(HcclComm comm, u32 remoteRank, HcclOneSideOpDesc* desc, 
         }
         HCCL_PROFILER_DEL_TAG(getTag);
         HCCL_PROFILER_DEL_STREAM(stream);
-    EXCEPTION_HANDLE_END
-    return HCCL_SUCCESS;
-}
-
-// 通信域创建OneSidedService对象的回调函数
-HcclResult HcclBuildOneSidedService(std::unique_ptr<IHcclOneSidedService> &service, std::unique_ptr<hccl::HcclSocketManager> &socketManager,
-                                    std::unique_ptr<hccl::NotifyPool> &notifyPool)
-{
-    EXCEPTION_HANDLE_BEGIN
-        service = std::make_unique<HcclOneSidedService>(socketManager, notifyPool);
     EXCEPTION_HANDLE_END
     return HCCL_SUCCESS;
 }

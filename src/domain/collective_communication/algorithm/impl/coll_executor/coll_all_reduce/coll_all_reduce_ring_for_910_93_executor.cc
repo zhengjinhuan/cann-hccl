@@ -22,6 +22,19 @@ CollAllReduceRingFor91093Executor::CollAllReduceRingFor91093Executor(const HcclD
     } else {
         DMAReduceFlag_ = false;
     }
+    desc_.level1SupportedAlgos = {
+        AlgTypeLevel1::ALG_LEVEL1_NHR,
+        AlgTypeLevel1::ALG_LEVEL1_NB,
+        AlgTypeLevel1::ALG_LEVEL1_RING,
+        AlgTypeLevel1::ALG_LEVEL1_AHC,
+        AlgTypeLevel1::ALG_LEVEL1_AHC_BROKE
+    };
+    desc_.level2SupportedAlgos = {
+        AlgTypeLevel2::ALG_LEVEL2_NHR,
+        AlgTypeLevel2::ALG_LEVEL2_NB,
+        AlgTypeLevel2::ALG_LEVEL2_RING,
+        AlgTypeLevel2::ALG_LEVEL2_HD
+    };
 }
 
 HcclResult CollAllReduceRingFor91093Executor::CalcStreamNum(u32& streamNum)
@@ -97,7 +110,7 @@ HcclResult CollAllReduceRingFor91093Executor::CalcLevel2CommInfo(TransportMemTyp
 {
     if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_AHC ||
         algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_AHC_BROKE) {
-        HCCL_INFO("[CollAllReduceRingFor91093Executor][CalcLevel2CommInfo] select AHC bypass level2 comm calulate");        
+        HCCL_INFO("[CollAllReduceRingFor91093Executor][CalcLevel2CommInfo] select AHC bypass level2 comm calulate");
         return HCCL_SUCCESS;
     }
     
@@ -434,36 +447,7 @@ HcclResult CollAllReduceRingFor91093Executor::KernelRun(const OpParam &param, Ex
     HCCL_INFO("allreduce double ring stage2 run success");
     return HCCL_SUCCESS;
 }
-HcclResult CollAllReduceRingFor91093Executor::Getlevel1CommRank(SubCommInfo& level1CommInfo)
-{
-    if (CheckCommSize(COMM_LEVEL2, COMM_INDEX_0 + 1) != HCCL_SUCCESS) {
-        return HCCL_E_UNAVAIL;
-    }
-    level1CommInfo = GetSubCommInfo(COMM_LEVEL2, COMM_INDEX_0);
 
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollAllReduceRingFor91093Executor::SelectTempAlg(std::unique_ptr<AlgTemplateBase> &level1TempAlg, u32 level1RankSize)
-{
-    if (level1RankSize > 1) {
-        if (algType_.algoLevel2 == AlgTypeLevel2::ALG_LEVEL2_NB) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(TemplateType::TEMPLATE_ALL_REDUCE_NB, dispatcher_);
-            HCCL_INFO("allreduce ring: using nonuniform-bruck algo inter-superPod.");
-        } else if (algType_.algoLevel2 == AlgTypeLevel2::ALG_LEVEL2_NHR) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(TemplateType::TEMPLATE_ALL_REDUCE_NHR, dispatcher_);
-            HCCL_INFO("allreduce ring: using nonuniform-hierarchical-ring algo inter-superPod.");
-        } else if (algType_.algoLevel2 == AlgTypeLevel2::ALG_LEVEL2_RING) {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(TemplateType::TEMPLATE_ALL_REDUCE_RING, dispatcher_);
-            HCCL_INFO("allreduce ring: using ring algo inter-superPod.");
-        } else {
-            level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(TemplateType::TEMPLATE_ALL_REDUCE_RECURSIVE_HALVING_DOUBLING, dispatcher_);
-            HCCL_INFO("allreduce ring: using halving-doubling algo inter-superPod.");
-        }
-        return HCCL_SUCCESS;
-    }
-    return HCCL_E_UNAVAIL;
-}
 REGISTER_EXEC("AllReduceRingFor91093Executor", AllReduceRingFor91093, CollAllReduceRingFor91093Executor);
 
 } // namespace hccl

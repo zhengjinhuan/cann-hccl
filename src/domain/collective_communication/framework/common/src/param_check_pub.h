@@ -83,4 +83,5 @@ HcclResult HcomCheckOpParam(const char *tag, const u64 count, const HcclDataType
 
 HcclResult HcclParseRanktable(const std::string &rankTableM,
     const std::string &identify, hccl::HcclCommParams &params, hccl::RankTable_t &rankTable);
+
 #endif  // PARAM_CHECK_PUB_H

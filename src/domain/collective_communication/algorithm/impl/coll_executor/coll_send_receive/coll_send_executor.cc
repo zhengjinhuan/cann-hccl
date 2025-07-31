@@ -43,33 +43,6 @@ HcclResult CollSendExecutor::Orchestrate(OpParam& param, AlgResourceResponse& al
     return HCCL_SUCCESS;
 }
 
-HcclResult CollSendExecutor::GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo)
-{
-    algResResp_ = &algRes;
-
-    SubCommInfo level1CommInfo = GetSubCommInfo(COMM_COMBINE, 0);
-    if (level1CommInfo.links.size() == 0) {
-        HCCL_ERROR("[CollSendExecutor]links size is 0");
-    }
-    u32 localRank= level1CommInfo.localRank;
-    u32 localRankSize = level1CommInfo.localRankSize;
-
-    if (localRankSize == 1) {
-        return HCCL_SUCCESS;
-    }
-    u32 ringNextRank = (localRank + 1) % localRankSize;
-
-    adjInfo.dstRankNum = 1;
-    NslbDpAdjInfo adjInfoStep = {0};
-    adjInfoStep.dstLocalRankId = ringNextRank;
-    adjInfoStep.phaseId = 1;
-    adjInfoStep.rev = 0;
-    adjInfo.nsAdjInfo.push_back(adjInfoStep);
-
-    HCCL_INFO("[nslbdp]GetAdjInfo localRank[%u], phaseId[%u].",localRank, ringNextRank);
-    return HCCL_SUCCESS;
-}
-
 HcclResult CollSendExecutor::CalcTransportMemType(TransportMemType &inputType, TransportMemType &outputType)
 {
     if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
@@ -111,17 +84,17 @@ HcclResult CollSendExecutor::CalcResRequest(const OpParam& param, AlgResourceReq
     u64 scratchMemSize = 0U;
     u32 streamNum = 0U;
     u32 notifyNum = 0U;
-    bool needAivBuffer = false;
+    u64 aivBufferRequest = 0U;
     std::vector<LevelNSubCommTransport> opTransport {
         std::vector<LevelNSubCommTransport>(static_cast<u32>(COMM_LEVEL_RESERVED))
     };
 
     CHK_RET(CalcCommInfo(opTransport, param.dstRank));
 
-    CHK_RET(BuildResourceRequest(scratchMemSize, streamNum, notifyNum, needAivBuffer, opTransport, resourceRequest));
-    HCCL_INFO("streamNum[%u], notifyNum[%u], sctrachMemSize[%llu], needAivBuffer[%u]",
+    CHK_RET(BuildResourceRequest(scratchMemSize, streamNum, notifyNum, aivBufferRequest, opTransport, resourceRequest));
+    HCCL_INFO("streamNum[%u], notifyNum[%u], sctrachMemSize[%llu], aivBufferRequest[%llu]",
         resourceRequest.streamNum, resourceRequest.notifyNum, resourceRequest.scratchMemSize,
-        resourceRequest.needAivBuffer);
+        resourceRequest.aivBufferRequest);
     // 打印建链诉求
     PrintTransportRequest(resourceRequest);
     return HCCL_SUCCESS;

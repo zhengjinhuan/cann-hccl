@@ -36,7 +36,7 @@ public:
     virtual HcclResult CalcResRequest(const OpParam& param, AlgResourceRequest &resourceRequest) = 0;
     virtual HcclResult Orchestrate(OpParam& param, AlgResourceResponse& algRes) = 0;
     virtual HcclResult GetAivExecParam(const OpParam& param, AlgResourceResponse& algRes, AivSuperKernelArgs &args);
-    virtual HcclResult GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo);
+
     // AIV拷贝通信域信息到device上
     virtual HcclResult PrepareCommInfoToDevice(AlgResourceResponse& algResource);
 

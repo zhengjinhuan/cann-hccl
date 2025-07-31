@@ -9,7 +9,6 @@
  */
  
 #include "coll_reduce_scatter_mesh_aiv_for_910_93_executor.h"
-#include "alg_profiling.h"
 
 namespace hccl {
 CollReduceScatterMeshAivFor91093Executor::CollReduceScatterMeshAivFor91093Executor(const HcclDispatcher dispatcher,
@@ -18,6 +17,7 @@ CollReduceScatterMeshAivFor91093Executor::CollReduceScatterMeshAivFor91093Execut
 {
     DMAReduceFlag_ = false;
     desc_.isAivMode = true;
+    desc_.isAivCrossNode = true;
 }
  
 HcclResult CollReduceScatterMeshAivFor91093Executor::CalcStreamNum(u32& streamNum)
@@ -25,15 +25,6 @@ HcclResult CollReduceScatterMeshAivFor91093Executor::CalcStreamNum(u32& streamNu
     streamNum = 0; // AIV通信不需要申请从流
     HCCL_INFO("[CollReduceScatterMeshAivFor91093Executor][CalcStreamNum] tag[%s] streamNum[%u].",
         tag_.c_str(), streamNum);
-    return HCCL_SUCCESS;
-}
- 
-HcclResult CollReduceScatterMeshAivFor91093Executor::GetIfNeedAivBuffer(bool &needAivBuffer)
-{
-    // AIV通信需要AIV buffer
-    needAivBuffer = true;
-    HCCL_INFO("[CollReduceScatterMeshAivFor91093Executor][GetIfNeedAivBuffer]tag[%s] needAivBuffer is [%u].",
-        tag_.c_str(), needAivBuffer);
     return HCCL_SUCCESS;
 }
  
@@ -160,6 +151,8 @@ HcclResult CollReduceScatterMeshAivFor91093Executor::KernelRun(const OpParam &pa
 
     buffersIn[0] = execMem.inputMem.ptr();
     buffersOut[0] = execMem.outputMem.ptr();
+    constexpr u32 BUFFER_IDX_ONE = 1;
+    buffersOut[BUFFER_IDX_ONE] = algResResp_->aivCommInfoMem.ptr(); // 通信域信息
 
     bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
 
@@ -168,6 +161,7 @@ HcclResult CollReduceScatterMeshAivFor91093Executor::KernelRun(const OpParam &pa
             param.DataDes.dataType, param.reduceType, 0, isOpbase
     };
     AivTopoArgs topoArgs { localRank, localRankSize, MAX_RANK_SIZE, 0, topoAttr_.serverNum, topoAttr_.deviceType };
+    topoArgs.identify = algoAttr_.identifier;
     blockDim_ = CalBlockDim(localRankSize, opArgs.count * sizeof(opArgs.dataType));
     AivResourceArgs resourceArgs {
         param.tag, param.stream.ptr(), buffersIn, buffersOut, execMem.inputMem.size(), blockDim_, param.aivTag
@@ -175,23 +169,11 @@ HcclResult CollReduceScatterMeshAivFor91093Executor::KernelRun(const OpParam &pa
     AivAlgArgs algArgs {};
     struct AivProfilingInfo aivProfilingInfo;
     aivProfilingInfo.counter = opCounter_;
-    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE){
-        HCCL_PROFILER_ADD_TAG(param.tag, algoAttr_.identifier, workflowMode_);
-        HCCL_PROFILER_ADD_STREAM_BY_STREAMID(param.stream.id(), param.tag, 0, algType_);
-    }
-
     if (aivClearEnable_) {
         ClearAivSyncBuf(buffersOut, param.stream.ptr(), topoArgs);
     }
 
     HcclResult ret = ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo);
-
-    TaskAivProfilerWrap(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo);
-
-    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE){ 
-        HCCL_PROFILER_DEL_STREAM_BY_STREAMID(param.stream.id());
-        HCCL_PROFILER_DEL_TAG(param.tag);
-    }
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollReduceScatterMeshAivFor91093Executor][KernelRun]reducescatter aiv failed, return[%d]", ret),
         ret);

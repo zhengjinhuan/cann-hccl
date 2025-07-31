@@ -517,7 +517,7 @@ HcclResult AllReduceOperator::SelectAlgfor91093(const OpParam& param, std::strin
     u64 dataSizePerRank = dataSize / deviceNumPerAggregation_;
     bool isOpbase = workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE;
     bool isAivMode = topoMatcher_->GetAivModeConfig() && IsSupportAIVReduce(param.DataDes.dataType, param.reduceType) &&
-                     serverNum_ == 1 && ((isOpbase && dataSizePerRank <= AIV_ALL_REDUCE_A3_ENTRY_SIZE) || !isOpbase);
+                     serverNum_ == 1 && ((isOpbase && dataSizePerRank <= AIV_ALL_REDUCE_A3_ENTRY_SIZE) || !isOpbase) && topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_DISABLE;
     if (isAivMode) {
         HCCL_INFO("[SelectAlgfor91093] dataSize[%llu], dataSizePerRank[%llu], deviceNumPerAggregation[%u]",
             dataSize, dataSizePerRank, deviceNumPerAggregation_);

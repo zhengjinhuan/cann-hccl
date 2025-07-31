@@ -124,6 +124,23 @@ bool FullmeshPairwiseSatisfyHighPerfAlltoallMeshCondition(DevType deviceType, u3
     return (isDevice91093 && twoLevelIntraUseMesh && rankSizeSupport && isHCCS);
 }
 
+bool IsConfigAHCAlgo()
+{
+    const std::set<HcclCMDType> hcclSupportAHCOpSet = {
+        HcclCMDType::HCCL_CMD_ALLREDUCE, HcclCMDType::HCCL_CMD_REDUCE_SCATTER, HcclCMDType::HCCL_CMD_ALLGATHER
+    };
+ 
+    for (const auto& opType : hcclSupportAHCOpSet) {
+        bool isConfigAHC =
+            (GetExternalInputHcclAlgoConfig(opType)[HCCL_ALGO_LEVEL_1] == HcclAlgoType::HCCL_ALGO_TYPE_AHC ||
+            GetExternalInputHcclAlgoConfig(opType)[HCCL_ALGO_LEVEL_1] == HcclAlgoType::HCCL_ALGO_TYPE_AHC_BROKE);
+        if (isConfigAHC) {
+            return true;
+        }
+    }
+    return false;
+}
+
 template<typename keyType>
 std::string GetAlgoString(const std::map<keyType, std::string>& levelMap, keyType key) {
     auto iter = levelMap.find(key);

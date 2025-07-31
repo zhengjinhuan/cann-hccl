@@ -445,6 +445,7 @@ HcclResult HcclCommunicatorAttrs::SetSuperPodInfo(const std::vector<RankInfo_t> 
         superPodToServerNum[rankInfo.superPodId].insert(rankInfo.serverIdx);
     }
     superPodNum_ = superPodToServerNum.size();
+    std::vector<u32> superPodServerNumVec;
     u32 preServerNum = superPodToServerNum.begin()->second.size();
     u32 curServerNum = preServerNum;
     for (auto superPodItem: superPodToServerNum) {
@@ -452,10 +453,21 @@ HcclResult HcclCommunicatorAttrs::SetSuperPodInfo(const std::vector<RankInfo_t> 
         if (curServerNum != preServerNum) {
             multiSuperPodDiffServerNumMode_ = true;
         }
+        superPodServerNumVec.push_back(curServerNum);
         HCCL_INFO("[Set][SuperPodInfo]SuperPod[%s] contains [%d]servers", superPodItem.first.c_str(), superPodItem.second.size());
     }
     HCCL_RUN_INFO("[Set][SuperPodInfo]different surperPod contains different numbers of servers:[%d]",
         multiSuperPodDiffServerNumMode_);
+
+    // 计算最大公约数
+    if (!IsConfigAHCAlgo() && !multiModuleDiffDeviceNumMode_ && multiSuperPodDiffServerNumMode_) {
+        gcdServerNumPerSuperPod_ = CalGCD(superPodServerNumVec);
+        multiSuperPodDiffServerNumMode_ = false; // 取公约数不存在server数不一致场景
+        superPodNum_ = serverNum_ / gcdServerNumPerSuperPod_;
+        HCCL_RUN_INFO("[Set][SuperPodInfo] gcdServerNumPerSuperPod[%u] original superPodNum[%u] converted superPodNum[%u]",
+            gcdServerNumPerSuperPod_, superPodToServerNum.size(), superPodNum_);
+    }
+
     if (isDiffDeviceType_) {
         multiSuperPodDiffServerNumMode_ = false;
         HCCL_RUN_INFO("mix mode, set multiSuperPodDiffServerNumMode to false");
@@ -699,8 +711,20 @@ HcclResult HcclCommunicatorAttrs::SetRankInfoList(const RankTable_t &rankTable)
             rankInfo.hostPort = orgRankInfo.hostPort;
             rankInfo.localRank = orgRankInfo.localRank;
             rankInfo.superDeviceId = orgRankInfo.superDeviceId;
-            rankInfo.superPodId = orgRankInfo.superPodId;
-            rankInfo.superPodIdx = orgRankInfo.superPodIdx;
+            if (gcdServerNumPerSuperPod_ > 0) {
+                u32 gcdSuperPodIdx = rankInfo.serverIdx / gcdServerNumPerSuperPod_;
+                rankInfo.superPodId = orgRankInfo.superPodId + "_" + std::to_string(gcdSuperPodIdx);
+                rankInfo.superPodIdx = gcdSuperPodIdx;
+                if (userRank_ == rankInfo.userRank) {
+                    HCCL_RUN_INFO("[SetRankInfoList] userRank[%u] serverId[%s] serverIdx[%u] original superPodId[%s] "
+                        "superPodIdx[%u] converted superPodId[%s] superPodIdx[%u]",
+                        userRank_, rankInfo.serverId.c_str(), rankInfo.serverIdx, orgRankInfo.superPodId.c_str(),
+                        orgRankInfo.superPodIdx, rankInfo.superPodId.c_str(), rankInfo.superPodIdx);
+                }
+            } else {
+                rankInfo.superPodId = orgRankInfo.superPodId;
+                rankInfo.superPodIdx = orgRankInfo.superPodIdx;
+            }
             CHK_RET(GetNicInfo(rankTable.nicDeploy, index, iter->second, rankInfo));
             rankInfo.nicIdx.assign(nicList_.begin(), nicList_.end());
             rankInfoList_.push_back(rankInfo);

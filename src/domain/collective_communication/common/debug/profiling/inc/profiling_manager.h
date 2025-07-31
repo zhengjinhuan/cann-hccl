@@ -204,6 +204,7 @@ public:
     {
         // profconfig同步到platform
         SetProfConfig(profconfig);
+        ReportStoragedTaskApi();
         isHostApiSubscribe_ = HCCL_E_NOT_SUPPORT;
         isHostHcclOpSubscribe_ = HCCL_E_NOT_SUPPORT;
         isTaskApiSubscribe_ = HCCL_E_NOT_SUPPORT;

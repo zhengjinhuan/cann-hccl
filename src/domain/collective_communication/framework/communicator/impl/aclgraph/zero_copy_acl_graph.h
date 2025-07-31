@@ -40,6 +40,6 @@ private:
     std::set<HcclCMDType> algoSet_;
     bool retryEnable_;
 };
-#endif  // end of HCCD CCL_KERNEL
+#endif  // end of HCCD CCL_KERNEL_AICPU
 }  // namespace hccl
 #endif  // end of ZERO_COPY_ACL_GRAPH_H

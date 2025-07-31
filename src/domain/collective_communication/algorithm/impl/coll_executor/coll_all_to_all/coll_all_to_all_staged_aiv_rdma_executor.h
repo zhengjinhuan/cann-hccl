@@ -29,7 +29,6 @@ private:
         std::vector<LevelNSubCommTransport>& opTransport) override;
     HcclResult CalcStreamNum(u32& streamNum) override;
     HcclResult CalcScratchMemSize(u64& scratchMemSize) override;
-    HcclResult GetIfNeedAivBuffer(bool &needAivBuffer) override;
     HcclResult CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport) override;
     HcclResult KernelRun(const OpParam &param, ExecMem &execMem) override;
 

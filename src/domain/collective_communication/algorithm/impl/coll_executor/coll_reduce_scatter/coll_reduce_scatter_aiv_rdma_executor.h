@@ -26,7 +26,6 @@ private:
     /* *************** 资源计算 *************** */
     void ParseParam(const OpParam& param) override;
     HcclResult CalcScratchMemSize(u64& scratchMemSize) override;
-    HcclResult GetIfNeedAivBuffer(bool &needAivBuffer) override;
     HcclResult CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport) override;
     HcclResult CalcLevel0CommInfo(TransportMemType inputType,
         TransportMemType outputType,

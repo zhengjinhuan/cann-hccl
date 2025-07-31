@@ -207,39 +207,5 @@ HcclResult ScatterNB::Rx(const LINK &link, const std::vector<Slice> &rxSlices)
     CHK_RET(link->RxAsync(rxMems, stream_));
     return HCCL_SUCCESS;
 }
-
-HcclResult ScatterNB::GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                                     const std::vector<LINK> &links, AdjInfo& nslbAdjInfo)
-{
-    if (rankSize == 1) {
-        return HCCL_SUCCESS;
-    }
-    if (links.size() < rankSize) {
-        return HCCL_SUCCESS;
-    }
-    u32 nSteps  = 0;
-    for(u32 temp = rankSize - 1; temp != 0; temp >>= 1, ++nSteps){}
-
-    u32 deltaRoot = (rank + rankSize - root_) % rankSize;
-    for (u32 step = 0; step < nSteps; step++) {
-        if (deltaRoot >= u32(1 << step)) {
-            continue;
-        }
-        if (step != nSteps - 1 || deltaRoot < (rankSize - (1 << step))) {
-            u32 deltaRank = 1 << step;
-            u32 sendTo =(rank + deltaRank) % rankSize;
-            LINK linkRight = links[sendTo];
-            CHK_SMART_PTR_NULL(linkRight);
-
-            NslbDpAdjInfo adjInfoStep = {0};
-            adjInfoStep.dstLocalRankId = linkRight->GetRemoteRank();
-            adjInfoStep.phaseId = step + 1;
-            adjInfoStep.rev = 0;
-            nslbAdjInfo.nsAdjInfo.push_back(adjInfoStep);
-        }
-    }
-    nslbAdjInfo.dstRankNum = nslbAdjInfo.nsAdjInfo.size();
-    return HCCL_SUCCESS;
-}
 REGISTER_TEMPLATE(TemplateType::TEMPLATE_SCATTER_NB, ScatterNB);
 }  // namespace hccl

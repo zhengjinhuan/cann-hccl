@@ -125,6 +125,10 @@ HcclResult AllGatherNHR::RdmaTxRx(const LINK &linkLeft, const LINK &linkRight, I
     CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[AllGatherNHR][RunAllGather] PostFinAck failed"), ret);
     ret = linkRight->WaitFinAck(stream_);
     CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[AllGatherNHR][RunAllGather] WaitFinAck failed"), ret);
+
+    if (barrierSwitchOn_) {
+        CHK_RET(ExecuteBarrier(linkLeft, linkRight));
+    }
     return HCCL_SUCCESS;
 }
 
@@ -247,34 +251,6 @@ HcclResult AllGatherNHR::GetStepInfo(u32 step, u32 nSteps, u32 rank, u32 rankSiz
         txSliceIdx = (txSliceIdx + rankSize - deltaSliceIndex) % rankSize;
         rxSliceIdx = (rxSliceIdx + rankSize - deltaSliceIndex) % rankSize;
     }
-    return HCCL_SUCCESS;
-}
-
-HcclResult AllGatherNHR::GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                                        const std::vector<LINK> &links, AdjInfo& nslbAdjInfo)
-{
-    if (rankSize == 1) {
-        return HCCL_SUCCESS;
-    }
-    if (links.size() < rankSize) {
-        return HCCL_SUCCESS;
-    }
-    u32 nSteps  = 0;
-    for(u32 temp = rankSize - 1; temp != 0; temp >>= 1, ++nSteps){}
-
-    for (u32 step = 0; step < nSteps; step++) {
-        u32 deltaRank = 1 << (nSteps - 1 - step);
-        u32 sendTo =(rank + deltaRank) % rankSize;
-        LINK linkRight = links[sendTo];
-        CHK_SMART_PTR_NULL(linkRight);
-
-        NslbDpAdjInfo adjInfoStep = {0};
-        adjInfoStep.dstLocalRankId = linkRight->GetRemoteRank();
-        adjInfoStep.phaseId = step + 1;
-        adjInfoStep.rev = 0;
-        nslbAdjInfo.nsAdjInfo.push_back(adjInfoStep);
-    }
-    nslbAdjInfo.dstRankNum = nSteps;
     return HCCL_SUCCESS;
 }
 REGISTER_TEMPLATE(TemplateType::TEMPLATE_ALL_GATHER_NHR, AllGatherNHR);

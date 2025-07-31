@@ -51,6 +51,8 @@ int32_t ProcessTaskAbortHandleCallback(uint32_t deviceLogicId, rtTaskAbortStage_
                     HCCL_ERROR("[NsRecovery][suspend] NsRecovery suspend timeOut"),
                     static_cast<int>(TaskAbortResult::TaskAbort_TimeOut));
             }
+            g_isRdmaError = false;
+            HCCL_INFO("ProcessTaskAbortHandleCallback set g_isRdmaError false");
         } else if (stage == 1) {
              for (int i =0; i < commVector.size(); i++) {
                 std::chrono::steady_clock::time_point startTime = std::chrono::steady_clock::now();
@@ -93,6 +95,8 @@ int32_t ProcessTaskAbortHandleCallback(uint32_t deviceLogicId, rtTaskAbortStage_
                 }
                 HCCL_DEBUG("[NsRecovery]finish suspend success");
             }
+            g_isRdmaError = false;
+            HCCL_INFO("ProcessTaskAbortHandleCallback set g_isRdmaError false");
         } else if (stage == 1) {
             for (int i =0; i < commVector.size(); i++) {
                 ret = commVector[i]->StopExec();

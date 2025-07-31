@@ -29,7 +29,7 @@ constexpr char ENV_EMPTY_STRING[] = "EmptyString";
 constexpr char HCCL_AUTO_PORT_CONFIG[] = "auto"; // 端口范围配置为auto时，由OS分配浮动监听端口
 constexpr u32 MAX_PORT_NUMBER = 65535; // 合法端口号的上限
 constexpr u32 HCCL_SOCKET_PORT_RANGE_AUTO = 0; // 需要保留的
-const std::string CLUSTER_HEART_CONFIG = "cluster_heart:";
+const std::string CLUSTER_HEART_CONFIG = "cluster_heartbeat:";
 const std::string STUCK_DETECTION_CONFIG = "stuck_detection:";
 const std::string CONNECTION_FAULT_DETCTION_TIME = "connection_fault_detction_time:";
 constexpr static const s32 HCCL_MAX_LINK_TIME_OUT_S  = (120 * 60); // HCCL 最大探测超时时间设置为120*60s
@@ -96,6 +96,12 @@ s32& GetExternalInputDfsConnectionFaultDetctionTime()
     return g_envConfig.dfsConnectionFaultDetctionTime;
 }
 
+HcclResult ResetEnvConfigInitState()
+{
+    g_envConfig.SetDefaultParams();
+    return HCCL_SUCCESS;
+}
+
 HcclResult InitEnvParam()
 {
     HcclResult ret = ParseHostSocketPortRange();
@@ -139,6 +145,15 @@ HcclResult InitEnvParam()
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[InitEnvParam]errNo[0x%016llx] In init environtment param, parse "
         "HCCL_DEBUG_CONFIG failed. errorno[%d]", HCCL_ERROR_CODE(ret), ret), ret);
+
+    // 解析算法配置
+    ret = ParseHcclAlgo();
+    RPT_ENV_ERR(ret != HCCL_SUCCESS, "EI0001", std::vector<std::string>({"env", "tips"}),
+        std::vector<std::string>({"HCCL_ALGO",
+            "expect: level0:NA;level1:<algo> or <op0>=level0:NA;level1:<algo0>/<op1>=level0:NA;level1:<algo1>"}));
+    CHK_PRT_RET(ret != HCCL_SUCCESS,
+        HCCL_ERROR("[Init][EnvVarParam]errNo[0x%016llx] In init env variable param, parse "
+            "hccl algorithm config failed. errorno[%d]", HCCL_ERROR_CODE(ret), ret), ret);
     return HCCL_SUCCESS;
 }
 
@@ -494,7 +509,7 @@ HcclResult ParseDFSConfig()
     } else if (heartbeatSwitch == "on") {
         g_envConfig.enableClusterHeartBeat = true;
     } else {
-        HCCL_RUN_WARNING("[ParseDFSConfig] HCCL_DFS_CONFIG-cluster_heart was configed to [%s], please configed to"\
+        HCCL_RUN_WARNING("[ParseDFSConfig] HCCL_DFS_CONFIG-cluster_heartebat was configed to [%s], please configed to"\
             "'on' or 'off'", heartbeatSwitch.c_str());
     }
 
@@ -540,6 +555,49 @@ HcclResult ParseDFSConfig()
     return HCCL_SUCCESS;
 }
 
+HcclResult GetKeyWordPath(const std::string &cannEnvStr, const std::string &keyStr, std::string &cannPath)
+{
+    std::string tempPath;   // 存放临时路径
+    // 查找cann安装路径
+    for (u32 i = 0; i < cannEnvStr.length(); ++i) {
+        // 环境变量中存放的每段路径之间以':'隔开
+        if (cannEnvStr[i] != ':') {
+            tempPath += cannEnvStr[i];
+        }
+
+        if (cannEnvStr[i] == ':' || i == cannEnvStr.length() - 1) {
+            size_t found = tempPath.find(keyStr);
+            if (found == std::string::npos) {
+                tempPath.clear();
+                continue;
+            }
+            if (tempPath.length() <= found + keyStr.length() || tempPath[found + keyStr.length()] == '/') {
+                cannPath = tempPath.substr(0, found + keyStr.length());
+                break;
+            }
+            tempPath.clear();
+        }
+    }
+    if (cannPath.empty()) {
+        return HCCL_E_NOT_FOUND;
+    }
+    return HCCL_SUCCESS;
+}
+
+HcclResult ParseLibraryPath(std::string &cannPath)
+{
+    char* mmSysGetEnvValue = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_LD_LIBRARY_PATH, mmSysGetEnvValue);
+    std::string getPath = (mmSysGetEnvValue != nullptr) ? mmSysGetEnvValue : "EmptyString";
+    if (getPath == "EmptyString") {
+        HCCL_ERROR("[ParseLibraryPath]ENV:LD_LIBRARY_PATH is not set");
+        return HCCL_E_PARA;
+    } else {
+        cannPath = getPath;
+    }
+    return HCCL_SUCCESS;
+}
+
 const bool& GetExternalInputHcclHeartBeatEnable()
 {
     return g_envConfig.enableClusterHeartBeat;
@@ -548,4 +606,42 @@ const bool& GetExternalInputHcclHeartBeatEnable()
 const bool& GetExternalInputStuckDetect()
 {
     return g_envConfig.opCounterEnable;
+}
+
+HcclResult SetHcclAlgoConfig(const std::string &hcclAlgo)
+{
+#ifndef CCL_KERNEL_AICPU
+    std::string algoConfig = hcclAlgo;
+    algoConfig.erase(std::remove(algoConfig.begin(), algoConfig.end(), ' '), algoConfig.end());
+    if (algoConfig.empty()) {
+        HCCL_RUN_INFO("hccl algo config is empty, HCCL use built-in algo selection.");
+        return HCCL_SUCCESS;
+    }
+    std::vector<std::string> algoPerOptype;
+    CHK_RET(SplitHcclOpType(algoConfig, algoPerOptype));
+    bool anyCommonConfig = false;
+    bool anySpecificConfig = false;
+    CHK_RET(CheckAlgoConfigValid(algoPerOptype, anyCommonConfig, anySpecificConfig));
+    if (anyCommonConfig) {
+        CHK_RET(SetCommonAlgType(algoPerOptype));
+    } else {
+        g_envConfig.specificAlgoMode = anySpecificConfig;
+        CHK_RET(SetSpecificAlgType(algoPerOptype));
+    }
+#endif
+    return HCCL_SUCCESS;
+}
+
+HcclResult ParseHcclAlgo()
+{
+    char* mmSysGetEnvValue = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_HCCL_ALGO, mmSysGetEnvValue);
+    std::string hcclAlgo = (mmSysGetEnvValue != nullptr) ? mmSysGetEnvValue : "EmptyString";
+    if (hcclAlgo != "EmptyString") {
+        CHK_RET(SetHcclAlgoConfig(hcclAlgo));
+        HCCL_RUN_INFO("HCCL_ALGO set by environment to [%s]", hcclAlgo.c_str());
+    } else {
+        HCCL_RUN_INFO("HCCL_ALGO is not set");
+    }
+    return HCCL_SUCCESS;
 }

@@ -38,8 +38,7 @@ public:
                        u64 reduceAttrBitMap) override;
 
     HcclResult RunAsync() override;
-    HcclResult GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                              const std::vector<LINK> &links, AdjInfo& nslbAdjInfo) override;
+
 protected:
 
 private:

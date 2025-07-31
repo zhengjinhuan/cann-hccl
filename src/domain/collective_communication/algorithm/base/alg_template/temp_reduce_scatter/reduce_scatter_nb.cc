@@ -194,7 +194,7 @@ HcclResult ReduceScatterNB::RunReduceScatterNB(const u32 rank, const u32 rankSiz
                 HCCL_ERROR("[Run][ReduceScatterNB]rank[%u] step[%u] blocknum[%u] rx wait done failed", rank, step,
                 nSlices),
                 ret);
-            ret = linkLeft->IsSpInlineReduce() ? linkLeft->TxDataSignal(stream_) : linkLeft->PostFinAck(stream_);
+            ret = linkLeft->PostFinAck(stream_);
             CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Run][ReduceScatter]PostFinAck failed"), ret);
         }
         if (txCount > 0) {
@@ -203,8 +203,13 @@ HcclResult ReduceScatterNB::RunReduceScatterNB(const u32 rank, const u32 rankSiz
                 HCCL_ERROR("[Run][ReduceScatterNB]rank[%u] step[%u] blocknum[%u] tx wait done failed", rank, step,
                 nSlices),
                 ret);
-            ret = linkRight->IsSpInlineReduce() ? linkRight->RxDataSignal(stream_) : linkRight->WaitFinAck(stream_);
+            ret = linkRight->WaitFinAck(stream_);
             CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Run][ReduceScatter]WaitFinAck failed"), ret);
+        }
+
+        if (linkRight->IsSpInlineReduce() || linkLeft->IsSpInlineReduce()) {
+            // SDMA场景同步
+            CHK_RET(ExecuteBarrier(linkLeft, linkRight));
         }
     }
     return HCCL_SUCCESS;
@@ -324,32 +329,6 @@ HcclResult ReduceScatterNB::RunSourceReducer(const LINK &link, const std::vector
     CHK_RET(senderInfo_->run(link, txMems, stream_));
     return HCCL_SUCCESS;
 }
-HcclResult ReduceScatterNB::GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                                       const std::vector<LINK> &links, AdjInfo& nslbAdjInfo)
-{
-    if (rankSize == 1) {
-        return HCCL_SUCCESS;
-    }
-    if (links.size() < rankSize) {
-        return HCCL_SUCCESS;
-    }
-    u32 nSteps  = 0;
-    for(u32 temp = rankSize - 1; temp != 0; temp >>= 1, ++nSteps){}
 
-    for (u32 step = 0; step < nSteps; step++) {
-        u32 deltaRank = 1 << step;
-        u32 sendTo =(rank + deltaRank) % rankSize;
-        LINK linkRight = links[sendTo];
-        CHK_SMART_PTR_NULL(linkRight);
-
-        NslbDpAdjInfo adjInfoStep = {0};
-        adjInfoStep.dstLocalRankId = linkRight->GetRemoteRank();
-        adjInfoStep.phaseId = step + 1;
-        adjInfoStep.rev = 0;
-        nslbAdjInfo.nsAdjInfo.push_back(adjInfoStep);
-    }
-    nslbAdjInfo.dstRankNum = nSteps;
-    return HCCL_SUCCESS;
-}
 REGISTER_TEMPLATE(TemplateType::TEMPLATE_REDUCESCATTER_NB, ReduceScatterNB);
 }   // ~~ namespace hccl
