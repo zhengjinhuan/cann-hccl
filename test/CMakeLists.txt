@@ -418,6 +418,7 @@ set(src_list_alg
     ${HCCL_OPEN_CODE_ALGORITHM}/impl/operator/registry/coll_alg_op_registry.cc
     ${HCCL_OPEN_CODE_ALGORITHM}/impl/operator/coll_alg_operator.cc
     ${HCCL_OPEN_CODE_ALGORITHM}/impl/operator/all_reduce_operator.cc
+    ${HCCL_OPEN_CODE_ALGORITHM}/impl/operator/custom_all_reduce_operator.cc
     ${HCCL_OPEN_CODE_ALGORITHM}/impl/operator/all_gather_operator.cc
     ${HCCL_OPEN_CODE_ALGORITHM}/impl/operator/all_gather_v_operator.cc
     ${HCCL_OPEN_CODE_ALGORITHM}/impl/operator/reduce_scatter_operator.cc
@@ -477,8 +478,7 @@ target_compile_options(hccl_alg_test PRIVATE
     -fno-strict-aliasing
     -pipe
     -std=c++14
-    -Os
-    -O2
+    -O0 -g
     -fstack-protector-all
     $<$<STREQUAL:${ENABLE_ASAN},true>:-fsanitize=address -fsanitize-recover=address,all -fno-omit-frame-pointer -g>
 )
@@ -521,9 +521,10 @@ add_custom_target(hccl_alg_test_lib
     COMMAND cd ${CMAKE_INSTALL_PREFIX}/hccl_lib
 )
 
-add_custom_command(TARGET hccl_alg_test POST_BUILD
-    COMMAND ${CMAKE_STRIP} $<TARGET_FILE:hccl_alg_test>
-)
+# 禁用 strip
+# add_custom_command(TARGET hccl_alg_test POST_BUILD
+#     COMMAND ${CMAKE_STRIP} $<TARGET_FILE:hccl_alg_test>
+# )
 
 install(TARGETS hccl_alg_test
     LIBRARY DESTINATION lib OPTIONAL
