@@ -1270,10 +1270,14 @@ HcclCommState hcclComm::GetState()
     return HcclCommState::IDLE;
 }
 
-HcclResult hcclComm::AllocComResourceByTiling(const std::string &algConfig, void *param)
+HcclResult hcclComm::AllocComResourceByTiling(const std::string &algConfig,
+    const std::string &tag, uint32_t opType, uint32_t reduceType, rtStream_t stream)
 {
-    HCCL_INFO("HCCL_KEY_INFO: AllocComResourceByTiling algConfig[%s].", algConfig.c_str());
-    return communicator_->AllocComResourceByTiling(algConfig, param);
+    /* 增加输出日志关键字 */
+    HCCL_INFO("HCCL_KEY_INFO: AllocComResourceByTiling algConfig[%s], tag[%s], opType[%u], reduceType[%u]",
+        algConfig.c_str(), tag.c_str(), opType, reduceType);
+
+    return communicator_->AllocComResourceByTiling(algConfig, tag, opType, reduceType, stream);
 }
 
 HcclResult hcclComm::CreateCommResource(const std::string &tag, rtStream_t aiCpuStream, bool isOpbaseMode,
@@ -1465,11 +1469,4 @@ HcclResult hcclComm::SwitchNic(uint32_t nRanks, uint32_t *ranks, bool *useBackup
     CHK_RET(communicator_->SwitchNic(nRanks, ranks, useBackup));
     return HCCL_SUCCESS;
 }
-HcclResult hcclComm::InitHccp()
-{
-    /* 增加输出日志关键字 */
-    HCCL_INFO("NslbDp try to init hccp ");
-    return communicator_->InitHccp();
-}
-
 }  // namespace hccl

@@ -254,9 +254,6 @@ HcclResult CollRunAlltoAllVStaged::PrepareAlltoAllVStaged1(DeviceMem &sendBuf, D
             if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB) {
                 CHK_RET(ActiveSlaveStreams(AlltoAllVParam_.stream));
             }
-            // 添加从流profiling, 用于维护planID
-            CHK_RET(AddSubStreamToProfiling());
-
             if (GetExternalInputHcclEnableFfts() || algResResp_->slaveStreams.size() == 0) {
                 alltoallLevel0 = AlgTemplateRegistry::Instance().GetAlgTemplate(
                     TemplateType::TEMPLATE_ALL_2_ALL_V_STAGED_MESH, dispatcher_);
@@ -403,8 +400,6 @@ HcclResult CollRunAlltoAllVStaged::KernelRun(const OpParam &param, ExecMem &exec
         if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB) {
             CHK_RET(ActiveSlaveStreams(param.stream));
         }
-        // 添加从流profiling, 用于维护planID
-        CHK_RET(AddSubStreamToProfiling());
         std::unique_ptr<AlgTemplateBase> alltoallReadOnly = AlgTemplateRegistry::Instance().GetAlgTemplate(
             TemplateType::TEMPLATE_ALL_2_ALL_V_MESH_READ_ONLY, dispatcher_);
         // FFTS 与 STARS 场景 合并逻辑

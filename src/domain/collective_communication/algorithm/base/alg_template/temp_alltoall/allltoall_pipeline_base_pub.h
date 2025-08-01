@@ -39,8 +39,6 @@ public:
         HcclWorkflowMode workMode = HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) override;
 
     HcclResult RunAsync() override;
-    HcclResult GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                              const std::vector<LINK> &links, AdjInfo& nslbAdjInfo) override;
 
 protected:
     virtual HcclResult DeviceMemMapping() = 0;

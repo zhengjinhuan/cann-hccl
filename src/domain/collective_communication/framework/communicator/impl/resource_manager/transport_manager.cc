@@ -15,7 +15,6 @@
 #include "rank_consistentcy_checker.h"
 #include "env_config.h"
 #include "detect_connect_anomalies.h"
-#include "../../nslbdp/hccl_nslbdp.h"
 
 namespace hccl {
 
@@ -391,8 +390,8 @@ HcclResult TransportManager::Alloc(const std::string &tag, const TransportIOMem 
 
                     std::vector<std::shared_ptr<HcclSocket> > connectSockets;
                     bool isInterRdma;
-                    HCCL_DEBUG("[%s]: remoteUserRank[%u], userRank[%u], isUsedRdma[%u]", __func__,
-                        transportRequest.remoteUserRank, userRank_, transportRequest.isUsedRdma);
+                    HCCL_DEBUG("[%s]: remoteUserRank[%u], userRank[%u], isUsedRdma[%u], tag[%s]", __func__,
+                        transportRequest.remoteUserRank, userRank_, transportRequest.isUsedRdma, tag.c_str());
                     bool chooseBackup = transportRequest.isUsedRdma ? isBackup : false;
                     HcclResult ret = CreateDestSockets(tag, transportRequest.remoteUserRank, singleSubCommTransport.taskNum,
                         connectSockets, isInterRdma, transportRequest.isUsedRdma, chooseBackup, subCommIndex,
@@ -741,8 +740,8 @@ HcclResult TransportManager::CreateDestSockets(const std::string &tag, RankId re
                 if (ret == HCCL_E_DRV) {
                     RankInfo loaclRankInfo = rankInfoList_[userRank_];
                     RankInfo remoteRankInfo  = rankInfoList_[remoteRank];
-                    NicType nicType  = NicType::VNIC_TYPE;
-                    DetectConnectionAnomalies::GetInstance(deviceLogicId_).AddIpQueue(loaclRankInfo, remoteRankInfo, nicType);
+                    DetectConnectionAnomalies::GetInstance(deviceLogicId_).AddIpQueue(loaclRankInfo, remoteRankInfo,
+                        NicType::VNIC_TYPE, deviceLogicId_);
                 }
                 CHK_PRT_RET(true,
                     HCCL_ERROR("[Create][DestSockets]Wait Enable P2P Failed, src devicePhyId[%d], dst devicePhyId[%d], ret[%u]",
@@ -822,7 +821,8 @@ HcclResult TransportManager::CreateLink(const std::string &tag, const ErrContext
         }
 
         NicType nicType = sockets[0]->GetSocketType();
-        DetectConnectionAnomalies::GetInstance(deviceLogicId_).AddIpQueue(loaclRankInfo, remoteRankInfo, nicType);
+        DetectConnectionAnomalies::GetInstance(deviceLogicId_).AddIpQueue(loaclRankInfo, remoteRankInfo, nicType,
+            deviceLogicId_);
   
         const std::string  CREATE_LINK_ERR = "[Create][DestLink]Create Dest error! createLink para:rank[" +
             std::to_string(userRank_) + "]-localUserrank[" + std::to_string(rankInfoList_[userRank_].worldRank) +
@@ -858,11 +858,6 @@ HcclResult TransportManager::SetMachinePara(const std::string &tag, MachineType 
     RankInfo &loaclRank, RankInfo &remoteRank, TransportLinkType linkType)
 {
     machinePara.notifyNum = notifyNum;
-
-    std::shared_ptr<hccl::hcclNslbDp> pNslbDp;
-    u32 udpSport = hcclNslbDp::GetInstance().Getl4SPortId();
-    HCCL_INFO("NslbDp-SetMachinePara  udpSport[%u]", udpSport);
-
     machinePara.linkMode = linkMode;
     machinePara.machineType = machineType;
     machinePara.serverId = serverId;
@@ -935,7 +930,7 @@ HcclResult TransportManager::SetMachinePara(const std::string &tag, MachineType 
         HCCL_DEBUG("[%s]isBackup[%d], machinePara.deviceLogicId[%d].", __func__, isBackup, machinePara.deviceLogicId);
     }
     
-    machinePara.srcPorts = std::vector<u32>(1, udpSport); /* 默认填充一个元素，0代表默认不配置 */
+    machinePara.srcPorts = std::vector<u32>(1, 0); /* 默认填充一个元素，0代表默认不配置 */
     machinePara.isAicpuModeEn = isAicpuModeEn;
     if (linkType == TransportLinkType::RESERVED) {
         // 非910_93 2die sio与hccs并发场景，specifyLink设置为RESERVED_LINK_TYPE，平台层将按实际链路类型建链

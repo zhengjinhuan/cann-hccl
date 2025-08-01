@@ -133,8 +133,6 @@ public:
                                           const SubCommInfo &commInfo,
                                           const std::vector<std::vector<Slice> > &multRingsSliceZero,
                                           const std::string &tag);
-    HcclResult GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo) override;
-
 protected:
     HcclResult GetSubStreamInfoOnOneRing(const u32 ringIndex,
                                          std::vector<Stream>                       &subStreamsInOneRing,

@@ -73,8 +73,8 @@ HcclResult TopoInfoExchangeBase::RecvClusterInfoMsg(std::shared_ptr<HcclSocket> 
     HcclResult ret = socket->Recv(reinterpret_cast<char *>(&msgLen), sizeof(msgLen));
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[Recv][ClusterInfoMsg]receive msg length from fdhandle failed, ret[%d]", ret), HCCL_E_INTERNAL);
-    CHK_PRT_RET(((msgLen == 0) || (msgLen > recvBufferLimit)), HCCL_ERROR("[Recv][ClusterInfoMsg]receive msg length "\
-        "from fdhandle failed, msg length is beyond [1 ~ %u].", recvBufferLimit), HCCL_E_INTERNAL);
+    CHK_PRT_RET(((msgLen == 0) || (msgLen > recvBufferLimit)), HCCL_ERROR("[Recv][ClusterInfoMsg]receive msg "\
+        "length[%u] from fdhandle failed, msg length is beyond [1 ~ %u].", msgLen, recvBufferLimit), HCCL_E_INTERNAL);
 
     u32 recvBufferLen = msgLen + 1;
     HostMem recvMsg = HostMem::alloc(recvBufferLen);

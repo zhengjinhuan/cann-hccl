@@ -96,7 +96,6 @@ HcclResult CollReduceScatterMeshOpbasePipelineExecutor::RunLoop(OpParam &param, 
 
         curOffset += curSize;
     }
-
     return HCCL_SUCCESS;
 }
 
@@ -168,29 +167,6 @@ bool CollReduceScatterMeshOpbasePipelineExecutor::IsHugeData(const u64 curSize, 
 {
     bool hugeData = curSize > RDMA_SEND_MAX_SIZE || curSize > SDMA_SEND_MAX_SIZE;
     return hugeData;
-}
-
-
-HcclResult CollReduceScatterMeshOpbasePipelineExecutor::Getlevel1CommRank(SubCommInfo& level1CommInfo)
-{
-    CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0 + 1));
-    SubCommInfo level0CommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
-
-    u32 commIndex = level0CommInfo.localRank; // 找到rank所在的节点间平面
-    CHK_RET(CheckCommSize(COMM_LEVEL1, commIndex + 1));
-
-    level1CommInfo = GetSubCommInfo(COMM_LEVEL1, commIndex);
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollReduceScatterMeshOpbasePipelineExecutor::SelectTempAlg(std::unique_ptr<AlgTemplateBase> &level1TempAlg, u32 level1RankSize)
-{
-    if (level1RankSize > 1) {
-        level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
-            TemplateType::TEMPLATE_REDUCESCATTER_PIPELINE, dispatcher_);
-        CHK_SMART_PTR_NULL(level1TempAlg);
-    }
-    return HCCL_SUCCESS;
 }
 
 REGISTER_EXEC("ReduceScatterMeshOpbasePipelineExecutor", ReduceScatterMeshOpbasePipeline,

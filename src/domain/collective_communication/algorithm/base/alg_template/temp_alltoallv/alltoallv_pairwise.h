@@ -14,8 +14,6 @@
 #include "alltoallv_pairwise_pub.h"
 
 namespace hccl {
-constexpr u32 NSLBDP_PAIRWISE_MAXPHASE = 256;
-
 }  // namespace hccl
 
 #endif /* * ALLTOALL_V_PAIRWISE_H */

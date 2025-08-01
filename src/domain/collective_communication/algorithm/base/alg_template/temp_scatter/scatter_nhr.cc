@@ -159,6 +159,10 @@ HcclResult ScatterNHR::RdmaTxRx(LINK &linkLeft, LINK &linkRight, InterServerAlgo
         ret = linkLeft->PostFinAck(stream_);
         CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[ScatterNHR][RunScatterNHR] PostFinAck failed"), ret);
     }
+
+    if (barrierSwitchOn_) {
+        CHK_RET(ExecuteBarrier(linkLeft, linkRight));
+    }
     return HCCL_SUCCESS;
 }
 
@@ -301,44 +305,26 @@ HcclResult ScatterNHR::GetStepInfo(u32 step, u32 nSteps, u32 rank, u32 rankSize,
     return HCCL_SUCCESS;
 }
 
-HcclResult ScatterNHR::GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                                      const std::vector<LINK> &links, AdjInfo& nslbAdjInfo)
+HcclResult ScatterNHR::ExecuteBarrier(const std::shared_ptr<Transport> &preLink,
+    const std::shared_ptr<Transport> &aftLink)
 {
-    if (rankSize == 1) {
-        return HCCL_SUCCESS;
+    if (preLink != nullptr) {
+        CHK_RET(preLink->TxAck(stream_));
     }
-    if (links.size() < rankSize) {
-        return HCCL_SUCCESS;
+    if (aftLink != nullptr) {
+        CHK_RET(aftLink->RxAck(stream_));
+        CHK_RET(aftLink->TxDataSignal(stream_));
     }
-    u32 nSteps  = 0;
-    for(u32 temp = rankSize - 1; temp != 0; temp >>= 1, ++nSteps){}
-
-    u32 deltaRoot = (rankSize - rank) % rankSize;
-    for (u32 step = 0; step < nSteps; step++) {
-        u32 deltaRankPair = 1 << step;
-        u32 nRanks = 0;
-        bool isPerfect = (rankSize & (rankSize - 1)) == 0;
-        if (!isPerfect && step == nSteps - 1) {
-            nRanks = rankSize - deltaRankPair;
-        } else {
-            nRanks = deltaRankPair;
-        }
-        if (deltaRoot >= nRanks) {
-            continue;
-        }
-
-        u32 sendTo =(rank + rankSize- deltaRankPair) % rankSize;
-        LINK linkRight = links[sendTo];
-        CHK_SMART_PTR_NULL(linkRight);
-
-        NslbDpAdjInfo adjInfoStep = {0};
-        adjInfoStep.dstLocalRankId = linkRight->GetRemoteRank();
-        adjInfoStep.phaseId = step + 1;
-        adjInfoStep.rev = 0;
-        nslbAdjInfo.nsAdjInfo.push_back(adjInfoStep);
+    if (preLink != nullptr) {
+        CHK_RET(preLink->RxDataSignal(stream_));
+        CHK_RET(preLink->PostFinAck(stream_));
     }
-    nslbAdjInfo.dstRankNum = nslbAdjInfo.nsAdjInfo.size();
+    if (aftLink != nullptr) {
+        CHK_RET(aftLink->WaitFinAck(stream_));
+    }
+
     return HCCL_SUCCESS;
 }
+
 REGISTER_TEMPLATE(TemplateType::TEMPLATE_SCATTER_NHR, ScatterNHR);
 }  // namespace hccl

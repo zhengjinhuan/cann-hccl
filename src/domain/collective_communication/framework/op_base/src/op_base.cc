@@ -15,7 +15,6 @@
 #include <string>
 #include <hccl/hccl_types.h>
 
-#include "coll_alg_param.h"
 #include "hccl/base.h"
 #include "workflow_pub.h"
 #include "param_check_pub.h"
@@ -38,7 +37,6 @@
 #include "kernel_tiling/kernel_tiling.h"
 #include "external/runtime/rt_error_codes.h"
 #include "mmpa_api.h"
-#include "../nslbdp/hccl_nslbdp.h"
 
 #define DOUBLE_SIZE 2
 
@@ -299,7 +297,6 @@ bool IsOneSidedComm(HcclComm comm)
     return g_oneSidedCommSet.find(comm) != g_oneSidedCommSet.end();
 }
 
-
 /* 仅提供判断功能, 调用前需校验参数有效性*/
 bool IsCommNameExistInOneSidedComms(s32 deviceLogicId, const std::string &commName)
 {
@@ -425,10 +422,6 @@ HcclResult InitCommClusterInfo(std::string &rankTableM, const uint32_t rank, con
         CHK_PRT_BREAK(ret != HCCL_SUCCESS,
             HCCL_ERROR("[Init][CommClusterInfo]errNo[0x%016llx] set TC and SL error or Invalid configuration parameter.",
             HCCL_ERROR_CODE(ret)), errorFlag = true);
-        HCCL_RUN_INFO("[NSLBDP]GetConfigJobID = %llu,GetConfigWorldRankID = %u.", commConfig.GetConfigJobID(), commConfig.GetConfigWorldRankID());
-        
-        hcclNslbDp::GetInstance().SetGlobalCommTaskId(commConfig.GetConfigJobID());
-        hcclNslbDp::GetInstance().SetGlobalCommNodeId(commConfig.GetConfigWorldRankID());
 
         /* 设置AIV模式 */
         ret = opBaseHcom.pComm->SetAivModeConfig(commConfig.GetConfigAivMode());
@@ -467,16 +460,6 @@ HcclResult InitCommClusterInfo(std::string &rankTableM, const uint32_t rank, con
         return ret;
     }
 
-    if (hcclNslbDp::GetInstance().GetGlobalCommTaskId() != 0) {
-        HCCL_INFO("HCCL try to entry SetGlobalRank_RankTableExit.");
-        opBaseHcom.pComm->InitHccp();
-        /* NSLB 填充 表1 表4 */
-        CHK_RET(hcclNslbDp::GetInstance().SetCommInfo_RankTableExit(opBaseHcom.rankTable));
-        hcclNslbDp::GetInstance().SetGlobalRank_RankTableExit(opBaseHcom.rankTable);
-
-        /* NSLB 发送 */
-        hcclNslbDp::GetInstance().SendGlobalRankTable();
-    }
     /* 关键状态记录 */
     HCCL_INFO("%s success, rankNum[%u], rank[%u], server[%s], device[%d].",
         __func__, opBaseHcom.rankTable.rankNum, rank, opBaseHcom.params.serverId.c_str(),
@@ -494,7 +477,6 @@ HcclResult HcclCommInitClusterInfo(const char *clusterInfo, uint32_t rank, HcclC
     // 入参合法性校验
     CHK_PTR_NULL(clusterInfo);
     CHK_PTR_NULL(comm);
-
     HcclResult ret = InitExternalInput();
     CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[%s]errNo[0x%016llx] init external input error.",
         __func__, HCCL_ERROR_CODE(ret)), HCCL_E_PARA);
@@ -695,10 +677,7 @@ HcclResult HcclCreateSubCommConfigInner(hccl::hcclComm *globalComm, uint32_t ran
         ret = pComm->SetQpQosAttr(commConfig.GetConfigTrafficClass(), commConfig.GetConfigServiceLevel());
         CHK_PRT_BREAK(ret != HCCL_SUCCESS, HCCL_ERROR("[%s]errNo[0x%016llx] set TC and SL error",
             __func__, HCCL_ERROR_CODE(ret)), errorFlag = true);
-        HCCL_RUN_INFO("[NSLBDP]GetConfigJobID = %llu,GetConfigWorldRankID = %u.", commConfig.GetConfigJobID(), commConfig.GetConfigWorldRankID());
-        hcclNslbDp::GetInstance().SetGlobalCommTaskId(commConfig.GetConfigJobID());
-        hcclNslbDp::GetInstance().SetGlobalCommNodeId(commConfig.GetConfigWorldRankID());
-    
+
         /* 设置AIV模式 */
         ret = pComm->SetAivModeConfig(commConfig.GetConfigAivMode());
         CHK_PRT_BREAK(ret != HCCL_SUCCESS,
@@ -735,13 +714,6 @@ HcclResult HcclCreateSubCommConfigInner(hccl::hcclComm *globalComm, uint32_t ran
         (void)HcclCommDestroy(pComm.get());
         return ret;
     }
-    std::string identifier = pComm->GetIdentifier();
-
-    /* NSLB 填充 表1 */
-    CHK_RET(hcclNslbDp::GetInstance().SetCommInfo_NoRankTable(subRankTable, identifier));
-
-    /* NSLB 发送 */
-    hcclNslbDp::GetInstance().SendTableFir(subCommRankId);
 
     HCCL_RUN_INFO("%s success, sub commm identifier[%s], rankNum[%u], rank[%u], server[%s], device[%d].",
         __func__, commIdentifier.c_str(), subRankTable.rankNum, subCommRankId,
@@ -879,6 +851,7 @@ HcclResult HcclGetCommName(HcclComm commHandle, char *commName)
 {
     CHK_PTR_NULL(commHandle);
     CHK_PTR_NULL(commName);
+
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(commHandle);
     s32 ret = strncpy_s(commName, ROOTINFO_INDENTIFIER_MAX_LENGTH, hcclComm->GetIdentifier().c_str(),
         hcclComm->GetIdentifier().size());
@@ -1141,12 +1114,6 @@ HcclResult InitCommRootInfo(const u32 nRanks, const u32 rank, const HcclRootHand
         CHK_PRT_BREAK(ret != HCCL_SUCCESS,
             HCCL_ERROR("[InitCommRootInfo]errNo[0x%016llx] set TC and SL error or Invalid configuration parameter.",
             HCCL_ERROR_CODE(ret)), errorFlag = true);
-        u32 nslbrankid = commConfig.GetConfigWorldRankID();
-        HCCL_INFO("[NSLBDP]GetConfigWorldRankID = %u.", nslbrankid);
-        u64 nslbjobid = commConfig.GetConfigJobID();
-        HCCL_INFO("[NSLBDP]GetConfigJobID = %llu.", nslbjobid);
-        hcclNslbDp::GetInstance().SetGlobalCommTaskId(commConfig.GetConfigJobID());
-        hcclNslbDp::GetInstance().SetGlobalCommNodeId(commConfig.GetConfigWorldRankID());
 
         /* 设置AIV模式 */
         ret = pComm->SetAivModeConfig(commConfig.GetConfigAivMode());
@@ -1175,21 +1142,6 @@ HcclResult InitCommRootInfo(const u32 nRanks, const u32 rank, const HcclRootHand
         CHK_PRT_BREAK(ret != HCCL_SUCCESS,
             HCCL_ERROR("[InitCommRootInfo]errNo[0x%016llx] setGroupTopoInfo error", HCCL_ERROR_CODE(ret)),
             errorFlag = true);
-
-        if (hcclNslbDp::GetInstance().GetGlobalCommTaskId() != 0) {
-            DevType nslb_devType;
-            CHK_RET(hrtGetDeviceType(nslb_devType));
-            if (nslb_devType == DevType::DEV_TYPE_910_93) {
-                hcclNslbDp::GetInstance().SetDeviceType();
-            }
-            pComm->InitHccp();
-            std::string identifier_nslb = commIdentifier;
-            hcclNslbDp::GetInstance().InitCmmDesc(identifier_nslb);
-            HCCL_INFO("nslb_InitCommRootInfo rankTable.rankList.size:[%zu], identifier_nslb[%s].",
-                      rankTable.rankList.size(), identifier_nslb.c_str());
-            hcclNslbDp::GetInstance().SetGlobalCommRankTable_RootInfo(rankTable, localRankInfo, identifier_nslb, nRanks, rank);
-            hcclNslbDp::GetInstance().SetGlobalDisRankTable(localRankInfo);
-        }
     } while (0);
 
     if (errorFlag) {
@@ -1248,7 +1200,6 @@ HcclResult HcclCommInitRootInfoInner(uint32_t nRanks, const HcclRootInfo *rootIn
     CommConfig commConfig(rootHandle.identifier);
 
     /* --------------初始化------------------------- */
-    HCCL_INFO("HCCL nslbdp entry InitCommRootInfo.");
     ret = InitCommRootInfo(nRanks, rank, rootHandle, commConfig, comm);
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[Init][CommRootInfoConfig]errNo[0x%016llx]HcclCommInitRootInfo failed.",
@@ -1257,11 +1208,6 @@ HcclResult HcclCommInitRootInfoInner(uint32_t nRanks, const HcclRootInfo *rootIn
 
     // 记录groupName和UDI的映射
     HCCL_PROFILER_ADD_GROUP_UDI(commConfig.GetConfigCommName(), commConfig.GetConfigUdi());
-    if (hcclNslbDp::GetInstance().GetGlobalCommTaskId() != 0) {
-        /* NSLB 发送 */
-        HCCL_INFO("hcclNslbDp entry Table FIVE rank[%u]", rank);
-        hcclNslbDp::GetInstance().SendGlobalDisRankTable();
-    }
 
     /* 关键状态记录 */
     HCCL_RUN_INFO("[HCCL_TRACE]HcclCommInitRootInfoInner success, take time [%lld]us, rankNum[%u], rank[%u]",
@@ -1340,12 +1286,6 @@ HcclResult HcclCommInitRootInfoConfigInner(uint32_t nRanks, const HcclRootInfo *
         HCCL_ERROR("[Init][CommRootInfoConfigInner]errNo[0x%016llx]HcclCommInitRootInfoConfigInner failed.",
         HCCL_ERROR_CODE(ret)),
         ret);
-
-    if (hcclNslbDp::GetInstance().GetGlobalCommTaskId() != 0) {
-        /* NSLB 发送 */
-        HCCL_INFO("hcclNslbDp-sendTable 5 rank[%u]", rank);
-        hcclNslbDp::GetInstance().SendGlobalDisRankTable();
-    }
 
     // 记录groupName和UDI的映射
     HCCL_PROFILER_ADD_GROUP_UDI(commConfig.GetConfigCommName(), commConfig.GetConfigUdi());
@@ -1562,17 +1502,6 @@ HcclResult HcclBarrier(HcclComm comm, aclrtStream stream)
 
     s32 streamId = 0;
     CHK_RET_AND_PRINT_IDE(hrtGetStreamId(stream, streamId), tag.c_str());
-
-    HCCL_PROFILER_ADD_TAG(tag, hcclComm->GetIdentifier(), HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    HCCL_PROFILER_ADD_STREAM_BY_STREAMID(streamId, tag, 0, AlgType::Reserved());
-    HCCL_PROFILER_ADD_OPDATA_OP(tag, HCCL_BARRIER_DEFAULT_COUNT, hcclComm->barrierSendBuf, hcclComm->barrierRecvBuf, \
-        dataType, INVALID_VALUE_RANKID, hcclComm->GetIdentifier(), HcclReduceOp::HCCL_REDUCE_RESERVED);
-    u32 rankSize = INVALID_VALUE_RANKSIZE;
-    CHK_RET_AND_PRINT_IDE(hcclComm->GetRankSize(rankSize), tag.c_str());
-    u32 rankId = INVALID_VALUE_RANKID;
-    CHK_RET_AND_PRINT_IDE(hcclComm->GetGroupRank(rankId), tag.c_str());
-    HCCL_PROFILER_ADD_GROUPRANK(hcclComm->GetIdentifier(), rankSize, rankId);
-    
     /* 接口交互信息日志 */
     char stackLogBuffer[LOG_TMPBUF_SIZE];
     if (GetExternalInputHcclEnableEntryLog()) {
@@ -1604,10 +1533,6 @@ HcclResult HcclBarrier(HcclComm comm, aclrtStream stream)
     CHK_RET_AND_PRINT_IDE(hcclComm->AllReduceOutPlace(tag, hcclComm->barrierSendBuf, hcclComm->barrierRecvBuf,
         HCCL_BARRIER_DEFAULT_COUNT, dataType, op, stream, SyncMode::UNLIMITED_TIMEWAITSYNCMODE), tag.c_str());
 
-    HCCL_PROFILER_DEL_STREAM_BY_STREAMID(streamId);
-    HCCL_PROFILER_DEL_TAG(tag);
-    HCCL_PROFILER_DEL_OPDATA(tag);
-    HCCL_PROFILER_DEL_GROUPRANK(hcclComm->GetIdentifier());
     CHK_RET(CallMsprofReportHostApi(hcclComm, HcclCMDType::HCCL_CMD_ALLREDUCE, beginTime, HCCL_BARRIER_DEFAULT_COUNT,
         dataType, tag));
     if (!isCapture) {
@@ -1712,21 +1637,7 @@ HcclResult HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint3
             std::to_string(DURATION_US(endut - startut).count()) + " us," + std::string(stackLogBuffer);
         CHK_RET_AND_PRINT_IDE(hcclComm->SaveTraceInfo(endInfo), tag.c_str());
     }
-    std::string identifier = hcclComm->GetIdentifier();
-    AlgType nslbAlgType;
-    CHK_RET(hcclComm->GetAlgType(nslbAlgType, HcclCMDType::HCCL_CMD_BROADCAST));
 
-    if (hcclNslbDp::GetInstance().GetGlobalCommTaskId() != 0) {
-        AlgTypeLevel1 algValue = nslbAlgType.algoLevel1;
-        uint8_t nslbAlg = hcclNslbDp::GetInstance().GetNslbLevel1AlgType(algValue);
-        if (devType == DevType::DEV_TYPE_910_93) {
-            AlgTypeLevel2 algValue2 = nslbAlgType.algoLevel2;
-            nslbAlg = hcclNslbDp::GetInstance().GetNslbLevel2AlgType(algValue2);
-        }
-
-        // NSLB 填充 表6
-        hcclNslbDp::GetInstance().SetNslbDpRootRank(HcclCMDType::HCCL_CMD_BROADCAST, root, identifier, nslbAlg);
-    }
     return HCCL_SUCCESS;
 }
 
@@ -2054,22 +1965,7 @@ HcclResult HcclScatter(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDat
             std::to_string(DURATION_US(endut - startut).count()) + " us, tag: " + tag;
         CHK_RET_AND_PRINT_IDE(hcclComm->SaveTraceInfo(endInfo), tag.c_str());
     }
-    std::string identifier = hcclComm->GetIdentifier();
-    AlgType algType;
-    CHK_RET(hcclComm->GetAlgType(algType, HcclCMDType::HCCL_CMD_SCATTER));
-
-    if (hcclNslbDp::GetInstance().GetGlobalCommTaskId() != 0) {
-        DevType devType_910C;
-        CHK_RET(hrtGetDeviceType(devType_910C));
-        AlgTypeLevel1 algValue = algType.algoLevel1;
-        uint8_t nslbAlg = hcclNslbDp::GetInstance().GetNslbLevel1AlgType(algValue);
-        if (devType_910C == DevType::DEV_TYPE_910_93) {
-            AlgTypeLevel2 algValue2 = algType.algoLevel2;
-            nslbAlg = hcclNslbDp::GetInstance().GetNslbLevel2AlgType(algValue2);
-        }
-        // NSLB 填充 表6
-        hcclNslbDp::GetInstance().SetNslbDpRootRank(HcclCMDType::HCCL_CMD_SCATTER, root, identifier, nslbAlg);
-    }
+    
     return HCCL_SUCCESS;
 }
 
@@ -2308,22 +2204,13 @@ HcclResult HcclSend(void* sendBuf, uint64_t count, HcclDataType dataType, uint32
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
 
     // 同算子复用tag，为实现通信域复用，根据srRank和dstRank构造Tag
-    u32 localRank = INVALID_VALUE_RANKID, rankSize = INVALID_VALUE_RANKSIZE;
+    u32 localRank = INVALID_VALUE_RANKID;
     CHK_RET(hcclComm->GetGroupRank(localRank));
 
     const string tag = "worldCommSendRecv_" + std::to_string(localRank) + "_" + std::to_string(destRank) + "_" +
         hcclComm->GetIdentifier();
 
     HcomCollOpInfo opInfo = {"", sendBuf, sendBuf, count, dataType, 0, HCCL_REDUCE_RESERVED};
-
-    HCCL_PROFILER_ADD_TAG_SENDRECV(tag, hcclComm->GetIdentifier(), HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    HCCL_PROFILER_ADD_STREAM_BY_STREAMID(streamId, tag, 0, AlgType::Reserved());
-
-    CHK_RET_AND_PRINT_IDE(hcclComm->GetRankSize(rankSize), tag.c_str());
-    HCCL_PROFILER_ADD_OPDATA_OP(tag, count, sendBuf, sendBuf, dataType, INVALID_VALUE_RANKID, \
-        hcclComm->GetIdentifier(), HcclReduceOp::HCCL_REDUCE_RESERVED);
-    HCCL_PROFILER_ADD_GROUPRANK_SENDRECV(hcclComm->GetIdentifier(), rankSize, localRank, destRank);
-
     /* 接口交互信息日志 */
     char stackLogBuffer[LOG_TMPBUF_SIZE];
     if (GetExternalInputHcclEnableEntryLog()) {
@@ -2349,11 +2236,6 @@ HcclResult HcclSend(void* sendBuf, uint64_t count, HcclDataType dataType, uint32
     CHK_RET_AND_PRINT_IDE(SetDefaultQosConfig(hcclComm), tag.c_str());
 
     CHK_RET_AND_PRINT_IDE(hcclComm->SendOutPlace(tag, sendBuf, count, dataType, destRank, stream), tag.c_str());
-
-    HCCL_PROFILER_DEL_STREAM_BY_STREAMID(streamId);
-    HCCL_PROFILER_DEL_TAG(tag);
-    HCCL_PROFILER_DEL_OPDATA(tag);
-    HCCL_PROFILER_DEL_GROUPRANK(hcclComm->GetIdentifier());
     CHK_RET(CallMsprofReportHostApi(hcclComm, HcclCMDType::HCCL_CMD_SEND, beginTime, count, dataType, tag));
     if (!isCapture) {
         HcclResetIfProfile();
@@ -2402,22 +2284,13 @@ HcclResult HcclRecv(void* recvBuf, uint64_t count, HcclDataType dataType, uint32
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
 
     // 同算子复用tag，为实现通信域复用，根据srRank和dstRank构造Tag
-    u32 localRank = INVALID_VALUE_RANKID, rankSize = INVALID_VALUE_RANKSIZE;
+    u32 localRank = INVALID_VALUE_RANKID;
     CHK_RET(hcclComm->GetGroupRank(localRank));
 
     const string tag = "worldCommSendRecv_" + std::to_string(srcRank) + "_" + std::to_string(localRank) + "_" +
         hcclComm->GetIdentifier();
 
     HcomCollOpInfo opInfo = {"", recvBuf, recvBuf, count, dataType, 0, HCCL_REDUCE_RESERVED};
-
-    HCCL_PROFILER_ADD_TAG_SENDRECV(tag, hcclComm->GetIdentifier(), HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    HCCL_PROFILER_ADD_STREAM_BY_STREAMID(streamId, tag, 0, AlgType::Reserved());
-
-    CHK_RET_AND_PRINT_IDE(hcclComm->GetRankSize(rankSize), tag.c_str());
-    HCCL_PROFILER_ADD_OPDATA_OP(tag, count, recvBuf, recvBuf, dataType, INVALID_VALUE_RANKID, \
-        hcclComm->GetIdentifier(), HcclReduceOp::HCCL_REDUCE_RESERVED);
-    HCCL_PROFILER_ADD_GROUPRANK_SENDRECV(hcclComm->GetIdentifier(), rankSize, localRank, srcRank);
-
     /* 接口交互信息日志 */
     char stackLogBuffer[LOG_TMPBUF_SIZE];
     if (GetExternalInputHcclEnableEntryLog()) {
@@ -2443,11 +2316,6 @@ HcclResult HcclRecv(void* recvBuf, uint64_t count, HcclDataType dataType, uint32
     CHK_RET_AND_PRINT_IDE(SetDefaultQosConfig(hcclComm), tag.c_str());
 
     CHK_RET_AND_PRINT_IDE(hcclComm->ReceiveOutPlace(tag, recvBuf, count, dataType, srcRank, stream), tag.c_str());
-
-    HCCL_PROFILER_DEL_STREAM_BY_STREAMID(streamId);
-    HCCL_PROFILER_DEL_TAG(tag);
-    HCCL_PROFILER_DEL_OPDATA(tag);
-    HCCL_PROFILER_DEL_GROUPRANK(hcclComm->GetIdentifier());
     CHK_RET(CallMsprofReportHostApi(hcclComm, HcclCMDType::HCCL_CMD_RECEIVE, beginTime, count, dataType, tag));
     if (!isCapture) {
         HcclResetIfProfile();
@@ -2799,18 +2667,6 @@ HcclResult HcclAlltoAll(const void *sendBuf, uint64_t sendCount, HcclDataType se
     CHK_RET(HcomCheckDataType(recvType));
     s32 streamId = 0;
     CHK_RET_AND_PRINT_IDE(hrtGetStreamId(stream, streamId), tag.c_str());
-
-    HCCL_PROFILER_ADD_TAG(tag, hcclComm->GetIdentifier(), HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    HCCL_PROFILER_ADD_STREAM_BY_STREAMID(streamId, tag, 0, AlgType::Reserved());
-
-    u32 rankSize = INVALID_VALUE_RANKSIZE;
-    CHK_RET_AND_PRINT_IDE(hcclComm->GetRankSize(rankSize), tag.c_str());
-    u32 localRank = INVALID_VALUE_RANKID;
-    CHK_RET(hcclComm->GetGroupRank(localRank));
-    HCCL_PROFILER_ADD_OPDATA_OP(tag, sendCount, sendBuf, recvBuf, sendType, INVALID_VALUE_RANKID, \
-        hcclComm->GetIdentifier(), HcclReduceOp::HCCL_REDUCE_RESERVED);
-    HCCL_PROFILER_ADD_GROUPRANK(hcclComm->GetIdentifier(), rankSize, localRank);
-
     // 接口交互信息日志
     char stackLogBuffer[LOG_TMPBUF_SIZE];
     if (GetExternalInputHcclEnableEntryLog()) {
@@ -2841,11 +2697,6 @@ HcclResult HcclAlltoAll(const void *sendBuf, uint64_t sendCount, HcclDataType se
 
     CHK_RET_AND_PRINT_IDE(hcclComm->AlltoAll(sendBuf, sendCount, sendType, recvBuf, recvCount, recvType, stream, tag),
                           tag.c_str());
-
-    HCCL_PROFILER_DEL_STREAM_BY_STREAMID(streamId);
-    HCCL_PROFILER_DEL_TAG(tag);
-    HCCL_PROFILER_DEL_OPDATA(tag);
-    HCCL_PROFILER_DEL_GROUPRANK(hcclComm->GetIdentifier());
     CHK_RET(CallMsprofReportHostApi(hcclComm, HcclCMDType::HCCL_CMD_ALLTOALL, beginTime, sendCount, sendType,
         tag));
 
@@ -2907,20 +2758,8 @@ HcclResult HcclAlltoAllV(const void *sendBuf, const void *sendCounts, const void
     const std::string tag = HCCL_ALLTOALLV + "_" + hcclComm->GetIdentifier();
     CHK_RET_AND_PRINT_IDE(HcomCheckOpParam(tag.c_str(), 0, sendType, stream), tag.c_str());
     CHK_RET_AND_PRINT_IDE(HcomCheckDataType(recvType), tag.c_str());
-
-    HCCL_PROFILER_ADD_TAG(tag, hcclComm->GetIdentifier(), HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    HCCL_PROFILER_ADD_TAG(HCCL_ALLTOALL_PARA_ALLGATHER, hcclComm->GetIdentifier(),
-        HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
     s32 streamId = 0;
     CHK_RET_AND_PRINT_IDE(hrtGetStreamId(stream, streamId), tag.c_str());
-    HCCL_PROFILER_ADD_STREAM_BY_STREAMID(streamId, tag, 0, AlgType::Reserved());
-
-    u32 localRank = INVALID_VALUE_RANKID;
-    CHK_RET(hcclComm->GetGroupRank(localRank));
-    HCCL_PROFILER_ADD_OPDATA_OP(tag, 0, sendBuf, recvBuf, sendType, INVALID_VALUE_RANKID, hcclComm->GetIdentifier(), \
-        HcclReduceOp::HCCL_REDUCE_RESERVED);
-    HCCL_PROFILER_ADD_GROUPRANK(hcclComm->GetIdentifier(), rankSize, localRank);
-
     /* 接口交互信息日志 */
     char stackLogBuffer[LOG_TMPBUF_SIZE];
     if (GetExternalInputHcclEnableEntryLog()) {
@@ -2967,12 +2806,6 @@ HcclResult HcclAlltoAllV(const void *sendBuf, const void *sendCounts, const void
     for (u32 i = 0; i < rankSize; i++) {
         sendCount += *(static_cast<const u64 *>(sendCounts) + i);
     }
-    HCCL_PROFILER_DEL_STREAM_BY_STREAMID(streamId);
-    HCCL_PROFILER_DEL_TAG(HCCL_ALLTOALL_PARA_ALLGATHER);
-    HCCL_PROFILER_DEL_TAG(tag);
-    HCCL_PROFILER_DEL_OPDATA(tag);
-    HCCL_PROFILER_DEL_GROUPRANK(hcclComm->GetIdentifier());
-
     CHK_RET(CallMsprofReportHostApi(hcclComm, HcclCMDType::HCCL_CMD_ALLTOALLV, beginTime, sendCount, sendType, tag));
 
     ProfilingManagerPub::DeleteThreadCaptureStatus(threadID);
@@ -3027,15 +2860,8 @@ HcclResult HcclAlltoAllVC(const void *sendBuf, const void *sendCountMatrix,
     CHK_RET_AND_PRINT_IDE(HcomCheckOpParam(tag.c_str(), 0, sendType, stream), tag.c_str());
     CHK_RET_AND_PRINT_IDE(HcomCheckDataType(recvType), tag.c_str());
 
-    HCCL_PROFILER_ADD_TAG(tag, hcclComm->GetIdentifier(), HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
     s32 streamId = 0;
     CHK_RET_AND_PRINT_IDE(hrtGetStreamId(stream, streamId), tag.c_str());
-    HCCL_PROFILER_ADD_STREAM_BY_STREAMID(streamId, tag, 0, AlgType::Reserved());
-
-    HCCL_PROFILER_ADD_OPDATA_OP(tag, 0, sendBuf, recvBuf, sendType, INVALID_VALUE_RANKID, hcclComm->GetIdentifier(), \
-        HcclReduceOp::HCCL_REDUCE_RESERVED);
-    HCCL_PROFILER_ADD_GROUPRANK(hcclComm->GetIdentifier(), rankSize, userRank);
-
     u64 sendCountMatrixHash;
     HcomGetHashFromSendCountMatrix(sendCountMatrixHash, sendCountMatrix, rankSize, tag);
 
@@ -3080,11 +2906,6 @@ HcclResult HcclAlltoAllVC(const void *sendBuf, const void *sendCountMatrix,
         CHK_RET_AND_PRINT_IDE(hcclComm->AlltoAllVCOutPlace(sendBuf, sendCountMatrix, sendType, recvBuf,
             recvType, stream, tag), tag.c_str());
     }
-
-    HCCL_PROFILER_DEL_STREAM_BY_STREAMID(streamId);
-    HCCL_PROFILER_DEL_TAG(tag);
-    HCCL_PROFILER_DEL_OPDATA(tag);
-    HCCL_PROFILER_DEL_GROUPRANK(hcclComm->GetIdentifier());
     u64 sendCount = 0;
     for (u32 i = 0; i < rankSize; i++) {
         sendCount += *(static_cast<const u64 *>(sendCountMatrix) + userRank * rankSize + i);
@@ -3191,20 +3012,7 @@ HcclResult HcclReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType
             std::to_string(DURATION_US(endut - startut).count()) + " us," + std::string(stackLogBuffer);
         CHK_RET_AND_PRINT_IDE(hcclComm->SaveTraceInfo(endInfo), tag.c_str());
     }
-    std::string identifier = hcclComm->GetIdentifier();
-    AlgType algType;
-    CHK_RET(hcclComm->GetAlgType(algType, HcclCMDType::HCCL_CMD_REDUCE));
-
-    if (hcclNslbDp::GetInstance().GetGlobalCommTaskId() != 0) {
-        AlgTypeLevel1 algValue = algType.algoLevel1;
-        uint8_t nslbAlg = hcclNslbDp::GetInstance().GetNslbLevel1AlgType(algValue);
-        if (devType == DevType::DEV_TYPE_910_93) {
-            AlgTypeLevel2 algValue2 = algType.algoLevel2;
-            nslbAlg = hcclNslbDp::GetInstance().GetNslbLevel2AlgType(algValue2);
-        }
-        // NSLB 填充 表6
-        hcclNslbDp::GetInstance().SetNslbDpRootRank(HcclCMDType::HCCL_CMD_REDUCE, root, identifier, nslbAlg);
-    }
+    
     return HCCL_SUCCESS;
 }
 
@@ -3579,7 +3387,6 @@ HcclResult HcclAllocComResourceByTiling(HcclComm comm, void* stream, void* Mc2Ti
     DevType devType;
     CHK_RET(hrtGetDeviceType(devType));
     HCCL_INFO("[%s]version ptr[%p] val[%u] devType[%u]", __func__, pVersion, *pVersion, devType);
-
     if (*pVersion <= MC2_TILING_VERSION_DEFAULT || devType != DevType::DEV_TYPE_910_93) {
         return HcclAllocComResource(comm, streamMode, commContext, true);
     }
@@ -3629,56 +3436,57 @@ HcclResult HcclAllocComResourceByTiling(HcclComm comm, void* stream, void* Mc2Ti
 }
 #endif // __cplusplus
 
-constexpr uint32_t MAX_HCOM_NUM = 3U;
-HcclResult HcclGetInitTilingList(const uint32_t *versionPtr, const void *mc2Tiling, const Mc2HcommCfg *p[],
-                                 uint32_t &cnt)
-{
-    const uint32_t version = *(versionPtr++);
-    cnt = *(versionPtr++);
-    CHK_PRT_RET(cnt > MAX_HCOM_NUM, HCCL_ERROR("Invalid hcom tiling number %u.", cnt), HCCL_E_PARA);
-
-    const Mc2ServerCfg *serverCfg = reinterpret_cast<const Mc2ServerCfg *>(versionPtr) + 1U;
-    for (uint32_t i = 0U; i < cnt; ++i) {
-        if (version == MC2_TILING_VERSION_V2) {
-            p[i] = reinterpret_cast<const Mc2HcommCfg *>(serverCfg) + i;
-        } else {
-            p[i] = reinterpret_cast<const Mc2HcommCfg *>(reinterpret_cast<const uint8_t *>(mc2Tiling) + versionPtr[i]);
-        }
-    }
-    return HCCL_SUCCESS;
-}
-
-constexpr uint64_t MC2_QUEUE_NUM_OFFSET = 42U;
-constexpr uint64_t MC2_BLOCK_NUM_OFFSET = 44U;
 HcclResult HcclMc2ComResourceByTiling(HcclComm comm, uint32_t *pVersion, void *mc2Tiling, rtStream_t &aicpuStream)
 {
-    const Mc2HcommCfg *tilingList[MAX_HCOM_NUM];
-    uint32_t tilingNum;
-    CHK_RET(HcclGetInitTilingList(pVersion, mc2Tiling, tilingList, tilingNum));
-    uint16_t *queNumPtr = reinterpret_cast<uint16_t *>(reinterpret_cast<uint8_t *>(mc2Tiling) + MC2_QUEUE_NUM_OFFSET);
-    uint16_t *blkNumPtr = reinterpret_cast<uint16_t *>(reinterpret_cast<uint8_t *>(mc2Tiling) + MC2_BLOCK_NUM_OFFSET);
-
-    hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
+    hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
     string commIdentifier = hcclComm->GetIdentifier();
-    for (uint32_t i = 0U; i < tilingNum; ++i) {
-        const Mc2HcommCfg *tiling = tilingList[i];
-        if (tiling == nullptr || string(tiling->groupName) != commIdentifier) {
-            continue;
-        }
 
-        OpParam opParam;
-        opParam.tag = string(tiling->groupName) + to_string(tiling->opType) + string("_mc2");
-        opParam.stream = Stream(aicpuStream);
-        opParam.reduceType = static_cast<HcclReduceOp>(tiling->reduceType);
-        opParam.syncMode = SyncMode::DEFAULT_TIMEWAITSYNCMODE;
-        opParam.aicpuUnfoldMode = true;
-        opParam.opType = static_cast<HcclCMDType>(tiling->opType);
-        if (opParam.opType == HcclCMDType::HCCL_CMD_BATCH_WRITE) {
-            opParam.BatchWriteDataDes.queueNum = uint32_t(*queNumPtr) * (*blkNumPtr);
-            HCCL_INFO("Requiring %u queues for batch-write.", opParam.BatchWriteDataDes.queueNum);
+    // 遍历MC2Tiling中的Mc2HcommCfg, 将其中hcomId于commHandle->indetifier_进行对比, 如一致则根据该 Mc2HcommCfg 创建通信资源
+    uint32_t *pMc2HcommCnt = pVersion + MC2_TILING_OFFSET;
+    HCCL_INFO("[%s]mc2HcommCnt ptr[%p] val[%u] commIdentifier[%s]", __func__, pMc2HcommCnt, *pMc2HcommCnt,
+        commIdentifier.c_str());
+
+    if (*pVersion == MC2_TILING_VERSION_V2) {
+        Mc2ServerCfg *pServerCfg = reinterpret_cast<Mc2ServerCfg *>(pMc2HcommCnt + MC2_TILING_OFFSET);
+        HCCL_INFO("[%s]serverCfg ptr[%p] size[%u]", __func__, pServerCfg, sizeof(Mc2ServerCfg));
+        Mc2HcommCfg *pCfg = reinterpret_cast<Mc2HcommCfg *>(pServerCfg + MC2_TILING_OFFSET);
+
+        for (uint64_t i = 0; i < *pMc2HcommCnt; i++) {
+            Mc2HcommCfg &cfg = pCfg[i];
+            HCCL_INFO("[%s]cfg[%u] ptr[%p] size[%u] groupName[%s]",
+                __func__, i, &cfg, sizeof(Mc2HcommCfg), cfg.groupName);
+            if (string(cfg.groupName) == commIdentifier) { // 创建通信资源
+                HCCL_INFO("[%s] cfg[%u] match commIdentifier", __func__, i);
+                string algConfig(cfg.algConfig);
+                string tag = string(cfg.groupName) + to_string(cfg.opType);
+                tag.append("_mc2");
+                HcclResult ret = hcclComm->AllocComResourceByTiling(algConfig, tag, cfg.opType, cfg.reduceType, aicpuStream);
+                CHK_PRT_RET((ret != HCCL_SUCCESS), HCCL_ERROR("HcclMc2ComResourceByTiling version[%u] tag[%s] algConfig[%s]",
+                    *pVersion, tag.c_str(), algConfig.c_str()), ret);
+            }
         }
-        HCCL_INFO("Comm resource will be created for group %s.", commIdentifier.c_str());
-        CHK_RET(hcclComm->AllocComResourceByTiling(tiling->algConfig, reinterpret_cast<void *>(&opParam)));
+    } else {
+        uint32_t *offset = pMc2HcommCnt + MC2_TILING_OFFSET;
+        uint32_t offsetSize = 8;
+        for (uint64_t i = 0; i < *pMc2HcommCnt; i++) {
+            if (i >= offsetSize) {
+                HCCL_WARNING("struct offset out of range, i[%u] offsetSize[%u] cnt[%u]", i, offsetSize, *pMc2HcommCnt);
+                break;
+            }
+            uint32_t offsetNum = offset[i];
+            Mc2HcommCfg *cfg = reinterpret_cast<Mc2HcommCfg *>(reinterpret_cast<uint8_t *>(mc2Tiling) + offsetNum);
+            HCCL_INFO("[%s]cfg[%u] ptr[%p] size[%u] groupName[%s] offset[%p] offsetNum[%u]",
+                __func__, i, cfg, sizeof(Mc2HcommCfg), cfg->groupName, offset, offsetNum);
+            if (string(cfg->groupName) == commIdentifier) { // 创建通信资源
+                HCCL_INFO("[%s]cfg[%u] match commIdentifier", __func__, i);
+                string algConfig(cfg->algConfig);
+                string tag = string(cfg->groupName) + to_string(cfg->opType);
+                tag.append("_mc2");
+                HcclResult ret = hcclComm->AllocComResourceByTiling(algConfig, tag, cfg->opType, cfg->reduceType, aicpuStream);
+                CHK_PRT_RET((ret != HCCL_SUCCESS), HCCL_ERROR("HcclMc2ComResourceByTiling version[%u] tag[%s] algConfig[%s]",
+                    *pVersion, tag.c_str(), algConfig.c_str()), ret);
+            }
+        }
     }
 
     return HCCL_SUCCESS;
@@ -3897,19 +3705,7 @@ HcclResult HcclBatchSendRecv(HcclSendRecvItem* sendRecvInfo, uint32_t itemNum, H
     }
 
     CHK_RET(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE));
-
-    HCCL_PROFILER_ADD_TAG_SENDRECV(tag, hcclComm->GetIdentifier(), HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    HCCL_PROFILER_ADD_STREAM_BY_STREAMID(streamId, tag, 0, AlgType::Reserved());
-
-    HCCL_PROFILER_ADD_OPDATA_OP(tag, 0, nullptr, nullptr, HcclDataType::HCCL_DATA_TYPE_RESERVED, INVALID_VALUE_RANKID, \
-        hcclComm->GetIdentifier(), HcclReduceOp::HCCL_REDUCE_RESERVED);
-    HCCL_PROFILER_ADD_GROUPRANK_SENDRECV(hcclComm->GetIdentifier(), rankSize, rankId, sendRecvInfo->remoteRank);
     CHK_RET_AND_PRINT_IDE(hcclComm->BatchSendRecv(tag, sendRecvInfo, itemNum, stream), tag.c_str());
-
-    HCCL_PROFILER_DEL_STREAM_BY_STREAMID(streamId);
-    HCCL_PROFILER_DEL_TAG(tag);
-    HCCL_PROFILER_DEL_OPDATA(tag);
-    HCCL_PROFILER_DEL_GROUPRANK(hcclComm->GetIdentifier());
     CHK_RET(CallMsprofReportHostApi(hcclComm, HcclCMDType::HCCL_CMD_BATCH_SEND_RECV, beginTime, sendRecvInfo->count,
         sendRecvInfo->dataType, tag));
     if (!isCapture) {
@@ -3962,7 +3758,6 @@ HcclResult HcclCommSuspend(HcclComm comm)
 {
     // 入参校验
     CHK_PTR_NULL(comm);
-
     HcclUs startut = TIME_NOW();
     hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
     CHK_RET(hcclComm->Suspend());
@@ -3976,7 +3771,6 @@ HcclResult HcclCommResume(HcclComm comm)
 {
     // 入参校验
     CHK_PTR_NULL(comm);
-
     HcclUs startut = TIME_NOW();
     hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
     CHK_RET(hcclComm->Resume());

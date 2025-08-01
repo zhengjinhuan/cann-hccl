@@ -27,15 +27,6 @@ HcclResult CollAllReduceAivDeterExecutor::CalcStreamNum(u32& streamNum)
     return HCCL_SUCCESS;
 }
 
-HcclResult CollAllReduceAivDeterExecutor::GetIfNeedAivBuffer(bool &needAivBuffer)
-{
-    // AIV通信需要AIV buffer
-    needAivBuffer = true;
-    HCCL_INFO("[CollAllReduceAivDeterExecutor][GetIfNeedAivBuffer]tag[%s] needAivBuffer is [%u].",
-        tag_.c_str(), needAivBuffer);
-    return HCCL_SUCCESS;
-}
-
 HcclResult CollAllReduceAivDeterExecutor::CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport)
 {
     TransportMemType inputType = TransportMemType::RESERVED;
@@ -138,6 +129,7 @@ HcclResult CollAllReduceAivDeterExecutor::KernelRun(const OpParam &param, ExecMe
         param.DataDes.dataType, param.reduceType, 0, isOpbase
     };
     AivTopoArgs topoArgs { localRank, localRankSize, MAX_RANK_SIZE, 0, 1, topoAttr_.deviceType };
+    topoArgs.identify = algoAttr_.identifier;
     
     u64 dataSize = SIZE_TABLE[param.DataDes.dataType] * execMem.count;
     blockDim_ = CalBlockDim(localRankSize, dataSize);
@@ -148,10 +140,6 @@ HcclResult CollAllReduceAivDeterExecutor::KernelRun(const OpParam &param, ExecMe
     algArgs.deterministic = 1;
     struct AivProfilingInfo aivProfilingInfo;
     aivProfilingInfo.counter = opCounter_;
-    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE){
-        HCCL_PROFILER_ADD_TAG(param.tag, algoAttr_.identifier, workflowMode_);
-        HCCL_PROFILER_ADD_STREAM_BY_STREAMID(param.stream.id(), param.tag, 0, algType_);
-    }
     HCCL_INFO("[CollAllReduceAivDeterExecutor][KernelRun]allreduce bufferin[%d] bufferout[%d]",execMem.inputMem.size(), execMem.outputMem.size());
 
     if (aivClearEnable_) {
@@ -160,13 +148,6 @@ HcclResult CollAllReduceAivDeterExecutor::KernelRun(const OpParam &param, ExecMe
 
     HcclResult ret = ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo);
     
-    TaskAivProfilerWrap(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo);
-
-    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE){ 
-        HCCL_PROFILER_DEL_STREAM_BY_STREAMID(param.stream.id());
-        HCCL_PROFILER_DEL_TAG(param.tag);
-    }
-
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollAllReduceAivDeterExecutor][KernelRun]allreduce aiv failed, return[%d]", ret), ret);
 

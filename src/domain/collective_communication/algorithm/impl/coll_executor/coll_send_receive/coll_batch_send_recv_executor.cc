@@ -41,13 +41,13 @@ HcclResult CollBatchSendRecvExecutor::CalcIncreLinkRequest(const OpParam& param,
     u64 scratchMemSize = 0U;
     u32 streamNum = 0U;
     u32 notifyNum = 0U;
-    bool needAivBuffer = false;
+    u64 aivBufferRequest = 0U;
  
     std::vector<LevelNSubCommTransport> opTransport {
         std::vector<LevelNSubCommTransport>(static_cast<u32>(COMM_LEVEL_RESERVED))
     };
     CHK_RET(CalcCommInfo(opTransport));
-    CHK_RET(BuildResourceRequest(scratchMemSize, streamNum, notifyNum, needAivBuffer, opTransport, resourceRequest));
+    CHK_RET(BuildResourceRequest(scratchMemSize, streamNum, notifyNum, aivBufferRequest, opTransport, resourceRequest));
     return HCCL_SUCCESS;
 }
 
@@ -140,21 +140,13 @@ HcclResult CollBatchSendRecvExecutor::Orchestrate(OpParam& param, AlgResourceRes
 
     algResResp_ = &algResource;
     CHK_RET(CheckCommSize(COMM_COMBINE_ORDER, COMM_SIZE_TWO));
-    HCCL_PROFILER_ADD_TAG(param.tag, algoAttr_.identifier, workflowMode_);
-    HCCL_PROFILER_ADD_STREAM_BY_STREAMID(param.stream.id(), param.tag, 0, algType_);
-    CHK_RET(AddSubStreamToProfiling());
-
     CHK_RET(GetPairWiseList(param.BatchSendRecvDataDes.sendRecvItemsPtr, param.BatchSendRecvDataDes.itemNum));
     CHK_RET(ProcessSelfSendRecvTasks(param.stream));
-
     if (topoAttr_.userRankSize == 1) {
-        HCCL_PROFILER_DEL_STREAM_BY_STREAMID(param.stream.id());
-        HCCL_PROFILER_DEL_TAG(param.tag);
         HCCL_INFO("tag[%s] BatchSendRecv Excutor orchestrate success, take time [%lld]us.",
             param.tag.c_str(), DURATION_US(TIME_NOW() - startut));
         return HCCL_SUCCESS;
     }
-    
     CHK_RET(CalcSendSlices(algResource));
     CHK_RET(CalcRecvSlices(algResource));
     if(aicpuUnfoldMode_) {
@@ -162,9 +154,6 @@ HcclResult CollBatchSendRecvExecutor::Orchestrate(OpParam& param, AlgResourceRes
     } else {
         CHK_RET(RunLoopInHostUnfoldMode(param));
     }
-
-    HCCL_PROFILER_DEL_STREAM_BY_STREAMID(param.stream.id());
-    HCCL_PROFILER_DEL_TAG(param.tag);
     HCCL_INFO("tag[%s] BatchSendRecv Excutor orchestrate success, take time [%lld]us.",
         param.tag.c_str(), DURATION_US(TIME_NOW() - startut));
     return HCCL_SUCCESS;
@@ -199,41 +188,6 @@ HcclResult CollBatchSendRecvExecutor::RunLoopInHostUnfoldMode(OpParam& param)
         CHK_RET(AlgTemplateBase::ExecEmptyTask(algResResp_->cclInputMem,
             algResResp_->cclOutputMem, param.stream, dispatcher_));
         CHK_RET(LaunchTaskExtend(dispatcher_, param.stream, algResResp_->slaveStreams));
-    }
-    return HCCL_SUCCESS;
-}
-
-HcclResult CollBatchSendRecvExecutor::GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo)
-{
-    algResResp_ = &algRes;
-    SubCommInfo level1CommInfo = {0};
-    AdjInfo nslbAdjInfo = {0};
-    if (Getlevel1CommRank(level1CommInfo) != HCCL_SUCCESS) {
-        return HCCL_SUCCESS;
-    }
-    u32 localRank= level1CommInfo.localRank;
-    u32 localRankSize = level1CommInfo.localRankSize;
-
-    std::unique_ptr<AlgTemplateBase> level1TempAlg;
-    if (SelectTempAlg(level1TempAlg, localRankSize) != HCCL_SUCCESS) {
-        return HCCL_SUCCESS;
-    }
-    if(level1TempAlg == nullptr) {
-        return HCCL_SUCCESS;
-    }
-    CHK_RET(level1TempAlg->GetNslbAdjInfo(localRank, localRankSize, level1CommInfo.links, nslbAdjInfo));
-
-    adjInfo.dstRankNum = nslbAdjInfo.dstRankNum;
-    HCCL_INFO("[nslbdp] adjInfo.dstRankNum[%u].", adjInfo.dstRankNum);
-    
-    for (size_t i = 0; i < nslbAdjInfo.nsAdjInfo.size(); i++) {
-        NslbDpAdjInfo dpAdjInfo = {0};
-        dpAdjInfo.dstLocalRankId = nslbAdjInfo.nsAdjInfo[i].dstLocalRankId;
-        dpAdjInfo.phaseId = nslbAdjInfo.nsAdjInfo[i].phaseId;
-        dpAdjInfo.rev = 0;
-        adjInfo.nsAdjInfo.push_back(dpAdjInfo); 
-        HCCL_INFO("[nslbdp]GetAdjInfo dstLocalRankId[%u], phaseId[%u].",
-                   nslbAdjInfo.nsAdjInfo[i].dstLocalRankId, nslbAdjInfo.nsAdjInfo[i].phaseId);
     }
     return HCCL_SUCCESS;
 }
@@ -398,7 +352,6 @@ HcclResult CollBatchSendRecvExecutor::SendKernelRun(Stream& stream, ExecMem &exe
     CHK_RET(executor.SendPrepare(execMem.inputMem, remoteUserRank, stream));
     CHK_RET(executor.RegisterProfiler(0, PROF_STAGE_0, HCCL_EXEC_STEP_NOT_SET, stream));
     CHK_RET(executor.BatchSendRunAsync());
-
     return HCCL_SUCCESS;
 }
 

@@ -230,7 +230,6 @@ struct PrepareData {
     u64 reduceAttr = 0;
 
     AlgOpContext algOpContext;
-    bool isA2AlltoallvMutliModule = false;
 };
 
 struct HcclTopoInfo;
@@ -566,8 +565,6 @@ public:
     {
         barrierSwitchOn_ = false;
     }
-    virtual HcclResult GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                                      const std::vector<LINK> &links, AdjInfo& nslbAdjInfo);
 
 protected:
     HcclResult ExecuteBarrier(const std::shared_ptr<Transport> &preLink, const std::shared_ptr<Transport> &aftLink);

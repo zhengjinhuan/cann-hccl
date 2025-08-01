@@ -25,7 +25,6 @@ public:
     HcclResult PrepareCommInfoToDevice(AlgResourceResponse& algResource) override;
 private:
     /* *************** 资源计算 *************** */
-    HcclResult GetIfNeedAivBuffer(bool &needAivBuffer) override;
     HcclResult CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport) override;
     HcclResult CalcLevel0CommInfo(TransportMemType inputType,
         TransportMemType outputType,

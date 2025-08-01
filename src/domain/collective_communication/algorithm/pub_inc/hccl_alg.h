@@ -12,6 +12,7 @@
 #define HCCL_ALG_H
 
 #include "hccl_common.h"
+#include "common.h"
 #include "mem_device_pub.h"
 #include "dispatcher.h"
 #include "parallel_task_loader.h"

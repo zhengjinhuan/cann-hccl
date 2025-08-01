@@ -16,6 +16,7 @@
 #include <hccl/hccl_types.h>
 
 #include "hccl_common.h"
+#include "common.h"
 #include "comm_factory_pub.h"
 #include "parallel_task_loader.h"
 #include "dispatcher.h"

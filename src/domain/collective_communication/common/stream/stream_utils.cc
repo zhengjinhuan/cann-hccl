@@ -31,10 +31,6 @@ HcclResult GetStreamCaptureInfo(rtStream_t stream, rtModel_t &rtModel, bool &isC
 {
 #if (!defined(HCCD)) && (!defined(CCL_KERNEL_AICPU))
     isCapture = false;
-    if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
-        HCCL_WARNING("[%s]Stream capture only support opbase mode.", __func__);
-        return HCCL_SUCCESS;
-    }
     rtStreamCaptureStatus captureStatus = rtStreamCaptureStatus::RT_STREAM_CAPTURE_STATUS_NONE;
     rtError_t ret = rtStreamGetCaptureInfo(stream, &captureStatus, &rtModel);
     if (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {

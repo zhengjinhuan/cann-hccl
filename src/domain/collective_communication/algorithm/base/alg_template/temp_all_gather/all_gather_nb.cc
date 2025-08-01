@@ -165,53 +165,22 @@ HcclResult AllGatherNB::RunAllGather(u32 rank, u32 rankSize, const std::vector<S
 
             ret = linkLeft->RxWaitDone(stream_);
             CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Run][AllGather]RxWaitDone failed"), ret);
-            ret = linkLeft->GetLinkType() == LinkType::LINK_HCCS 
-                ? linkLeft->PostFin(stream_) : linkLeft->PostFinAck(stream_); // P2P和Roce场景都需要同步
+            ret = linkLeft->PostFinAck(stream_);
             CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Run][AllGather]PostFinAck failed"), ret);
         }
         if (txSlices.size() > 0) {
             ret = linkRight->TxWaitDone(stream_);
             CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Run][AllGather]TxWaitDone failed"), ret);
-            ret = linkRight->GetLinkType() == LinkType::LINK_HCCS 
-                ? linkRight->WaitFin(stream_) : linkRight->WaitFinAck(stream_); // P2P和Roce场景都需要同步
+            ret = linkRight->WaitFinAck(stream_);
             CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Run][AllGather]WaitFinAck failed"), ret);
         }
 
-        if (step == nSteps - 1 && barrierSwitchOn_) {
-            // 最后一步退出前，保证数据收发已结束
+        if (linkRight->IsSpInlineReduce() || linkLeft->IsSpInlineReduce()) {
+            // SDMA场景同步
             CHK_RET(ExecuteBarrier(linkLeft, linkRight));
         }
     }
     return HCCL_SUCCESS;
 }
-
-HcclResult AllGatherNB::GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                                       const std::vector<LINK> &links, AdjInfo& nslbAdjInfo)
-{
-    if (rankSize == 1) {
-        return HCCL_SUCCESS;
-    }
-    if (links.size() < rankSize) {
-        return HCCL_SUCCESS;
-    }
-    u32 nSteps  = 0;
-    for(u32 temp = rankSize - 1; temp != 0; temp >>= 1, ++nSteps){}
-
-    for (u32 step = 0; step < nSteps; step++) {
-        u32 deltaRank = 1 << step;
-        u32 sendTo =(rank + deltaRank) % rankSize;
-        LINK linkRight = links[sendTo];
-        CHK_SMART_PTR_NULL(linkRight);
-
-        NslbDpAdjInfo adjInfoStep = {0};
-        adjInfoStep.dstLocalRankId = linkRight->GetRemoteRank();
-        adjInfoStep.phaseId = step + 1;
-        adjInfoStep.rev = 0;
-        nslbAdjInfo.nsAdjInfo.push_back(adjInfoStep);
-    }
-    nslbAdjInfo.dstRankNum = nSteps;
-    return HCCL_SUCCESS;
-}
-
 REGISTER_TEMPLATE(TemplateType::TEMPLATE_ALL_GATHER_NB, AllGatherNB);
 }  // namespace hccl

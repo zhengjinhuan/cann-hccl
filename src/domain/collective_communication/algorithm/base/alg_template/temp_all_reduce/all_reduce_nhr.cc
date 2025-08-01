@@ -120,7 +120,9 @@ HcclResult AllReduceNHR::RunReduceScatter(u32 rank, u32 rankSize, const std::vec
         "mem_size[%llu] count[%llu] planeID:[%d]",
         rank, inputMem_.ptr(), outputMem_.ptr(), outputMem_.size(), count_, profilerInput_.planeID);
 
-    tempAlg->CloseBarrier();
+    if (!barrierSwitchOn_) {
+        tempAlg->CloseBarrier();
+    }
 
     CHK_RET(tempAlg->Prepare(inputMem_, inputMem_, outputMem_, count_, dataType_, stream_,
         reductionOp_, root_, slices_, baseOffset_));
@@ -140,7 +142,11 @@ HcclResult AllReduceNHR::RunAllGather(u32 rank, u32 rankSize, const std::vector<
     HCCL_INFO("[AllReduceNHR][RunAllGather] rank[%u] tempAlg AllGatherNHR inputMem[%p] outputMem[%p] mem_size[%llu] "\
         "count[%llu] planeID:[%d]", rank, inputMem_.ptr(), outputMem_.ptr(), outputMem_.size(),
         count_, profilerInput_.planeID);
-        
+
+    if (!barrierSwitchOn_) {
+        tempAlg->CloseBarrier();
+    }
+
     CHK_RET(tempAlg->Prepare(inputMem_, outputMem_, outputMem_, count_, dataType_, stream_,
         reductionOp_, root_, slices_, baseOffset_));
 
@@ -148,48 +154,6 @@ HcclResult AllReduceNHR::RunAllGather(u32 rank, u32 rankSize, const std::vector<
         profilerInput_.planeID, profilerInput_.stage, profilerInput_.step, stream_));
 
     return tempAlg->RunAsync(rank, rankSize, links);
-}
-
-HcclResult AllReduceNHR::GetNslbAdjInfo(const u32 rank, const u32 rankSize,
-                                            const std::vector<LINK> &links, AdjInfo& nslbAdjInfo)
-{
-    if (rankSize == 1) {
-        return HCCL_SUCCESS;
-    }
-    if (links.size() < rankSize) {
-        return HCCL_SUCCESS;
-    }
-    u32 nSteps  = 0;
-    for(u32 temp = rankSize - 1; temp != 0; temp >>= 1, ++nSteps){}
-
-    //先执行ReduceScatter的NHR流程
-    for (u32 step = 0; step < nSteps; step++) {
-        u32 deltaRank = 1 << step;
-        u32 sendTo = (rank + rankSize - deltaRank) % rankSize;;
-        LINK linkRight = links[sendTo];
-        CHK_SMART_PTR_NULL(linkRight);
-
-        NslbDpAdjInfo adjInfoStep = {0};
-        adjInfoStep.dstLocalRankId = linkRight->GetRemoteRank();
-        adjInfoStep.phaseId = step + 1;
-        adjInfoStep.rev = 0;
-        nslbAdjInfo.nsAdjInfo.push_back(adjInfoStep);
-    }
-    u32 begin = nSteps;
-    //后续执行AllGather的NB流程
-    for (u32 step = 0; step < nSteps; step++) {
-        u32 deltaRank = 1 << (nSteps - 1 - step);
-        u32 sendTo =(rank + deltaRank) % rankSize;
-        LINK linkRight = links[sendTo];
-        CHK_SMART_PTR_NULL(linkRight);
-        NslbDpAdjInfo allGatherInfoStep = {0};
-        allGatherInfoStep.dstLocalRankId = linkRight->GetRemoteRank();
-        allGatherInfoStep.phaseId = step + begin + 1;
-        allGatherInfoStep.rev = 0;
-        nslbAdjInfo.nsAdjInfo.push_back(allGatherInfoStep);
-    }
-    nslbAdjInfo.dstRankNum = nslbAdjInfo.nsAdjInfo.size();
-    return HCCL_SUCCESS;
 }
 REGISTER_TEMPLATE(TemplateType::TEMPLATE_ALL_REDUCE_NHR, AllReduceNHR);
 }  // namespace hccl

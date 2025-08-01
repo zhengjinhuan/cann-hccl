@@ -44,8 +44,6 @@ private:
         const std::vector<std::vector<Slice>> &multRingsUserMemSlice = std::vector<std::vector<Slice>>(0),
         const bool disableDMAReduce = false);
     HcclResult KernelRun(const OpParam &param, ExecMem &execMem) override;
-    HcclResult Getlevel1CommRank(SubCommInfo& level1CommInfo) override;
-    HcclResult SelectTempAlg(std::unique_ptr<AlgTemplateBase> &level1TempAlg, u32 level1RankSize) override;
     /* **************** 数据准备*************** */
     void FillMultiRingSlice(const ExecMem &execMem, const std::vector<std::vector<Slice>> &multiStreamSlice,
         u32 sliceNum, u32 level1RankSize, u32 level2RankSize,
