@@ -10,7 +10,9 @@
 | [HCCL性能测试工具用户指南](https://hiascend.com/document/redirect/CannCommunityToolHcclTest) | 进行HCCL算子性能测试的用户。                                 | 介绍如何基于HCCL Test工具上板进行集合通信算子的性能测试。    |
 
 > 说明：若您无法正常打开chm文件，可能是本地计算机对文件做了限制锁定，以下方法可供参考：
+
 >   右键单击“集合通信源码定制开发指南.chm”文档，选择“属性”，勾选右下角的“解除锁定”。
+
 >   ![chm设置](https://foruda.gitee.com/images/1752568389110465380/9c06728e_5474059.png "屏幕截图")
 
 ## 算法介绍
