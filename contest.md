@@ -70,7 +70,11 @@ ssh root@ip -p port
 |   |-- davinci0                      # NPU1
 |   |-- davinci1                      # NPU2
 |   |-- davinci2                      # NPU3
-|   `-- davinci3                      # NPU4
+|   |-- davinci3                      # NPU4
+|   |-- davinci4                      # NPU5
+|   |-- davinci5                      # NPU6
+|   |-- davinci6                      # NPU7
+|   `-- davinci7                      # NPU8
 |-- /usr/local/Ascend
 |   `-- driver                        # NPU 驱动安装目录
 |-- /home/hccluser/Ascend
@@ -196,11 +200,11 @@ make MPI_HOME=/home/hccluser/mpich ASCEND_DIR=/home/hccluser/Ascend/ascend-toolk
 
 # 执行 HCCL Test
 # 512K
-mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 4 -w 100 -n 500
+mpirun -np 8 taskset -c 0,2,4,6,8,10,12,14 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 8 -w 100 -n 500
 # 2M
-mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 2m -e 2m -d fp32 -o sum -p 4 -w 100 -n 500
+mpirun -np 8 taskset -c 0,2,4,6,8,10,12,14 ./bin/all_reduce_test -b 2m -e 2m -d fp32 -o sum -p 8 -w 100 -n 500
 # 64M
-mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o sum -p 4 -w 100 -n 500
+mpirun -np 8 taskset -c 0,2,4,6,8,10,12,14 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o sum -p 8 -w 100 -n 500
 ```
 
 各参数解释如下，详细说明可参考：[昇腾文档中心-HCCL 性能测试工具使用指南][9]
@@ -208,14 +212,14 @@ mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 64m -e 64m -d fp32 -o s
 [9]: https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/82RC1alpha003/devaids/hccltool/HCCLpertest_16_0001.html
 
 ```bash
-mpirun -np 4 \                          # MPI 进程数量
-    taskset -c 0,2,4,6 \                # 将 MPI 进程绑定到 0,2,4,6 CPU 核（设置 CPU 亲和性，避免操作系统调度干扰，降低波动）
+mpirun -np 8 \                          # MPI 进程数量
+    taskset -c 0,2,4,6,8,10,12,14 \     # 将 MPI 进程绑定到 0,2,4,6,8,10,12,14 CPU 核（设置 CPU 亲和性，避免操作系统调度干扰，降低波动）
     ./bin/all_reduce_test \             # 可执行文件路径
     -b 512k \                           # 测试数据大小的最小值，单位：Byte
     -e 512k \                           # 测试数据大小的最大值，单位：Byte
     -d fp32 \                           # 测试数据的数据类型
     -o sum \                            # Reduce 操作类型
-    -p 4 \                              # NPU 数量
+    -p 8 \                              # NPU 数量
     -w 100 \                            # 预热迭代次数，不计入性能统计
     -n 500                              # 迭代次数
 ```
@@ -236,13 +240,13 @@ export HCCL_TEST_PROFILING_PATH=/home/hccluser/prof
 # 执行 HCCLTest 用例
 # 会在 /home/hccluser/prof 目录下生成 4 个文件夹，对应每张 NPU 卡
 cd /home/hccluser/Ascend/ascend-toolkit/latest/tools/hccl_test
-mpirun -np 4 taskset -c 0,2,4,6 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 4 -w 100 -n 500
+mpirun -np 8 taskset -c 0,2,4,6,8,10,12,14 ./bin/all_reduce_test -b 512k -e 512k -d fp32 -o sum -p 8 -w 100 -n 500
 
 # 导出 Profiling 结果
 cd /home/hccluser/prof
 msprof --export=on --output=./
 
-# 把每张 NPU 的 Profiling 结果复制到 timeline 目录，包含 4 个 json 文件
+# 把每张 NPU 的 Profiling 结果复制到 timeline 目录，包含 8 个 json 文件
 mkdir -p timeline
 cp -i PROF*/mindstudio_profiler_output/msprof*.json timeline/
 ```

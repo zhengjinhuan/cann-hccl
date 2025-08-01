@@ -138,7 +138,7 @@ class HcclTestResult:
 
 def eval_hccl_test(
     *,
-    npus: int = 4,
+    npus: int = 8,
     iters: int = 10,
     interval: int = 5,
 ):
@@ -238,7 +238,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Evaluation tool")
     parser.add_argument("--llt", action="store_true", help="LLT tests")
     parser.add_argument("--hccltest", action="store_true", help="HCCLTest tests")
-    parser.add_argument("-p", "--npus", type=int, default=4, help="HCCLTest tests - NPU count")
+    parser.add_argument("-p", "--npus", type=int, default=8, help="HCCLTest tests - NPU count")
     parser.add_argument("-n", "--iters", type=int, default=10, help="HCCLTest tests - iterations")
     parser.add_argument("-i", "--interval", type=int, default=5, help="HCCLTest tests - interval")
     return parser.parse_args()
