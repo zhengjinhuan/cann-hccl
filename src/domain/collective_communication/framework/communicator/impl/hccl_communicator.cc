@@ -4832,6 +4832,27 @@ HcclResult HcclCommunicator::ExecOp(HcclCMDType opType, OpParam &opParam)
         AlgResourceRequest resRequest;
         CHK_RET(algOperator->CalcResRequest(algName, opParam, resRequest));
         resRequest.isInGraphCaptureZeroCopy = isInGraphCaptureZeroCopy;
+
+        // 不允许包含 0-1 卡之间的建链请求
+        RankId rank0 = 0U;
+        RankId rank1 = 1U;
+        RankId rank2 = 2U;
+        for (auto &levelNSubCommTransport : resRequest.opTransport) {
+          for (auto &singleSubCommTransport : levelNSubCommTransport) {
+            for (auto &req : singleSubCommTransport.transportRequests) {
+              if ((req.localUserRank == rank0 && req.remoteUserRank == rank1) ||
+                  (req.localUserRank == rank1 && req.remoteUserRank == rank0) ||
+                  (req.localUserRank == rank1 && req.remoteUserRank == rank2) ||
+                  (req.localUserRank == rank2 && req.remoteUserRank == rank1)) {
+                  if (req.isValid) {
+                      HCCL_ERROR("[HCCLContest] Invalid request: local: %u, remote: %u", req.localUserRank, req.remoteUserRank);
+                      return HCCL_E_INTERNAL;
+                  }
+              }
+            }
+          }
+        }
+
         HcclResult ret = AllocAlgResource(newTag, opType, opParam, resRequest, resMap_[newTag]);
         CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[HcclCommunicator][ExecOp] AllocAlgResource failed, algName=[%s]", algName.c_str()), ret);
 
