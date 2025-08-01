@@ -54,7 +54,20 @@ HcclResult CalcMeshTransportReq::CalcTransportRequest(const std::string &tag, Tr
 
         for (u32 rankIndex = 0; rankIndex < rankSize; rankIndex++) {
             TransportRequest &tmpTransport = subCommTransport.transportRequests[rankIndex];
-            if (rankIndex != rank) {
+
+            // 0-1 卡、1-2卡之间不建链
+            if ((userRank_ == 0U && subCommPlaneVector_[ringIndex][rankIndex] == 1U) ||
+                (userRank_ == 1U && subCommPlaneVector_[ringIndex][rankIndex] == 0U) ||
+                (userRank_ == 1U && subCommPlaneVector_[ringIndex][rankIndex] == 2U) ||
+                (userRank_ == 2U && subCommPlaneVector_[ringIndex][rankIndex] == 1U)) {
+                tmpTransport.isValid = false;
+                HCCL_WARNING(
+                    "[CommFactory][CalcMeshCommInfo][HCCLContest] param_.tag[%s] "
+                    "ringIndex[%u], localRank[%u], "
+                    "remoteRank[%u], inputMemType[%d], outputMemType[%d]",
+                    tag.c_str(), ringIndex, userRank_,
+                    tmpTransport.remoteUserRank, inputMemType, outputMemType);
+            } else if (rankIndex != rank) {
                 tmpTransport.isValid = true;
                 tmpTransport.localUserRank  = userRank_;
                 tmpTransport.remoteUserRank = subCommPlaneVector_[ringIndex][rankIndex];
