@@ -351,6 +351,24 @@ HcclResult hcclComm::AllGatherOutPlace(const std::string &tag, void *inputPtr, v
     return HCCL_SUCCESS;
 }
 
+HcclResult hcclComm::AllGatherFakeOutPlace(const std::string &tag, void *inputPtr, void *outputPtr, u64 inputCount,
+    HcclDataType dataType, HcclRtStream stream)
+{
+    /* 增加输出日志关键字 */
+    HCCL_DEBUG("HCCL_KEY_INFO: tag[%s], input_ptr[%p], output_ptr[%p], count[%llu], data_type[%s]",
+        tag.c_str(), inputPtr, outputPtr, inputCount, GetDataTypeEnumStr(dataType).c_str());
+
+    /* * 入参检查 */
+    CHK_RET(communicator_->CheckDataType(dataType, false));
+    HcclResult ret = communicator_->AllGatherFakeOutPlace(tag, inputPtr, outputPtr, inputCount, dataType, stream);
+    if (ret != HCCL_SUCCESS) {
+        PrintSubmittedOpCnt(tag, ret);
+        return ret;
+    }
+
+    return HCCL_SUCCESS;
+}
+
 HcclResult hcclComm::AllGatherVOutPlace(const std::string &tag, void *inputPtr, void *outputPtr, 
     u64 inputCount, const void *outputCounts, const void *outputDispls, HcclDataType dataType, HcclRtStream stream)
 {

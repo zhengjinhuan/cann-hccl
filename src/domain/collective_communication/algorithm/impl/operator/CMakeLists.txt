@@ -6,6 +6,7 @@ set(src_list
     ${CMAKE_CURRENT_SOURCE_DIR}/reduce_scatter_operator.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/reduce_scatter_v_operator.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/all_gather_operator.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/all_gather_fake_operator.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/all_gather_v_operator.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/broadcast_operator.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/alltoall_operator.cc

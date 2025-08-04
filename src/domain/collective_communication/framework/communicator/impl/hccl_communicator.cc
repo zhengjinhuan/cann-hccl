@@ -264,6 +264,7 @@ void HcclCommunicator::UnloadCustomKernel(void)
 {
     // 卸载自定义算子
     // 请勿删除，该函数为用户自定义算子时使用，应释放句柄：UnloadBinary(binCustomHandle_);
+    UnloadBinary(binCustomHandle_);
     return;
 }
 
@@ -313,6 +314,8 @@ HcclResult HcclCommunicator::LoadCustomKernel(void)
 {
     // 加载自定义算子
     // 请勿删除，该函数为用户自定义算子时使用，应加载句柄
+    const char *binPath1 = "/../aarch64-linux/lib64/device/lib64/libaicpu_custom.json";
+    CHK_RET(LoadCustomFile(binPath1, ACL_RT_BINARY_LOAD_OPT_CPU_KERNEL_MODE, 1, binCustomHandle_));
     return HCCL_SUCCESS;
 }
 
@@ -3192,7 +3195,57 @@ HcclResult HcclCommunicator::AllGatherOutPlace(const std::string &tag, void *inp
     return HCCL_SUCCESS;
 }
 
-HcclResult HcclCommunicator::AllGatherVOutPlace(const std::string &tag, void *inputPtr, void *outputPtr, 
+HcclResult HcclCommunicator::AllGatherFakeOutPlace(const std::string &tag, void *inputPtr, void *outputPtr,
+    u64 inputCount, HcclDataType dataType, HcclRtStream stream)
+{
+#ifndef CCL_KERNEL_AICPU
+    CHK_RET(CheckSuspendingStatus());
+    if (!IsAtomicInit()) {
+        HCCL_ERROR(
+            "[HcclCommunicator][AllGatherFakeOutPlace]errNo[0x%016llx] hccl init must be called before call this function",
+            HCCL_ERROR_CODE(HCCL_E_UNAVAIL));
+        return HCCL_E_UNAVAIL;
+    }
+
+    bool aicpuUnfoldMode = false;
+    if (GetExternalInputHcclAicpuUnfold() == true && (deviceType_ == DevType::DEV_TYPE_910_93 || deviceType_ == DevType::DEV_TYPE_910B) && (userRankSize_ != 1)) {
+        aicpuUnfoldMode = true;
+        HCCL_INFO("[LIP]unfold");
+    }
+
+    bool isCapture = StreamIsCapture(stream);
+
+    Stream streamObj(stream);
+    CHK_RET(callbackTask_->CallbackRegStream(stream));
+
+    std::vector<u32> &ranksPorts = groupNicRanksPort_.empty() ? nicRanksPort_ : groupNicRanksPort_;
+    implAlg_->SetHDCModeInfo(rankDevicePhyIdNicInfoMap_, ranksPorts, isSetHDCModeInfo_, isUseRankPort_);
+
+    u32 perDataSize = SIZE_TABLE[dataType];
+    u64 totalSize = inputCount * perDataSize * userRankSize_;
+
+    OpParam opParam;
+    opParam.tag = tag;
+    opParam.inputPtr = inputPtr;
+    opParam.inputSize = totalSize;
+    opParam.outputPtr = outputPtr;
+    opParam.outputSize = totalSize;
+    opParam.DataDes.count = inputCount;
+    opParam.DataDes.dataType = dataType;
+    opParam.reduceType = HcclReduceOp::HCCL_REDUCE_RESERVED;
+    opParam.stream = streamObj;
+    opParam.syncMode = SyncMode::DEFAULT_TIMEWAITSYNCMODE;
+    opParam.opBaseAtraceInfo = opBaseAtraceInfo_.get();
+    opParam.aicpuUnfoldMode = aicpuUnfoldMode;
+    opParam.isCapture = isCapture;
+    opParam.opType = HcclCMDType::HCCL_CMD_ALLGATHER_FAKE;
+
+    CHK_RET(ExecOp(HcclCMDType::HCCL_CMD_ALLGATHER_FAKE, opParam, true));
+#endif
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclCommunicator::AllGatherVOutPlace(const std::string &tag, void *inputPtr, void *outputPtr,
     u64 inputCount, const void *outputCounts, const void *outputDispls, HcclDataType dataType, HcclRtStream stream)
 {
 #ifndef CCL_KERNEL_AICPU

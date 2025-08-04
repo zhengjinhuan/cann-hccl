@@ -32,6 +32,7 @@ enum class HcclCMDType {
     HCCL_CMD_BATCH_GET,
     HCCL_CMD_ALLGATHER_V,
     HCCL_CMD_REDUCE_SCATTER_V,
+    HCCL_CMD_ALLGATHER_FAKE,
     HCCL_CMD_ALL,
     HCCL_CMD_MAX
 };
@@ -53,6 +54,7 @@ const std::map<HcclCMDType, std::string> HCOM_CMD_TYPE_STR_MAP{
     {HcclCMDType::HCCL_CMD_GATHER, "gather"},
     {HcclCMDType::HCCL_CMD_SCATTER, "scatter"},
     {HcclCMDType::HCCL_CMD_BATCH_SEND_RECV, "batch_send_recv"},
+    {HcclCMDType::HCCL_CMD_ALLGATHER_FAKE, "allgather_fake"},
     {HcclCMDType::HCCL_CMD_ALL, "all"},
     {HcclCMDType::HCCL_CMD_MAX, "max"}
 };

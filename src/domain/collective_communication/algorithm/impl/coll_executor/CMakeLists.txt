@@ -10,6 +10,7 @@ target_sources(hccl_alg PRIVATE
 )
 
 add_subdirectory(coll_all_gather)
+add_subdirectory(coll_all_gather_fake)
 add_subdirectory(coll_all_gather_v)
 add_subdirectory(coll_all_reduce)
 add_subdirectory(coll_reduce_scatter)

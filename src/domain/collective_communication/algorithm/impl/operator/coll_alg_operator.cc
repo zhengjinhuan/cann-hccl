@@ -339,7 +339,12 @@ HcclResult CollAlgOperator::GetDefaultAlgoLevel1V2(HcclCMDType hcclCMDType, u64 
     auto originalAlgTypeLevel0 = algType_.algoLevel0;
     bool disdeterniminsticWithInlineReduce = isInlineReduce && isRdmaReduce &&
         topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_DISABLE;
-
+    if (hcclCMDType == HcclCMDType::HCCL_CMD_ALLGATHER_FAKE) {
+        algType = AlgTypeLevel1::ALG_LEVEL1_RING;
+        HCCL_DEBUG("[CollAlgOperator][GetDefaultAlgoLevel1V2] The algTypeLevel1 is ALG_LEVEL1_RING "
+            "since hcclCMDType[%d].", hcclCMDType);
+        return HCCL_SUCCESS;
+    }
     // 对于不支持Rdma Lite的场景，下发性能较差，RS和AG需要一个很大的数据量（AR的一半）才能掩盖下发时间
     u64 pipelineMinSize = (isSupportRdmaLite_) ? (PIPELINE_MIN_SIZE) : (PIPELINE_MIN_SIZE_NO_LITE);
     if (((hcclCMDType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER && disdeterniminsticWithInlineReduce) ||
