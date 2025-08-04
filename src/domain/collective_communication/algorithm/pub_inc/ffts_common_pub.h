@@ -283,6 +283,43 @@ using HcclOpMetaInfo = struct HcclOpMetaInfoDef {
         return "";
 #endif
     }
+
+    static HcclOpMetaInfoDef GetOneForAllGatherFake(u32 algolevel1Type = 0, bool hugeData = false, bool smallCount = false,
+        CopyPattern copyPattern = CopyPattern::BCOPY, bool dataSplit = false, bool isAivMode = false)
+    {
+        HcclOpMetaInfoDef meta;
+        meta.opType = HcclCMDType::HCCL_CMD_ALLGATHER_FAKE; // 新增算子类型
+        meta.isEnableCache = true; // 是否做子图复用，如不需要，则置成false
+        // 后续参数是用来保证不同算法key的唯一性的，如果需要，可以提供给GetCacheKeyFake使用
+        meta.copyPattern = copyPattern;
+        meta.algolevel1Type = algolevel1Type;
+        meta.hugeData = hugeData;
+        meta.isSmallCount = smallCount;
+        meta.dataSplit = dataSplit;
+        meta.isAivMode = isAivMode;
+        return meta;
+    }
+
+    std::string GetCacheKeyFake() const
+    {
+#ifndef CCL_KERNEL_AICPU
+        std::string base = "MT_sustom_"; // 该前缀避免跟华为自研的冲突
+        std::string type = std::to_string(static_cast<int>(opType)); // 后续需要保持key的唯一性，可拓展不同的属性加以区分
+        // 后续参数是用来保证不同算法key的唯一性的，如果需要，可以提供给GetCacheKeyFake使用
+        std::string isRootRankStr = isRootRank ? "1" : "0";
+        std::string isSmallCountStr = isSmallCount ? "1" : "0";
+        std::string isDefaultPathStr = isDefaultPath ? "1" : "0";
+        std::string dataSplitStr = dataSplit ? "1" : "0";
+        std::string isAivModeStr = isAivMode ? "1" : "0";
+        return base + type + isRootRankStr + std::to_string(static_cast<int>(reduceType)) +
+               std::to_string(rootRank) + std::to_string(sliceNum) + std::to_string(static_cast<int>(dataType)) +
+               isSmallCountStr + isDefaultPathStr + std::to_string(piplineSliceNum) + std::to_string(algolevel1Type) +
+               std::to_string(static_cast<int>(copyPattern)) + dataSplitStr + isAivModeStr +
+               std::to_string(static_cast<int>(deterministic));;
+#else
+        return "";
+#endif
+    }
 };
 }
 #endif // FFTS_COMMON_PUB_H

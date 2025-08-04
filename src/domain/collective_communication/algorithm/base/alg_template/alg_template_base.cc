@@ -873,6 +873,21 @@ void ExecutorBase::CalcRecursiveHdLinkRelationForSecondScene(u32 rank,
     }
 }
 
+HcclResult ExecutorBase::ExecuteAicpuBarrier(const std::shared_ptr<Transport> &preLink,
+                                        const std::shared_ptr<Transport> &aftLink)
+{
+    // 同步与preLink保证数据收发已结束
+    CHK_RET(preLink->PostReady(stream_));
+ 
+    CHK_RET(aftLink->WaitReady(stream_));
+ 
+    // 同步与aftLink保证数据收发已结束
+    CHK_RET(aftLink->PostFin(stream_));
+ 
+    CHK_RET(preLink->WaitFin(stream_));
+    return HCCL_SUCCESS;
+}
+
 HcclResult ExecutorBase::ExecuteBarrier(const std::shared_ptr<Transport> &preLink,
                                         const std::shared_ptr<Transport> &aftLink)
 {

@@ -239,6 +239,11 @@ if(NOT BUILD_OPEN_PROJECT OR (BUILD_OPEN_PROJECT AND KERNEL_MODE))
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_gather/all_gather_hd_stage.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_gather/all_gather_sio_hccs.cc
 
+        # temp_all_gather_fake
+        ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_gather_fake/all_gather_fake_mesh_aicpu.cc
+        ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_gather_fake/all_gather_fake_ring_aicpu.cc
+        ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_gather_fake/all_gather_fake_ring_aicpu_async.cc
+
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_reduce/all_reduce_recursive_hd.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_reduce/all_reduce_ring.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_reduce/all_reduce_nhr_oneshot.cc
@@ -369,6 +374,10 @@ if(NOT BUILD_OPEN_PROJECT OR (BUILD_OPEN_PROJECT AND KERNEL_MODE))
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather/coll_all_gather_sio_hccs_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather/coll_all_gather_ring_zerocopy_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather/coll_all_gather_ring_zerocopy_exchange_executor.cc
+
+        # coll_all_gather_fake
+        ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather_fake/coll_all_gather_fake_executor.cc
+        ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather_fake/coll_all_gather_fake_mesh_executor.cc
 
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather_v/coll_all_gather_v_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather_v/coll_all_gather_v_ring_for_910_93_executor.cc

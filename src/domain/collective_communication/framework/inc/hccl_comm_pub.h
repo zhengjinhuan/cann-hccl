@@ -87,6 +87,8 @@ public:
         rtStream_t stream, HcomCollOpInfo *opInfo = nullptr);
     HcclResult AllGatherOutPlace(const std::string &tag, void *inputPtr, void *outputPtr, u64 inputCount,
         HcclDataType dataType, rtStream_t stream);
+    HcclResult AllGatherFakeOutPlace(const std::string &tag, void *inputPtr, void *outputPtr, u64 inputCount,
+        HcclDataType dataType, rtStream_t stream);
     HcclResult AllGatherVOutPlace(const std::string &tag, void *inputPtr, void *outputPtr, 
         u64 inputCount, const void *outputCounts, const void *outputDispls, HcclDataType dataType, HcclRtStream stream);
     HcclResult AllGatherV(const std::string &tag, const void *sendBuf, u64 sendCount, const void *recvBuf,

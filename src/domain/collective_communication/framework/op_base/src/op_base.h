@@ -102,6 +102,8 @@ extern "C" {
 HcclResult HcclCommInitClusterInfoMemConfig(const char *rankTableString, uint32_t rank,
                                             HcclCommConfig *config, HcclComm *comm);
 
+extern HcclResult HcclAllGatherFake(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclDataType dataType,
+    HcclComm comm, aclrtStream stream);
 #ifdef __cplusplus
 }
 #endif // __cplusplus

@@ -17,6 +17,7 @@ target_sources(hccl_alg PRIVATE
 add_subdirectory(component)
 add_subdirectory(temp_alltoall)
 add_subdirectory(temp_all_gather)
+add_subdirectory(temp_all_gather_fake)
 add_subdirectory(temp_all_reduce)
 add_subdirectory(temp_alltoallv)
 add_subdirectory(temp_broadcast)

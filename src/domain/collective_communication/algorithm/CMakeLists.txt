@@ -45,6 +45,7 @@ target_include_directories(hccl_alg PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/impl/coll_executor/coll_all_reduce/310P
     ${CMAKE_CURRENT_SOURCE_DIR}/impl/coll_executor/coll_all_to_all
     ${CMAKE_CURRENT_SOURCE_DIR}/impl/coll_executor/coll_all_gather
+    ${CMAKE_CURRENT_SOURCE_DIR}/impl/coll_executor/coll_all_gather_fake
     ${CMAKE_CURRENT_SOURCE_DIR}/impl/coll_executor/coll_all_gather/310P
     ${CMAKE_CURRENT_SOURCE_DIR}/impl/coll_executor/coll_all_gather_v
     ${CMAKE_CURRENT_SOURCE_DIR}/impl/coll_executor/coll_all_gather_v/310P
