@@ -66,7 +66,7 @@ HcclResult CalcMeshTransportReq::CalcTransportRequest(const std::string &tag, Tr
                     "ringIndex[%u], localRank[%u], "
                     "remoteRank[%u], inputMemType[%d], outputMemType[%d]",
                     tag.c_str(), ringIndex, userRank_,
-                    tmpTransport.remoteUserRank, inputMemType, outputMemType);
+                    subCommPlaneVector_[ringIndex][rankIndex], inputMemType, outputMemType);
             } else if (rankIndex != rank) {
                 tmpTransport.isValid = true;
                 tmpTransport.localUserRank  = userRank_;
