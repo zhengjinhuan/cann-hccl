@@ -4833,7 +4833,7 @@ HcclResult HcclCommunicator::ExecOp(HcclCMDType opType, OpParam &opParam)
         CHK_RET(algOperator->CalcResRequest(algName, opParam, resRequest));
         resRequest.isInGraphCaptureZeroCopy = isInGraphCaptureZeroCopy;
 
-        // 不允许包含 0-1 卡之间的建链请求
+        // 不允许包含 0-1、1-2 卡之间的建链请求
         RankId rank0 = 0U;
         RankId rank1 = 1U;
         RankId rank2 = 2U;
