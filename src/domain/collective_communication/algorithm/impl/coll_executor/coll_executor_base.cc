@@ -80,7 +80,8 @@ HcclResult CollExecutorBase::PrepareCommInfoToDevice(AlgResourceResponse& algRes
     return HCCL_SUCCESS;
 }
 
-HcclResult CollExecutorBase::CalcIncreLinkRequest(const OpParam& param, AlgResourceRequest &resourceRequest)
+HcclResult CollExecutorBase::CalcIncreLinkRequest(const OpParam& param, std::set<u32>& ranksLinked, 
+    AlgResourceRequest &resourceRequest, bool& needIncreLink)
 {
     return HCCL_SUCCESS;
 }

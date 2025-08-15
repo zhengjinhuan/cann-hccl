@@ -53,7 +53,7 @@ public:
     HcclResult PrepareCommInfoToDevice(const std::string& algName, AlgResourceResponse& algResource);
     // batchsendrecv判断是否需要增量建链
     HcclResult CalcIncreLinkRequest(const std::string& algName, const OpParam& param,
-        AlgResourceRequest& resourceRequest);
+        std::set<u32>& ranksHasLinked, AlgResourceRequest &resourceRequest, bool& needIncreLink);
     AlgType GetAlgType();
     void SetLegacyHcclImpl(std::unique_ptr<hcclImpl> &hcclImpl);
     HcclResult SetAlgOpContext(AlgOpContext algOpContext);
