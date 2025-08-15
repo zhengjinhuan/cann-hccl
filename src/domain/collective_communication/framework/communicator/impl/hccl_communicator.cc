@@ -4696,6 +4696,23 @@ HcclResult HcclCommunicator::GetInfoFromDevice(const OpParam &opParam,
     return HCCL_SUCCESS;
 }
 
+HcclResult HcclCommunicator::SaveRankInfoHasLinked(const AlgResourceRequest& resRequest)
+{
+    for (auto &levelNSubCommTransport : resRequest.opTransport) {
+        for (auto &singleSubCommTransport : levelNSubCommTransport) {
+            for (auto &transportRequest : singleSubCommTransport.transportRequests) {
+                if (transportRequest.isValid) {
+                    ranksLinked_.insert(transportRequest.remoteUserRank);
+                    HCCL_INFO("[HcclCommunicator][SaveRankInfoHasLinked]Insert remote Rank[%u] to ranksLinked Set.",
+                        transportRequest.remoteUserRank);
+                }
+            }
+        }
+    }
+
+    return HCCL_SUCCESS;
+}
+
 HcclResult HcclCommunicator::RegressCalPreOp(AlltoAllOperator* &alltoAllOperator, const OpParam &opParam,
     std::unique_ptr<PreProcessMetaInfo> &preMetaInfo)
 {
@@ -4798,10 +4815,14 @@ HcclResult HcclCommunicator::ExecOp(HcclCMDType opType, OpParam &opParam, bool i
         CHK_RET(IncreAllocLink(newTag, opParam, resRequest, resMap_[newTag]));
     }
     InsertNewTagToTagMap(newTag, opParam.tag);
+    bool needIncreLink = false;
     if (resMap_.find(newTag) == resMap_.end()) {
         AlgResourceRequest resRequest;
         CHK_RET(algOperator->CalcResRequest(algName, opParam, resRequest));
         resRequest.isInGraphCaptureZeroCopy = isInGraphCaptureZeroCopy;
+        if (opType == HcclCMDType::HCCL_CMD_BATCH_SEND_RECV) {
+            CHK_RET(SaveRankInfoHasLinked(resRequest));
+        }
         HcclResult ret = AllocAlgResource(newTag, opType, opParam, resRequest, resMap_[newTag]);
         CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[HcclCommunicator][ExecOp] AllocAlgResource failed, algName=[%s]", algName.c_str()), ret);
 
@@ -4830,8 +4851,10 @@ HcclResult HcclCommunicator::ExecOp(HcclCMDType opType, OpParam &opParam, bool i
     } else if (opType == HcclCMDType::HCCL_CMD_BATCH_SEND_RECV) {
         // batchsendrecv需要根据任务来确定和哪些卡建链，因此复用tag，并在此基础上实现增量建链
         AlgResourceRequest resRequest;
-        CHK_RET(algOperator->CalcIncreLinkRequest(algName, opParam, resRequest));
-        CHK_RET(IncreAllocLink(newTag, opParam, resRequest, resMap_[newTag]));
+        CHK_RET(algOperator->CalcIncreLinkRequest(algName, opParam, ranksLinked_, resRequest, needIncreLink));
+        if (needIncreLink) {
+            CHK_RET(IncreAllocLink(newTag, opParam, resRequest, resMap_[newTag]));
+        }
     }
 
     // 算法执行
@@ -4861,7 +4884,7 @@ HcclResult HcclCommunicator::ExecOp(HcclCMDType opType, OpParam &opParam, bool i
         HCCL_INFO("[HcclCommunicator][ExecOp] aicpu Unfold mode algType[%s], inplaceSupportRetry_[%d], opType[%d], "
             "isInplaceStatus_[%d], inPlaceSupportRetryStatus_[%d]",
             AlgTypeToStr(algType).c_str(), inplaceSupportRetry_, opType, isInplaceStatus_, inPlaceSupportRetryStatus_);
-        CHK_RET(OrchestrateAicpu(opType, algName, opParam, resMap_[newTag], newTag, algType, isCustom));
+        CHK_RET(OrchestrateAicpu(opType, algName, opParam, resMap_[newTag], newTag, algType, isCustom, needIncreLink));
     } else {
         // HOST展开aclgraph场景，capture从流
         if (!selectAivAlg) {
@@ -6492,7 +6515,7 @@ HcclResult HcclCommunicator::GetReportHcclMC2Info(const Stream &kfcStream, const
 
 HcclResult HcclCommunicator::OrchestrateAicpu(const HcclCMDType &opType, const std::string &algName,
     const OpParam &param, const AlgResourceResponse &algResource, const std::string &newTag, AlgType algType,
-    bool isCustom)
+    bool isCustom, bool needIncreAlloc)
 {
 #ifndef CCL_KERNEL_AICPU
      uint64_t streamMode = 0;
@@ -6508,7 +6531,7 @@ HcclResult HcclCommunicator::OrchestrateAicpu(const HcclCMDType &opType, const s
         CHK_RET(AicpuResourceInit(algName, algResource, newTag, aicpuInitStream, opType, isCustom));
         CHK_RET(GetReportHcclMC2Info(tmpStream, algResource.slaveDevStreams));
     } else if (newTagResAlloced_.find(newTag) == newTagResAlloced_.end() ||
-        opType  == HcclCMDType::HCCL_CMD_BATCH_SEND_RECV) {
+        (opType  == HcclCMDType::HCCL_CMD_BATCH_SEND_RECV && needIncreAlloc)) {
         // 2、通信域内非首次，但是有新的newTag，查看是否需要补充资源。
         PetersonLockGuard guard(hostDeviceLock_.get());
         CHK_PRT_RET(guard.IsLockFailed(),

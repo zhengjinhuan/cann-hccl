@@ -146,7 +146,7 @@ HcclResult CollAlgOperator::PrepareCommInfoToDevice(const std::string& algName, 
 }
 
 HcclResult CollAlgOperator::CalcIncreLinkRequest(const std::string& algName, const OpParam& param,
-    AlgResourceRequest& resourceRequest)
+    std::set<u32>& ranksHasLinked, AlgResourceRequest &resourceRequest, bool& needIncreLink)
 {
     if (executor_.get() == nullptr) {
         executor_ = CollAlgExecRegistry::Instance().GetAlgExec(algName, dispatcher_, topoMatcher_);
@@ -154,7 +154,7 @@ HcclResult CollAlgOperator::CalcIncreLinkRequest(const std::string& algName, con
             HCCL_ERROR("[BatchSendRecvOperator][CalcIncreLinkRequest]Fail to find executor for algName[%s]",
             algName.c_str()), HCCL_E_PARA);
     }
-    return executor_->CalcIncreLinkRequest(param, resourceRequest);
+    return executor_->CalcIncreLinkRequest(param, ranksHasLinked, resourceRequest, needIncreLink);
 }
 
 void CollAlgOperator::SetTopoAttr(AlgConfigurator* algConfigurator)

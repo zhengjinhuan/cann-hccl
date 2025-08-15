@@ -41,7 +41,8 @@ public:
     virtual HcclResult PrepareCommInfoToDevice(AlgResourceResponse& algResource);
 
     // batchsendrecv需要增量建链
-    virtual HcclResult CalcIncreLinkRequest(const OpParam& param, AlgResourceRequest &resourceRequest);
+    virtual HcclResult CalcIncreLinkRequest(const OpParam &param, std::set<u32> &ranksLinked,
+                                            AlgResourceRequest &resourceRequest, bool &needIncreLink);
 
     static HcclResult RunTemplate(const std::unique_ptr<AlgTemplateBase> &tempAlg, const SubCommInfo &commInfo);
 

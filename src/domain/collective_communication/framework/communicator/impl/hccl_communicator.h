@@ -511,6 +511,7 @@ private:
     HcclResult Clean(std::shared_ptr<HDCommunicate> &controlH2D, std::shared_ptr<HDCommunicate> &statusD2H);
     HcclResult SwitchNic(uint32_t nRanks, uint32_t *ranks, bool *useBackup,
         std::shared_ptr<HDCommunicate> &controlH2D, std::shared_ptr<HDCommunicate> &statusD2H);
+    HcclResult SaveRankInfoHasLinked(const AlgResourceRequest& resRequest);
 
     u32 deviceNumPerServer_;
     HcclDispatcher dispatcher_; // dispatcher放到最后析构
@@ -705,7 +706,8 @@ private:
     HcclResult AicpuResourceRefresh(const AlgResourceResponse &algResource, const std::string &newTag, 
         const HcclCMDType opType);
     HcclResult OrchestrateAicpu(const HcclCMDType &opType, const std::string &algName, const OpParam &param,
-        const AlgResourceResponse &algResource, const std::string &newTag, AlgType algType, bool isCustom = false);
+        const AlgResourceResponse &algResource, const std::string &newTag, AlgType algType, bool isCustom = false,
+        bool needIncreAlloc = false);
     template <typename T>
     HcclResult CopyVectorToDeviceMem(const u64 len, DeviceMem &dstDeviceMem, const std::vector<T> &srcVec);
     template <typename T>
@@ -904,6 +906,9 @@ private:
 
     // alltoallv
     HostMem hostCollectBuffer_;
+
+    // batchsendrecv
+    std::set<u32> ranksLinked_{};
 
     // AIV通信同步标识
     s32 aivTag_ = 1;
