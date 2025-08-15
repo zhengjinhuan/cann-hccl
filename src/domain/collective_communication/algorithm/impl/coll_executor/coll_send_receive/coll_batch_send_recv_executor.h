@@ -20,7 +20,9 @@ public:
     ~CollBatchSendRecvExecutor() = default;
     HcclResult Orchestrate(OpParam& param, AlgResourceResponse& algRes) override;
     // 增量建链资源计算接口
-    HcclResult CalcIncreLinkRequest(const OpParam& param, AlgResourceRequest& resourceRequest) override;
+    HcclResult CalcIncreLinkRequest(const OpParam &param, std::set<u32> &ranksLinked,
+                                    AlgResourceRequest &resourceRequest, bool &needIncreLink) override;
+
 protected:
     /* *************** 资源计算 *************** */
     void ParseParam(const OpParam& param) override;
