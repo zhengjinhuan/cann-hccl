@@ -2168,8 +2168,9 @@ HcclResult HcclCommunicator::HcclGetAlgExecParam(const std::string &tag, HcclCMD
     //gettag
     HCCL_INFO("SPK, rank %llu", userRank_);
     u32 maxCorePerRank = aivCoreLimit / userRankSize_;
-    GetAivTag(algDesc.aivTagNum, false, aivSuperKernelArgs.tag); // workflowmode为图模式
+    aivSuperKernelArgs.tag = aivTag_;
     aivSuperKernelArgs.clearEnable = (clearEnable?1:0);
+    aivTag_ = GetNextAivTag(aivTag_, algDesc.aivTagNum);
     
     if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE) {
         aivSuperKernelArgs.blockdim = userRankSize_; // allreduce现在不支持多核，固定ranksize核
@@ -2188,21 +2189,6 @@ HcclResult HcclCommunicator::HcclGetAlgExecParam(const std::string &tag, HcclCMD
         &aivSuperKernelArgs, sizeof(AivSuperKernelArgs), 
         HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_HOST_TO_DEVICE));
     commContext = sendAlgParamMemPtr;
-#endif
-    return HCCL_SUCCESS;
-}
-
-HcclResult HcclCommunicator::GetAivTag(s32 tagNum, bool isCapture, s32 &aivTag)
-{
-#ifndef CCL_KERNEL_AICPU
-    bool useOpbaseFlag = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && !isCapture);
-    if (useOpbaseFlag) {
-        aivTag = aivOpbaseTag_;
-        aivOpbaseTag_ = GetNextAivTag(aivOpbaseTag_, tagNum);
-    } else {
-        aivTag = aivOffloadTag_;
-        aivOffloadTag_ = GetNextAivTag(aivOffloadTag_, tagNum);
-    }
 #endif
     return HCCL_SUCCESS;
 }
@@ -4851,10 +4837,10 @@ HcclResult HcclCommunicator::ExecOp(HcclCMDType opType, OpParam &opParam, bool i
     // 算法执行
     bool selectAivAlg = algDesc.isAivMode;
     if (selectAivAlg) {
-        GetAivTag(algDesc.aivTagNum, opParam.isCapture, opParam.aivTag);
-        HCCL_INFO("[HcclCommunicator][ExecOp] tag[%s] userRank[%u] cur aiv tag [%d]",
-            identifier_.c_str(), userRank_, opParam.aivTag);
+        HCCL_INFO("[HcclCommunicator][ExecOp] userRank[%u] cur aiv tag [%d]", userRank_, aivTag_);
+        opParam.aivTag = aivTag_;
         opParam.aicpuUnfoldMode = false;
+        aivTag_ = GetNextAivTag(aivTag_, algDesc.aivTagNum);
         CHK_RET(HandleAclGraphFirstOpAivBuff(opParam.stream.ptr()));
         if (aivClearEnable_) {
             // 用于判断图模式是否清零
@@ -5035,10 +5021,10 @@ HcclResult HcclCommunicator::ExecOpAlltoAll(HcclCMDType opType, OpParam &opParam
     // 算法执行
     bool selectAivAlg = algDesc.isAivMode;
     if (selectAivAlg) {
-        GetAivTag(algDesc.aivTagNum, opParam.isCapture, opParam.aivTag);
-        HCCL_INFO("[HcclCommunicator][ExecOpAlltoAll] tag[%s] userRank[%u] cur aiv tag [%d]",
-            identifier_.c_str(), userRank_, opParam.aivTag);
+        HCCL_INFO("[HcclCommunicator][ExecOpAlltoAll] userRank[%u] cur aiv tag [%d]", userRank_, aivTag_);
+        opParam.aivTag = aivTag_;
         opParam.aicpuUnfoldMode = false;
+        aivTag_ = GetNextAivTag(aivTag_, algDesc.aivTagNum);
         CHK_RET(HandleAclGraphFirstOpAivBuff(opParam.stream.ptr()));
         if (aivClearEnable_) {
             // 用于判断图模式是否清零
@@ -6787,10 +6773,10 @@ HcclResult HcclCommunicator::AllocAlgResource(const std::string &newTag, HcclCMD
         bool useOpbaseFlag = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && !opParam.isCapture);
         ret = cclBufferManager_.CreateCommAIVbuffer(useOpbaseFlag);
         CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Alloc][AlgResource]Create CommAIVbuffer failed"), ret);
-        if (useOpbaseFlag) { // 单算子非Capture模式，对应aivOpbaseTag_
+        if (useOpbaseFlag) { // 单算子非Capture模式
             algResResponse.aivInputMem = cclBufferManager_.GetInAivOpbaseBuffer();
             algResResponse.aivOutputMem = cclBufferManager_.GetOutAivOpbaseBuffer();
-        } else { // 静态图或者Capture模式，对应aivOffloadTag_
+        } else { // 静态图或者Capture模式
             algResResponse.aivInputMem = cclBufferManager_.GetInAivOffloadbuffer();
             algResResponse.aivOutputMem = cclBufferManager_.GetOutAivOffloadbuffer();
         }
@@ -9466,8 +9452,7 @@ HcclResult HcclCommunicator::AivResume()
         CHK_RET(cclBufferManager_.ClearCommAIVbuffer());
         HCCL_INFO("[AIV][AivResumeClearSyncBuf] clear aiv buffer done");
 
-        aivOpbaseTag_ = TAG_INIT_VALUE;
-        aivOffloadTag_ = TAG_INIT_VALUE;
+        aivTag_ = TAG_INIT_VALUE;
         HCCL_INFO("[AIV][AivResume] clear aiv tag done");
     }
     return HCCL_SUCCESS;

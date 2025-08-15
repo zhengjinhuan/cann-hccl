@@ -239,8 +239,6 @@ public:
     HcclResult HcclGetAlgExecParam(const std::string &tag, HcclCMDType opType, u64 count, void *inputPtr, void *outputPtr,
         bool clearEnable, HcclDataType dataType, HcclReduceOp op, void *&commContext, u64 &len, u32 aivCoreLimit);
 
-    HcclResult GetAivTag(s32 tagNum, bool isCapture, s32 &aivTag);
-
     HcclResult CheckDeviceType(const DevType deviceType) const;
 
     HcclResult CheckReductionOp(const HcclReduceOp op) const;
@@ -908,8 +906,7 @@ private:
     HostMem hostCollectBuffer_;
 
     // AIV通信同步标识
-    s32 aivOpbaseTag_ = 1; // 动态图或者单算子非Capture模式的tag
-    s32 aivOffloadTag_ = 1; // 静态图或者Capture模式的tag
+    s32 aivTag_ = 1;
     std::vector<DeviceMem> aivOffloadCommInfoMem_; // 图模式每个算子单独一块内存维护通信域信息
 
     // Host侧收集的数据

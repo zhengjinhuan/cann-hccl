@@ -167,7 +167,7 @@ using AivSuperKernelArgs = struct AivSuperKernelArgsDef {
     u64 dataType;
     u64 reduceOp;
     u64 blockdim;
-    s32 tag; // 第几次调用，定时重置成1
+    s64 tag; // 第几次调用，定时重置成1
     s64 clearEnable;
  
     AivSuperKernelArgsDef(void** buffIn, void** buffOut, u32 rank,
