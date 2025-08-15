@@ -59,6 +59,18 @@ bool ZeroCopyAclGraph::SetAclGraphZeroCopyMode(
         return false;
     }
 
+    bool isReduceOps = (
+        opType == HCCL_CMD_ALLREDUCE ||
+        opType == HCCL_CMD_REDUCE ||
+        opType == HCCL_CMD_REDUCE_SCATTER ||
+        opType == HCCL_CMD_REDUCE_SCATTER_V
+    );
+    if (isReduceOps == true) {
+        HCCL_INFO("[ZeroCopyAclGraph][SetAclGraphZeroCopyMode] Hccl Ops is Reduce Type Ops, "
+                  "can't set graph zero copy mode(TESTING MODE NOW).");
+        return fasle;
+    }
+
     GetStreamCaptureInfo(opParam.stream.ptr(), rtModel, isCapture);
     if (isCapture) {
         isInGraphCaputureZeroCopy = SetGraphMode(opType, opParam, impl, bufferSize);
