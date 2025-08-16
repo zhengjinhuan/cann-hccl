@@ -90,7 +90,7 @@ protected:
     bool OpSyncCheckCommSize(const CommPlane levelIndex, const u32 expectedSize);
     HcclResult InplaceOpSync(OpParam &param, ExecMem &execMem);
 
-    HcclResult CopyAivCommInfoToDevice(const CommPlane levelIndex, const u32 subLevelIndex,
+    virtual HcclResult CopyAivCommInfoToDevice(const CommPlane levelIndex, const u32 subLevelIndex,
         AlgResourceResponse& algResource);
 
     /* ---------------以下为 protected 成员变量定义领域-------------------------- */

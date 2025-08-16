@@ -450,7 +450,7 @@ HcclResult RegisterKernel(DevType deviceType)
 }
 
 HcclResult Barrier(void** cclBuffersOut, u32 rank, u32 rankSize, rtStream_t stream, s32 step, u32 serverNum, u32 devType,
-                const std::string& comm)
+                const std::string& comm, u32 deterministic = 0)
 {
     uint64_t beginTime = 0;
     #ifndef CCL_KERNEL_AICPU
@@ -463,6 +463,7 @@ HcclResult Barrier(void** cclBuffersOut, u32 rank, u32 rankSize, rtStream_t stre
         HcclDataType::HCCL_DATA_TYPE_RESERVED, HcclReduceOp::HCCL_REDUCE_RESERVED, 0, step,
         false, 0, 0, false, serverNum, devType
     };
+    aivKernelArgs.deterministic = deterministic;
     rtTaskCfgInfo_t taskCfgInfo = { 0, 0, 1 };
     rtArgsEx_t argsEx { &aivKernelArgs, nullptr, sizeof(aivKernelArgs), 0, 0, 0, 0, 0 };
     HcclResult ret = hrtKernelLaunchWithFlagV2(GetStubFunc(HcclCMDType::HCCL_CMD_INVALID,
@@ -471,7 +472,7 @@ HcclResult Barrier(void** cclBuffersOut, u32 rank, u32 rankSize, rtStream_t stre
     struct TaskParaGeneral taskParaGeneral;
 
     u8* flagAddr;
-    if (devType == static_cast<u32>(DevType::DEV_TYPE_910_93) && serverNum > 1) {
+    if (devType == static_cast<u32>(DevType::DEV_TYPE_910_93) && (serverNum > 1 || deterministic == 1)) {
         flagAddr = static_cast<u8 *>(cclBuffersOut[0]);
     } else {
         flagAddr = static_cast<u8 *>(cclBuffersOut[rank]);
@@ -491,16 +492,16 @@ HcclResult Barrier(void** cclBuffersOut, u32 rank, u32 rankSize, rtStream_t stre
     return HCCL_SUCCESS;
 }
 
-HcclResult ClearAivSyncBuf(void** cclBuffersOut, rtStream_t stream,  const AivTopoArgs &topoArgs)
+HcclResult ClearAivSyncBuf(void** cclBuffersOut, rtStream_t stream, const AivTopoArgs &topoArgs, u32 deterministic)
 {
     u32 rank = topoArgs.rank;
     u32 rankSize = topoArgs.rankSize;
     u32 serverNum = topoArgs.serverNum;
     u32 devType = static_cast<u32>(topoArgs.devType);
-    CHK_RET(Barrier(cclBuffersOut, rank, rankSize, stream, 1, serverNum, devType, topoArgs.identify));
+    CHK_RET(Barrier(cclBuffersOut, rank, rankSize, stream, 1, serverNum, devType, topoArgs.identify, deterministic));
 
     u8* flagAddr;
-    if (topoArgs.devType == DevType::DEV_TYPE_910_93 && serverNum > 1) {
+    if (topoArgs.devType == DevType::DEV_TYPE_910_93 && (serverNum > 1 || deterministic == 1)) {
         flagAddr = static_cast<u8 *>(cclBuffersOut[0]);
     } else {
         flagAddr = static_cast<u8 *>(cclBuffersOut[rank]);
@@ -511,7 +512,7 @@ HcclResult ClearAivSyncBuf(void** cclBuffersOut, rtStream_t stream,  const AivTo
 
     CHK_RET(hrtMemAsyncCopy(flagMem.ptr(), AIV_FLAG_AREA_SIZE, zeroMem.ptr(), AIV_FLAG_AREA_SIZE,
         HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_DEVICE, stream));
-    CHK_RET(Barrier(cclBuffersOut, rank, rankSize, stream, RESET_TAIL_SYNC_TAG, serverNum, devType, topoArgs.identify));
+    CHK_RET(Barrier(cclBuffersOut, rank, rankSize, stream, RESET_TAIL_SYNC_TAG, serverNum, devType, topoArgs.identify, deterministic));
     HCCL_INFO("[AIV][ClearAivSyncBuf] clearaiv done");
     return HCCL_SUCCESS;
 }
@@ -559,7 +560,7 @@ HcclResult ExecuteKernelLaunchInner(const AivOpArgs &opArgs, const AivTopoArgs &
         resourceArgs.buffersOut[RANK_FIVE], resourceArgs.buffersOut[RANK_SIX], resourceArgs.buffersOut[RANK_SEVEN]);
 
     KernelArgsType argsType = KernelArgsType::ARGS_TYPE_SERVER;
-    bool ifMultiServer91093 = topoArgs.devType == DevType::DEV_TYPE_910_93 &&  topoArgs.serverNum > 1;
+    bool ifMultiServer91093 = topoArgs.devType == DevType::DEV_TYPE_910_93 && (topoArgs.serverNum > 1  || algArgs.deterministic == 1);
     if (topoArgs.devType == DevType::DEV_TYPE_910_93 && opArgs.cmdType == HcclCMDType::HCCL_CMD_ALLTOALLV &&
         topoArgs.serverNum > 1) {
         argsType = KernelArgsType::ARGS_TYPE_SUPERPOD;
@@ -576,7 +577,7 @@ HcclResult ExecuteKernelLaunchInner(const AivOpArgs &opArgs, const AivTopoArgs &
         if (opArgs.isOpBase) {
             SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB);
         }
-        ClearAivSyncBuf(resourceArgs.buffersOut, resourceArgs.stream, topoArgs);
+        ClearAivSyncBuf(resourceArgs.buffersOut, resourceArgs.stream, topoArgs, algArgs.deterministic);
         if (opArgs.isOpBase) {
             SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
         }

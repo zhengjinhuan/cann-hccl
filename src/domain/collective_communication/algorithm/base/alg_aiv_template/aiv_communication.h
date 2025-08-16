@@ -76,11 +76,16 @@
 #include "aiv_reduce_scatter_deter_910b_smalldata.h"
 #include "aiv_reduce_scatter_deter_910b_middata.h"
 #include "aiv_reduce_scatter_deter_910b_bigdata.h"
+#include "aiv_all_reduce_91093_deter.h"
+#include "aiv_reduce_scatter_91093_deter.h"
 
 using namespace AscendC;
 
 #define AIV_ALL_REDUCE_KERNEL_BATCH_DEF(type) \
 extern "C" __global__ __aicore__ void aiv_all_reduce_##type(KERNEL_ARGS_DEF) { \
+    if (devType == DEV_TYPE_910_93 && deterministic == 1){ \
+        return aiv_all_reduce_91093_deter<type>(KERNEL_ARGS_CALL); \
+    } \
     if (isOpBase) { \
         if (deterministic == 1) { \
             if (len * sizeof(type) < AIV_ALL_REDUCE_DETER_MID_SIZE) { \
@@ -226,6 +231,9 @@ extern "C" __global__ __aicore__ void aiv_all_gather_v_##type(EXTERN_KERNEL_ARGS
 
 #define AIV_REDUCE_SCATTER_KERNEL_BATCH_DEF(type) \
 extern "C" __global__ __aicore__ void aiv_reduce_scatter_##type(KERNEL_ARGS_DEF) { \
+    if (devType == DEV_TYPE_910_93 && deterministic == 1){ \
+        return aiv_reduce_scatter_91093_deter<type>(KERNEL_ARGS_CALL); \
+    } \
     if (devType == DEV_TYPE_910_93 && serverNum > 1) { \
         if (isOpBase) { \
             return aiv_reduce_scatter_crossnode_91093<type>(KERNEL_ARGS_CALL); \
@@ -275,7 +283,7 @@ extern "C" __global__ __aicore__ void aiv_reduce_scatter_v_##type(EXTERN_KERNEL_
 
 // aiv sync
 extern "C" __global__ __aicore__ void hccl_aiv_sync(KERNEL_ARGS_DEF) {
-    if (devType == DEV_TYPE_910_93 && serverNum > 1) { \
+    if (devType == DEV_TYPE_910_93 && (serverNum > 1 || deterministic == 1)) { \
         return aiv_sync_91093_inner(KERNEL_ARGS_CALL); \
     } else  { \
         return aiv_sync_910b_inner(KERNEL_ARGS_CALL); \

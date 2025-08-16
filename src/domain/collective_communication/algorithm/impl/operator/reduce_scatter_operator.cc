@@ -311,9 +311,22 @@ HcclResult ReduceScatterOperator::SelectAlgfor91093(const OpParam& param, std::s
                 (userRankSize_ <= ONE_EIGHTH_MAX_BLOCK_DIM && dataSize <= AIV_REDUCE_SCATTER_A3_SMALL_RANKSIZE_ENTRY_SIZE) ||
                 (userRankSize_ <= ONE_THIRD_MAX_BLOCK_DIM && dataSize <= AIV_REDUCE_SCATTER_A3_MID_RANKSIZE_ENTRY_SIZE) ||
                 (dataSize <= AIV_REDUCE_SCATTER_A3_LARGE_RANKSIZE_ENTRY_SIZE));
+    // A3 AIV 确定性 超节点内(单机与跨机) 支持单算子与图模式 限制单卡数据量8MB
+    bool isSupportAivDeter = (superPodNum_ == 1) &&  topoMatcher_->GetAivModeConfig() &&
+                        IsSupportAIVReduce(param.DataDes.dataType, param.reduceType) &&
+                        (topoMatcher_->GetDeterministicConfig() != DETERMINISTIC_DISABLE) &&
+                        (dataSize * userRankSize_ < HCCL_SMALL_COUNT_8_MB) &&
+                        (!retryEnable_) && userRankSize_ > 1;
     bool isAivMode = topoMatcher_->GetAivModeConfig() && IsSupportAIVReduce(param.DataDes.dataType, param.reduceType) &&
         ((serverNum_ == 1 && ((isOpbase && dataSize <= AIV_REDUCE_SCATTER_A3_ENTRY_SIZE) ||
         (!isOpbase && dataSize <= AIV_REDUCE_SCATTER_A3_GRAPH_ENTRY_SIZE))) || isAivCrossnodeMode) && topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_DISABLE;
+
+    if (isSupportAivDeter){
+        algName = "ReduceScatterMeshAivFor91093Executor";
+        HCCL_INFO("[SelectAlgfor91093] reduce_scatter SelectAlgfor91093 algName [%s]", algName.c_str());
+        return HCCL_SUCCESS;
+    }
+
     if (isAivMode) {
         if (isAivCrossnodeMode) {
             algName = "ReduceScatterMeshAivFor91093Executor"; 
@@ -343,15 +356,6 @@ HcclResult ReduceScatterOperator::SelectAlgfor91093(const OpParam& param, std::s
     bool dmaReduceLimit = (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) && isPowOfTwo &&
         ((commInputSize * HCCL_DEVICE_NUM_TWO < param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] * userRankSize_) ||
         retryEnable_);
-    bool smallCountOptimSingleServer =
-        (!retryEnable_) &&
-        (serverNum_ == 1) &&
-        ((workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) ||
-        (workflowMode_ != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && !param.aicpuUnfoldMode)) &&
-        isSupportInlineReduce &&
-        (deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) &&
-        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_512_KB) &&
-        !GetExternalInputInterHccsDisable() && !dmaReduceLimit;
     bool smallCountOptimMultiServer =
         isSupportInlineReduce &&
         (deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) && (serverNum_ != 1) && (superPodNum_ == 1) &&
@@ -363,15 +367,11 @@ HcclResult ReduceScatterOperator::SelectAlgfor91093(const OpParam& param, std::s
         algName = "AllGatherSioHccsExecutor";
     } else if (multiModuleDiffDeviceNumMode_) {
         algName = "ReduceScatterComm";
-    } else if (smallCountOptimMultiServer && !isPowOfTwo &&
+    } else if (smallCountOptimMultiServer && !isPowOfTwo && // 非2次幂场景下图模式和单算子选择一致
         (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_256_KB)) {
         algName = "ReduceScatterComm";
         algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_HD;
-    } else if (smallCountOptimSingleServer ||
-        (smallCountOptimMultiServer && isPowOfTwo &&
-        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] * serverNum_ <= HCCL_SMALL_COUNT_1_MB))) {
-        algName = "ReduceScatterDeterExecutor";
-    } else if (param.supportZeroCopy && isSupportInlineReduce) {    // 不申请scratch ==> 不支持非InlineReduce
+    } else if (param.supportZeroCopy && isSupportInlineReduce) { // 暂不开启零拷贝！
         const u32 SEVER_NUM_FOUR = 4;
         if (serverNum_ < SEVER_NUM_FOUR || isAHCAlgo) {
             algName = "ReduceScatterRingZerocopyExecutor";      // 非连续数据通信（限制Server数，避免数据切太碎）
@@ -382,34 +382,18 @@ HcclResult ReduceScatterOperator::SelectAlgfor91093(const OpParam& param, std::s
         if (topoType_ == TopoType::TOPO_TYPE_NP_SINGLE_RING) {
             algName = "ReduceScatterRingFor91093Executor";
         } else if (topoType_ == TopoType::TOPO_TYPE_NP_DOUBLE_RING) {
-            if (IsSupportUnifiedMarch(param, topoType_, serverNum_, superPodNum_)) {
-                algName = "ReduceScatterSemiRingExecutor";
-            } else if (GetExternalInputEnableRdmaSdmaConcurrent() && !param.aicpuUnfoldMode &&
-                (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE)) {
-                if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB)) {
-                    algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_RING;
-                    HCCL_WARNING("[ReduceScatterOperator][SelectAlgfor91093] env HCCL_CONCURRENT_ENABLE is set, "
-                        "set interserver algo to ring.");
-                }
-                algName = "ReduceScatterDoubleRingConcurrentExecutor";
+            s32 HCCS_PORT_NUM_910_93_7 = 7;
+            if (hccsPortNum_ == HCCS_PORT_NUM_910_93_7) {
+                algName = "ReduceScatterFastDoubleRingFor91093Executor";
             } else {
-                s32 HCCS_PORT_NUM_910_93_7 = 7;
-                if (hccsPortNum_ == HCCS_PORT_NUM_910_93_7) {
-                    algName = "ReduceScatterFastDoubleRingFor91093Executor";
-                } else {
-                    algName = "AlignedReduceScatterDoubleRingFor91093Executor";
-                }
+                algName = "AlignedReduceScatterDoubleRingFor91093Executor";
             }
         } else {
             algName = "ReduceScatterComm";
         }
     }
 
-    if (GetExternalInputEnableRdmaSdmaConcurrent()) {
-        if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB)) {
-                algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_RING;
-        }
-    } else if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB || 
+    if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB || 
             (algType_.algoLevel0 == AlgTypeLevel0::ALG_LEVEL0_WHOLE_RING && algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_WHOLE_RING) ||
              algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_AHC ||  algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_AHC_BROKE)
         && (algName != "ReduceScatterComm" && algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_HD)) {
