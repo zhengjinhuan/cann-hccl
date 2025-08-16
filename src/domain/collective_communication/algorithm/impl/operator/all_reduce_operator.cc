@@ -34,9 +34,9 @@ HcclDataCountType AllReduceOperator::GetCountTypeForDeterAllReduce(const u64 cou
 {
     u64 dataSize = SIZE_TABLE[dataType] * count;
     if ((GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB)) {
-        if (dataSize <= HCCL_SMALL_COUNT_GRAPH_64_KB) {
+        if (dataSize <= HCCL_SMALL_COUNT_128_KB) {
             return HcclDataCountType::HCCL_COUNT_SMALL;
-        } else if ((dataSize <= HCCL_MEDIUM_COUNT_GRAPH_4_MB) && (deviceNumPerAggregation_ == DEVICE_EIGHT)) {
+        } else if (deviceNumPerAggregation_ == DEVICE_EIGHT) {
             return HcclDataCountType::HCCL_COUNT_MEDIUM;
         } else {
             return HcclDataCountType::HCCL_COUNT_HUGE;
@@ -540,17 +540,15 @@ HcclResult AllReduceOperator::SelectAlgfor91093(const OpParam& param, std::strin
     u64 commInputSize = 0;
     CHK_RET(cclBufferManager_.GetInCCLbuffer(commInputPtr, commInputSize));
     bool cclLimit = (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) &&
-        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] > (commInputSize / HCCL_MEMSIZE_HD_FACTOR));
+        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] > (commInputSize / HCCL_MEMSIZE_HD_FACTOR)); // 默认情况单机8M一定<CCL/4
 
     bool isSupportInlineReduce = IsSupportSDMAReduce(param.inputPtr, param.outputPtr, param.DataDes.dataType, param.reduceType);
     bool smallCountOptimSingleServer =
         (!retryEnable_) &&
         (serverNum_ == 1) &&
-        ((workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) ||
-        (workflowMode_ != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && !param.aicpuUnfoldMode)) &&
         isSupportInlineReduce &&
         (deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) &&
-        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_512_KB * userRankSize_) &&
+        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_512_KB * userRankSize_) && // size最大不超过512KB*16=8MB
         !cclLimit;
     bool smallCountOptimMultiServer =
         (deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) && (serverNum_ != 1) && (superPodNum_ == 1) &&
@@ -562,22 +560,10 @@ HcclResult AllReduceOperator::SelectAlgfor91093(const OpParam& param, std::strin
         algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_NHR;
     } else if (smallCountOptimSingleServer) {
         algName = "AllReduceMeshSmallCountExecutor";
-    } else if (GetExternalInputEnableRdmaSdmaConcurrent() && topoType_ == TopoType::TOPO_TYPE_NP_DOUBLE_RING &&
-        !param.aicpuUnfoldMode && (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE)) {
-        if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB)) {
-            algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_RING;
-            HCCL_WARNING("[AllReduceOperator][SelectAlgfor91093] concurrent only support ring or NB in AlgoLevel1 "\
-                "yet, default is ring.");
-        }
-        algName = "AllReduceDoubleRingConcurrentExecutor";
-    } else if (param.supportZeroCopy) {
+    } else if (param.supportZeroCopy) { // 暂不开启零拷贝
         algName = "AllReduceRingZerocopyExecutor";
     } else {
-        if (GetExternalInputEnableRdmaSdmaConcurrent()) {
-            if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB)) {
-                algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_RING;
-            }
-        } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_HD) {
+        if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_HD) {
             algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_NHR;
             HCCL_WARNING("[AllReduceOperator][SelectAlgfor91093] only support ring, NB and NHR in AlgoLevel1 yet, "\
                 "default is algType=NHR.");

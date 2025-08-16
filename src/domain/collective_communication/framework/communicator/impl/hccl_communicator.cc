@@ -1711,7 +1711,7 @@ HcclResult HcclCommunicator::GetWorkspaceSubStreamNum(u64 &streamNum, u64 dataSi
     if (serverNum_ == 1 && deviceType_ == DevType::DEV_TYPE_910_93 && gapMap.find(opType) != gapMap.end() &&
         dataSize <= gapMap[opType] &&
         deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) {
-        streamNum = deviceNumPerAggregation_ - HCCL_SUB_STREAM_NP_MESH;
+        streamNum = deviceNumPerAggregation_ - 1; // host allgather 4die
         HCCL_DEBUG("[GetWorkspaceSubStreamNum]DEV_TYPE_910_93 Single Server, the streamNum is %llu", streamNum);
         return HCCL_SUCCESS;
     }

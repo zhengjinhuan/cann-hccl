@@ -341,16 +341,14 @@ HcclResult ReduceScatterOperator::SelectAlgfor91093(const OpParam& param, std::s
     u64 commInputSize = 0;
     CHK_RET(cclBufferManager_.GetInCCLbuffer(commInputPtr, commInputSize));
     bool dmaReduceLimit = (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) && isPowOfTwo &&
-        ((commInputSize * HCCL_DEVICE_NUM_TWO < param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] * userRankSize_) ||
+        ((commInputSize * HCCL_DEVICE_NUM_TWO < param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] * userRankSize_) || // 默认情况单机总数据量不超过8M，小于2倍CCL
         retryEnable_);
     bool smallCountOptimSingleServer =
         (!retryEnable_) &&
         (serverNum_ == 1) &&
-        ((workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) ||
-        (workflowMode_ != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && !param.aicpuUnfoldMode)) &&
         isSupportInlineReduce &&
         (deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) &&
-        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_512_KB) &&
+        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_512_KB) && // 单卡size不超过512KB
         !GetExternalInputInterHccsDisable() && !dmaReduceLimit;
     bool smallCountOptimMultiServer =
         isSupportInlineReduce &&
@@ -364,14 +362,14 @@ HcclResult ReduceScatterOperator::SelectAlgfor91093(const OpParam& param, std::s
     } else if (multiModuleDiffDeviceNumMode_) {
         algName = "ReduceScatterComm";
     } else if (smallCountOptimMultiServer && !isPowOfTwo &&
-        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_256_KB)) {
+        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_256_KB)) { // 非2次幂，dmaReduceLimit必定是false
         algName = "ReduceScatterComm";
         algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_HD;
     } else if (smallCountOptimSingleServer ||
         (smallCountOptimMultiServer && isPowOfTwo &&
-        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] * serverNum_ <= HCCL_SMALL_COUNT_1_MB))) {
+        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] * serverNum_ <= HCCL_SMALL_COUNT_1_MB))) { // 单卡size*server数不超过1M，总size不超过16M，默认情况小于2倍CCL
         algName = "ReduceScatterDeterExecutor";
-    } else if (param.supportZeroCopy && isSupportInlineReduce) {    // 不申请scratch ==> 不支持非InlineReduce
+    } else if (param.supportZeroCopy && isSupportInlineReduce) { // 暂不开启零拷贝
         const u32 SEVER_NUM_FOUR = 4;
         if (serverNum_ < SEVER_NUM_FOUR || isAHCAlgo) {
             algName = "ReduceScatterRingZerocopyExecutor";      // 非连续数据通信（限制Server数，避免数据切太碎）
@@ -382,34 +380,18 @@ HcclResult ReduceScatterOperator::SelectAlgfor91093(const OpParam& param, std::s
         if (topoType_ == TopoType::TOPO_TYPE_NP_SINGLE_RING) {
             algName = "ReduceScatterRingFor91093Executor";
         } else if (topoType_ == TopoType::TOPO_TYPE_NP_DOUBLE_RING) {
-            if (IsSupportUnifiedMarch(param, topoType_, serverNum_, superPodNum_)) {
-                algName = "ReduceScatterSemiRingExecutor";
-            } else if (GetExternalInputEnableRdmaSdmaConcurrent() && !param.aicpuUnfoldMode &&
-                (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE)) {
-                if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB)) {
-                    algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_RING;
-                    HCCL_WARNING("[ReduceScatterOperator][SelectAlgfor91093] env HCCL_CONCURRENT_ENABLE is set, "
-                        "set interserver algo to ring.");
-                }
-                algName = "ReduceScatterDoubleRingConcurrentExecutor";
+            s32 HCCS_PORT_NUM_910_93_7 = 7;
+            if (hccsPortNum_ == HCCS_PORT_NUM_910_93_7) {
+                algName = "ReduceScatterFastDoubleRingFor91093Executor";
             } else {
-                s32 HCCS_PORT_NUM_910_93_7 = 7;
-                if (hccsPortNum_ == HCCS_PORT_NUM_910_93_7) {
-                    algName = "ReduceScatterFastDoubleRingFor91093Executor";
-                } else {
-                    algName = "AlignedReduceScatterDoubleRingFor91093Executor";
-                }
+                algName = "AlignedReduceScatterDoubleRingFor91093Executor";
             }
         } else {
             algName = "ReduceScatterComm";
         }
     }
 
-    if (GetExternalInputEnableRdmaSdmaConcurrent()) {
-        if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB)) {
-                algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_RING;
-        }
-    } else if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB || 
+    if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB || 
             (algType_.algoLevel0 == AlgTypeLevel0::ALG_LEVEL0_WHOLE_RING && algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_WHOLE_RING) ||
              algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_AHC ||  algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_AHC_BROKE)
         && (algName != "ReduceScatterComm" && algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_HD)) {
