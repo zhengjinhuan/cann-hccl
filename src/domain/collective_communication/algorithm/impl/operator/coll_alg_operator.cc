@@ -160,7 +160,7 @@ HcclResult CollAlgOperator::PrepareCommInfoToDevice(const std::string& algName, 
 }
 
 HcclResult CollAlgOperator::CalcIncreLinkRequest(const std::string& algName, const OpParam& param,
-    AlgResourceRequest& resourceRequest)
+    std::set<u32>& ranksHasLinked, AlgResourceRequest& resourceRequest, bool& needIncreLink)
 {
     if (executor_.get() == nullptr) {
         executor_ = CollAlgExecRegistry::Instance().GetAlgExec(algName, dispatcher_, topoMatcher_);
@@ -168,7 +168,7 @@ HcclResult CollAlgOperator::CalcIncreLinkRequest(const std::string& algName, con
             HCCL_ERROR("[BatchSendRecvOperator][CalcIncreLinkRequest]Fail to find executor for algName[%s]",
             algName.c_str()), HCCL_E_PARA);
     }
-    return executor_->CalcIncreLinkRequest(param, resourceRequest);
+    return executor_->CalcIncreLinkRequest(param, ranksHasLinked, resourceRequest, needIncreLink);
 }
 
 void CollAlgOperator::SetTopoAttr(AlgConfigurator* algConfigurator)
@@ -204,6 +204,7 @@ void CollAlgOperator::SetTopoAttr(AlgConfigurator* algConfigurator)
     nicList_ = topoAttr.nicList;
     pairLinkCounter_ = topoAttr.pairLinkCounter;
     isSupportRdmaLite_ = topoAttr.isSupportRdmaLite;
+    isSupportHccsAndSio_ = topoAttr.isSupportHccsAndSio;
     useSuperPodMode_ = topoAttr.useSuperPodMode;
     return;
 }
@@ -693,6 +694,11 @@ HcclResult CollAlgOperator::SetBlockDim(const u32& blockDim){
     CHK_SMART_PTR_NULL(executor_);
     return executor_->SetBlockDim(blockDim);
 }
+    
+HcclResult CollAlgOperator::GetCache(HcclCacheInfo& cacheInfo){
+    CHK_SMART_PTR_NULL(executor_);
+    return executor_->GetCache(cacheInfo);
+}
 
 HcclResult CollAlgOperator::SetOpCounter(const OpCounterInfo& opCounter)
 {
@@ -734,7 +740,6 @@ HcclResult CollAlgOperator::SelectAlgforAHC(u64 dataSize, AHCOpType ahcOpType)
     //AHC 封装算法选择逻辑
     CHK_RET(AHCAlgSelect(algTypeLevel1, globalSubGroups, ahcAlgOption, ahcAlgSelectParam));
  
-    topoMatcher_->SetGlobalSubGroups(ahcSubGroupLevel, globalSubGroups);
     topoMatcher_->SetAHCAlgOption(ahcAlgOption);
 
     auto iter = HCCL_ALGO_LEVEL1_NAME_MAP.find(algTypeLevel1);
@@ -759,13 +764,10 @@ HcclResult CollAlgOperator::AHCAlgSelect(AlgTypeLevel1 &algType, std::vector<std
     // globalSubGroups 参数检查
     CHK_RET(CommAHCBaseInfo::CheckGlobalGroups(globalSubGroups));
 
-    bool isAHCType = true;
-    bool enableSplit = ahcAlgSelectParam.enableSubGroupsSplit && (!ahcAlgSelectParam.enableOXC);
+    bool isAHCType = false;
     u32 minSubGroupSize = globalSubGroups[0][0].size();
     u32 maxSubGroupSize = globalSubGroups[0][0].size();
-    u32 subGroupSizeGCD = globalSubGroups[0][0].size();
     for (u32 i = 1; i < globalSubGroups[0].size(); ++i) {
-        subGroupSizeGCD = std::__gcd(subGroupSizeGCD, static_cast<u32>(globalSubGroups[0][i].size()));
         if (globalSubGroups[0][i].size() < minSubGroupSize) {
             minSubGroupSize = globalSubGroups[0][i].size();
         }
@@ -773,47 +775,16 @@ HcclResult CollAlgOperator::AHCAlgSelect(AlgTypeLevel1 &algType, std::vector<std
             maxSubGroupSize = globalSubGroups[0][i].size();
         }
     }
- 
-    u32 splitDivisor = subGroupSizeGCD > 1 ? subGroupSizeGCD : minSubGroupSize;
-    isAHCType = (subGroupSizeGCD > 1 ? false : true) || ahcAlgSelectParam.enableOXC;
- 
-     HCCL_DEBUG("[AHCAlgSelect] begin groupSplit enableSplit = %u minSubGroupSize = %u maxSubGroupSize = %u SubGroupSizeGCD = %u \
-        splitDivisor = %u isAHCType = %u", enableSplit, minSubGroupSize, maxSubGroupSize, subGroupSizeGCD, splitDivisor, isAHCType);
-
-    // 切分分组逻辑,allredcue 满足整数倍切分，rs/ag 满足公约数切分
-    if ( ((ahcAlgSelectParam.opType == AHCOpType::AHC_OP_TYPE_ALLREDUCE && subGroupSizeGCD == minSubGroupSize) || 
-         (ahcAlgSelectParam.opType != AHCOpType::AHC_OP_TYPE_ALLREDUCE && (maxSubGroupSize / splitDivisor > 1) && 
-         splitDivisor >= AHC_MIN_SUBGROUP_SPLIT_DIVISOR )) && enableSplit) {
-        // 设置为 BROKE 类型
-        maxSubGroupSize = splitDivisor;
-        // 将所有的分组切分成 splitDivisor 粒度的 subGroup
-        for (u32 i = 0; i < globalSubGroups[0].size(); ++i) {
-            if (globalSubGroups[0][i].size() / splitDivisor <= 1) {
-                continue;
-            }
-            std::vector<u32> originGroup = globalSubGroups[0][i];
-            globalSubGroups[0].erase(globalSubGroups[0].begin() + i);
-            u32 splitGroupsNum = (originGroup.size() / splitDivisor);
-            for (u32 j = 0; j < splitGroupsNum - 1; ++j) {
-                globalSubGroups[0].insert(globalSubGroups[0].begin() + i + j, std::vector<u32>(originGroup.begin() + j * splitDivisor,
-                                                        originGroup.begin() + (j + 1) * splitDivisor));
-            }
-            globalSubGroups[0].insert(globalSubGroups[0].begin() + i + splitGroupsNum - 1, std::vector<u32>(originGroup.begin() + (splitGroupsNum - 1) * splitDivisor,
-                                                        originGroup.begin() + originGroup.size()));
-            maxSubGroupSize = std::max(maxSubGroupSize, static_cast<u32>(originGroup.size()) - ((splitGroupsNum - 1) * splitDivisor));
-            i--;
+    for (u32 i = 0; i < globalSubGroups[0].size(); ++i) {
+        if (globalSubGroups[0][i].size()!= minSubGroupSize) {
+            isAHCType = true;
+            break;
         }
     }
-
-    HCCL_DEBUG("[AHCAlgSelect] after groupSplit enableSplit = %u minSubGroupSize = %u maxSubGroupSize = %u SubGroupSizeGCD = %u \
-        splitDivisor = %u isAHCType = %u", enableSplit, minSubGroupSize, maxSubGroupSize, subGroupSizeGCD, splitDivisor, isAHCType);
-    
-    CHK_RET(CommAHCBaseInfo::CheckGlobalGroups(globalSubGroups));
-
-    float ahcAsymThreshold = ahcAlgSelectParam.symThreshold;
-    float ahcAsymDegree = ((1.0) * maxSubGroupSize - (1.0) * minSubGroupSize)  / ((1.0) * minSubGroupSize);
-    if (ahcAsymDegree < ahcAsymThreshold && ahcAlgSelectParam.opType == AHCOpType::AHC_OP_TYPE_ALLREDUCE) {
-        isAHCType = false; // 设置为 BROKE 类型
+  
+    //多平面 reduce scatter 和 all gather 算子，强制写死成BROKE类型
+    if (deviceNumPerServer_ != 1 && ahcAlgSelectParam.opType != AHCOpType::AHC_OP_TYPE_ALLREDUCE) {
+        isAHCType = false;
     }
 
     //add AHC Conc Type logic here,  modify init Type  depend on the input para
@@ -842,6 +813,7 @@ HcclResult CollAlgOperator::AHCAlgOptionSelect(AlgTypeLevel1 &algType, std::vect
     AHCConcOpType ahcConcOpType;
     //一层组间拼接时，分组数大于设定阈值则修改默认算法为NHR
     if(globalSubGroups[0].size() <= AHC_LEVEL0_GROUP_SIZE_THRESHOLD ) {
+        HCCL_DEBUG("[AHCAlgSelect]  conc inter select type RING ");
         ahcConcOpType = {AHCLevel::AHC_LEVEL_0, ConcType::CONC_INTER, AHCOpType::AHC_OP_TYPE_REDUCE_SCATTER};
         ahcAlgOption[ahcConcOpType] = TemplateType::TEMPLATE_REDUCESCATTER_RING;
 
@@ -851,6 +823,7 @@ HcclResult CollAlgOperator::AHCAlgOptionSelect(AlgTypeLevel1 &algType, std::vect
         ahcConcOpType = {AHCLevel::AHC_LEVEL_0, ConcType::CONC_INTER, AHCOpType::AHC_OP_TYPE_ALLGATHER};
         ahcAlgOption[ahcConcOpType] = TemplateType::TEMPLATE_ALL_GATHER_RING;              
     } else {
+        HCCL_DEBUG("[AHCAlgSelect]  conc inter select type NHR ");
         ahcConcOpType = {AHCLevel::AHC_LEVEL_0, ConcType::CONC_INTER, AHCOpType::AHC_OP_TYPE_REDUCE_SCATTER};
         ahcAlgOption[ahcConcOpType] = TemplateType::TEMPLATE_REDUCESCATTER_NHR;
 
@@ -862,5 +835,4 @@ HcclResult CollAlgOperator::AHCAlgOptionSelect(AlgTypeLevel1 &algType, std::vect
     }
     return HCCL_SUCCESS;
 }
-
 }   // namesapce hccl

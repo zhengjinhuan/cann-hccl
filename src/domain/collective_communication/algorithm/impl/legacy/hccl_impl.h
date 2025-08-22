@@ -338,7 +338,8 @@ namespace hccl
         std::vector<u32> ranksPort_;
         bool isSetHDCModeInfo_{false};
         bool isUseRankPort_{false};
-        bool isSupportRdmaLite_{false}; // 是否支持rdma lite
+        bool isSupportRdmaLite_{false};    // 是否支持rdma lite
+        bool isSupportHccsAndSio_{false};  // 是否支持hccs sio并发
 
         HcclWorkflowMode workflowMode_{HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE};
         std::shared_ptr<AlgConfigurator> algConfigurator_;

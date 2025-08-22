@@ -170,7 +170,7 @@ public:
     HcclResult SwitchNic();
     HcclResult OrchestrateSdmaSqe(const OpParam &param);
     HcclResult ResumeChangeLink();
-
+    HcclResult ParseHierarchicalAlgOption(u32 *ahcConfInfo);
 private:
     HcclResult SetHrtWorkMode(const HcclOpResParam *commParam);
     HcclResult SetHrtDeviceSatMode(const HcclOpResParam *commParam);
@@ -295,6 +295,7 @@ private:
     std::string GetTaskExceptionTaskInfo(u32 idx, SqeRingBuffer *sqeContextBuffer); // 打印当前位置的task详细信息
     void PrintTaskExceptionTaskQue(u32 sqIdx, SqeRingBuffer *sqeContextBuffer); // 打印当前位置的前序task
     std::string GetTaskBriefsInfo(u32 idx, SqeRingBuffer *sqeContextBuffer); // 打印task简写
+    void PrintAicpuCommExecStatus();
 
     HcclResult UpdateOpRingBufferIdx();
     HcclResult CombineReportOpInfo(OpParam &param, bool isRetry, bool isRelay);
@@ -326,7 +327,6 @@ private:
     HcclResult BSRStopedProcess(HcclOpExecFSM &fsmState, KfcError &errorCode);
     HcclResult GetBSRRetryOpId(const OpParam &param, HcclOpIdentifier &targetOpId);
     HcclResult InitExecLoop(OpParam &param, std::unique_ptr<CollExecutorBase> &executor, u32 &loopNum);
-    HcclResult ParseHierarchicalAlgOption(std::vector<u32> &ahcAlgOptionVec, std::map<AHCConcOpType, TemplateType> &ahcAlgOption);
     template <typename T>
     HcclResult InitAndVerifySingleSignal(const HcclSignalInfo &signalInfo, std::shared_ptr<T> &notify);
     HcclResult SetTransportMachinePara(MachinePara &machinePara, u32 &rankId, const std::string &newTag,
@@ -373,6 +373,9 @@ private:
     HcclResult RevertTransportsForSwitchNic(std::unordered_map<std::string, OpCommTransport> &reservedLinks);
     HcclResult SwitchNicWaitHandleCommand(std::unordered_map<std::string, OpCommTransport> &reservedLinks);
     HcclResult SwitchNicWaitResult(std::unordered_map<std::string, OpCommTransport> &reservedLinks);
+
+    u32 CalculateOpExecIndex(const OpParam &opParam, u32 userRank); // 每次展开时计算
+    std::unordered_map<s32, u32> opExecIndexMap_;
 
     // 管理aicpu和custom进程共享的数据
     AicpuShareDataManager aicpuShareData_;
@@ -453,6 +456,7 @@ private:
     u32 retryIntervalTime_ = 0;
     bool isDeviceMode_ = false; // 区分aicpu和mc2，true表示mc2
     u32 mc2OpIndex_ = 0; // mc2算子计数
+    u32 hcclOpExecIndex_ = 0; // hccl算子执行计数，下沉场景执行计数和下发计数不相等
 
     std::queue<dfx::ReportStatus> reportStatusQueue_;
     std::mutex reportQueueMutex_;

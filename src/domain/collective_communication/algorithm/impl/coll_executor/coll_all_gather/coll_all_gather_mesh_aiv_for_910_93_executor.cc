@@ -98,23 +98,21 @@ HcclResult CollAllGatherMeshAivFor91093Executor::CalBlockDim(u32& blockDim, u32 
     }
 
     u32 bestBlockDim = blockDim;
-    if (isOpBase) {
-        CHK_PRT_RET(rankSize > HALF_MAX_BLOCK_DIM && blockDim_ < BLOCK_DIM_FACTOR_TWO,
-            HCCL_ERROR("[CollAllGatherMeshAivFor91093Executor][CalBlockDim]aivCore[%u] is invalid, at lest need 2.",
-            blockDim_), HCCL_E_PARA);
-        CHK_PRT_RET(rankSize <= HALF_MAX_BLOCK_DIM && blockDim_ < rankSize,
-            HCCL_ERROR("[CollAllGatherMeshAivFor91093Executor][CalBlockDim]aivCore[%u] is invalid, at lest need [%u].",
-            blockDim_, rankSize), HCCL_E_PARA);
-        if (blockDim_ < blockDim) {
-            if (rankSize > HALF_MAX_BLOCK_DIM) {
-                blockDim = blockDim_ / BLOCK_DIM_FACTOR_TWO * BLOCK_DIM_FACTOR_TWO;
-            } else {
-                blockDim = blockDim_ / rankSize * rankSize;
-            }
+    CHK_PRT_RET(rankSize > HALF_MAX_BLOCK_DIM && blockDim_ < BLOCK_DIM_FACTOR_TWO,
+        HCCL_ERROR("[CollAllGatherMeshAivFor91093Executor][CalBlockDim]aivCore[%u] is invalid, at lest need 2.",
+        blockDim_), HCCL_E_PARA);
+    CHK_PRT_RET(rankSize <= HALF_MAX_BLOCK_DIM && blockDim_ < rankSize,
+        HCCL_ERROR("[CollAllGatherMeshAivFor91093Executor][CalBlockDim]aivCore[%u] is invalid, at lest need [%u].",
+        blockDim_, rankSize), HCCL_E_PARA);
+    if (blockDim_ < blockDim) {
+        if (rankSize > HALF_MAX_BLOCK_DIM) {
+            blockDim = blockDim_ / BLOCK_DIM_FACTOR_TWO * BLOCK_DIM_FACTOR_TWO;
+        } else {
+            blockDim = blockDim_ / rankSize * rankSize;
         }
     }
 
-    HCCL_INFO("[CollAllGatherMeshAivFor91093Executor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u]",
+    HCCL_INFO("[CollAllGatherMeshAivFor91093Executor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u].",
         blockDim, blockDim_, bestBlockDim);
     return HCCL_SUCCESS;
 }
@@ -157,13 +155,13 @@ HcclResult CollAllGatherMeshAivFor91093Executor::KernelRun(const OpParam &param,
  
     CHK_RET(CheckCommSize(COMM_COMBINE_ORDER, COMM_INDEX_0 + 1));
     SubCommInfo level0CommInfo = GetSubCommInfo(COMM_COMBINE_ORDER, COMM_INDEX_0);
- 
+
     void *buffersIn[MAX_RANK_SIZE];
     void *buffersOut[MAX_RANK_SIZE];
- 
+
     u32 localRank = level0CommInfo.localRank;
     u32 localRankSize = level0CommInfo.localRankSize;
-    HCCL_DEBUG("[CollAllGatherMeshAivFor91093Executor][KernelRun] userRank [%d] localRank [%d]",
+    HCCL_DEBUG("[CollAllGatherMeshAivFor91093Executor][KernelRun] userRank [%d] localRank [%d].",
         topoAttr_.userRank, localRank);
 
     buffersIn[0] = execMem.inputMem.ptr();
@@ -196,8 +194,11 @@ HcclResult CollAllGatherMeshAivFor91093Executor::KernelRun(const OpParam &param,
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollAllGatherMeshAivFor91093Executor][KernelRun]allgather aiv failed, return[%d]", ret),
         ret);
+
+    ExtraArgs extraArgs;
+    CHK_RET(SetOpCache(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo, true));
  
-    HCCL_INFO("[CollAllGatherMeshAivFor91093Executor][KernelRun]allgather aiv run success.");
+    HCCL_INFO("[CollAllGatherMeshAivFor91093Executor][KernelRun]allgather aiv run success");
     return HCCL_SUCCESS;
 }
  

@@ -25,7 +25,6 @@ CCLBufferManager::CCLBufferManager()
 CCLBufferManager::~CCLBufferManager()
 {
     ReleaseCommCCLbuffer();
-    ReleaseCommExpBuffer();
     ReleaseAlltoAllvParaBuffer();
     ReleaseCommAIVbuffer();
 }
@@ -50,32 +49,37 @@ HcclResult CCLBufferManager::CreateCCLbuffer(u64 size, DeviceMem &buffer)
 
 HcclResult CCLBufferManager::CreateCommCCLbuffer()
 {
+    if (inCCLbufferSize_ == 0) {
+        inCCLbufferSize_ = GetExternalInputCCLBuffSize();
+    }
+    if (outCCLbufferSize_ == 0) {
+        outCCLbufferSize_ = GetExternalInputCCLBuffSize();
+    }
+    if (winExpBufferSize_ == 0) {
+        winExpBufferSize_ = EXP_BUFFER_SIZE;
+    }
+ 
+    if (cclBuffer_.ptr() == nullptr) {
+        u64 totalSize = inCCLbufferSize_ + outCCLbufferSize_ + winExpBufferSize_;
+        CHK_RET(CreateCCLbuffer(totalSize, cclBuffer_));
+        CHK_RET(hrtMemSet(cclBuffer_.ptr(), totalSize, totalSize));
+    }
+ 
     if (inCCLbuffer_.ptr() == nullptr) {
-        if (inCCLbufferSize_ == 0) {
-            inCCLbufferSize_ = GetExternalInputCCLBuffSize();
-        }
-        CHK_RET(CreateCCLbuffer(inCCLbufferSize_, inCCLbuffer_));
+        inCCLbuffer_ = DeviceMem::create(cclBuffer_.ptr(), inCCLbufferSize_);
     }
-
+ 
     if (outCCLbuffer_.ptr() == nullptr) {
-        if (outCCLbufferSize_ == 0) {
-            outCCLbufferSize_ = GetExternalInputCCLBuffSize();
-        }
-        CHK_RET(CreateCCLbuffer(outCCLbufferSize_, outCCLbuffer_));
+        outCCLbuffer_ = DeviceMem::create(static_cast<u8 *>(cclBuffer_.ptr()) + inCCLbufferSize_, outCCLbufferSize_);
     }
-    return HCCL_SUCCESS;
-}
-
-HcclResult CCLBufferManager::CreateCommExpBuffer()
-{
+ 
     if (winExpBuffer_.ptr() == nullptr) {
-        if (winExpBufferSize_ == 0) {
-            winExpBufferSize_ = EXP_BUFFER_SIZE;
-        }
-        CHK_RET(CreateCCLbuffer(winExpBufferSize_, winExpBuffer_));
-        CHK_RET(hrtMemSet(winExpBuffer_.ptr(), winExpBuffer_.size(), winExpBuffer_.size()));
+        winExpBuffer_ = DeviceMem::create(static_cast<u8 *>(cclBuffer_.ptr()) + inCCLbufferSize_ + outCCLbufferSize_, 
+            winExpBufferSize_);
+         HCCL_RUN_INFO("[HCCL_TRACE][hyl]Create expcclBuffer. buffer ptr[%p], size[%llu]",
+        winExpBuffer_.ptr(), winExpBuffer_.size());
     }
-
+ 
     return HCCL_SUCCESS;
 }
 
@@ -138,36 +142,40 @@ HcclResult CCLBufferManager::CreateCommInfoAIVbuffer()
 
 HcclResult CCLBufferManager::ReleaseCommCCLbuffer()
 {
-    if (inCCLbuffer_.ptr() == nullptr && outCCLbuffer_.ptr() == nullptr) {
+    if ((cclBuffer_.ptr() == nullptr) && (inCCLbuffer_.ptr() == nullptr) && (outCCLbuffer_.ptr() == nullptr) &&
+        (winExpBuffer_.ptr() == nullptr)) {
         HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]CCLBuffer is null, no need to release.");
         return HCCL_SUCCESS;
     }
-    if (inCCLbuffer_.ptr() != nullptr ){
-        HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release inCCLbuffer. buffer ptr[%p], size[%llu]",
+ 
+    if (cclBuffer_.ptr() != nullptr){
+        HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release cclBuffer. buffer ptr[%p], size[%llu]",
+            cclBuffer_.ptr(), cclBuffer_.size());
+        cclBuffer_.free();
+    }
+ 
+    if (inCCLbuffer_.ptr() != nullptr){
+        HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release incclBuffer. buffer ptr[%p], size[%llu]",
         inCCLbuffer_.ptr(), inCCLbuffer_.size());
         inCCLbuffer_.free();
     }
-    if (outCCLbuffer_.ptr() != nullptr) {
-        HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release outCCLbuffer. buffer ptr[%p], size[%llu]",
+ 
+    if (outCCLbuffer_.ptr() != nullptr ){
+        HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release outcclBuffer. buffer ptr[%p], size[%llu]",
         outCCLbuffer_.ptr(), outCCLbuffer_.size());
         outCCLbuffer_.free();
     }
-    if (inCCLbuffer_.ptr() == nullptr && outCCLbuffer_.ptr() == nullptr) {
-        HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release ccl buffer success.");
-    }
-    return HCCL_SUCCESS;
-}
 
-HcclResult CCLBufferManager::ReleaseCommExpBuffer()
-{
-    if (winExpBuffer_.ptr() == nullptr) {
-        HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]CCLBuffer is null, no need to release.");
-        return HCCL_SUCCESS;
-    }
-    HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release winExpBuffer. buffer ptr[%p], size[%llu]",
+    if (winExpBuffer_.ptr() != nullptr ){
+        HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release expcclBuffer. buffer ptr[%p], size[%llu]",
         winExpBuffer_.ptr(), winExpBuffer_.size());
-    winExpBuffer_.free();
-
+        winExpBuffer_.free();
+    }
+ 
+    if ((cclBuffer_.ptr() == nullptr) && (inCCLbuffer_.ptr() == nullptr) && (outCCLbuffer_.ptr() == nullptr) &&
+        (winExpBuffer_.ptr() == nullptr)) {
+        HCCL_RUN_INFO("[HCCL_TRACE][ReleaseCCLbuffer]Release CCLbuffer success.");
+    }
     return HCCL_SUCCESS;
 }
 
@@ -231,6 +239,11 @@ DeviceMem& CCLBufferManager::GetInAivOffloadbuffer()
 DeviceMem& CCLBufferManager::GetOutAivOffloadbuffer()
 {
     return outAivOffloadbuffer_;
+}
+
+DeviceMem& CCLBufferManager::GetCommCCLBuffer()
+{
+    return cclBuffer_;
 }
 
 HcclResult CCLBufferManager::InitCCLbuffer(u64 inCCLbufferSize, u64 outCCLbufferSize)

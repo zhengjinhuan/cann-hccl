@@ -31,6 +31,9 @@ constexpr u32 HCCL_RANK_OFFSET = 1;
 
 constexpr u32 FACTOR_NUM_TWO = 2;
 constexpr s32 DEVICE_PER_MODULE = 8;         // 单module支持最大device数量
+constexpr u32 MC2_PLANE_MODE_HOST = 0;    // HOST调度RoCE模式
+constexpr u32 MC2_PLANE_MODE_COMBINE = 1;    // 非分层建链模式
+constexpr u32 MC2_PLANE_MODE_HIERARCHY = 2;    // 分层建链模式
 
 class CommBase {
 public:
@@ -116,7 +119,7 @@ public:
     HcclResult SetHDCModeInfo(
         std::unordered_map<std::string, std::map<u32, HcclIpAddress>> &rankDevicePhyIdNicInfoMap,
         std::vector<u32> &ranksPort, bool isSetHDCModeInfo, bool isUseRankPort);
-    bool IsSupportMC2(const std::string &tag);
+    u32 IsSupportMC2(const std::string &tag);
     void Break()
     {
         for (auto &ptr : transportInfo_) {

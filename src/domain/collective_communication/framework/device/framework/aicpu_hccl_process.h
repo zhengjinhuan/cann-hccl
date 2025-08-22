@@ -14,6 +14,8 @@
 #include <memory>
 #include <vector>
 #include <string>
+#include "hccl/hccl_tiling_msg.h"
+#include "hccl/hccl_msg.h"
 #include "common.h"
 #include "aicpu_communicator.h"
 #include "common/aicpu_hccl_def.h"
@@ -47,19 +49,20 @@ public:
     static HcclResult AicpuCcOpExe(AivAicpuOpParam *args, AivAicpuOpParam *commParamNext, AicpuComContext *ctx);
     static HcclResult AllEndCcOpExe(AicpuComContext *ctx);
     static HcclResult AddTaskForHcclMsg(AicpuComContext *ctx, AicpuRpcServer &rpc, CommonHcclMsg *hcclMsg,
-        AivAicpuOpParam *msg);
+        AivAicpuOpParam *msg, u64 tilingBase);
     static HcclResult AicpuRunRpcServer(AicpuComContext *ctx, KFCTask *taskInfo);
-    static HcclResult AicpuRunRpcServerForApi(AicpuComContext *ctx);
+    static HcclResult AicpuRunRpcServerForApi(AicpuComContext *ctx, u64 tilingBase);
     static HcclResult RunSlaveRpcServerForApi(AicpuComContext *ctx);
     virtual HcclResult InitTimeOutConfig(HccCommResParamTask *commParam, AicpuComContext *ctx);
     static HcclResult AicpuRunRpcServerV2(
         hccl::HcclCommAicpu *hcclCommAicpu, OpTilingData *tilingData, HcclOpResParam *commParam);
     static DevType AicpuGetInnerDevType();
-    static HcclResult AicpuRunRpcServerForMC2V2(KFCTaskV2 *task, const Mc2InitTilingInner *tilingData);
+    static HcclResult AicpuRunRpcServerForMC2V2(KFCTaskV2 *task, const HcclApi::Mc2InitTilingInner *tilingData);
     static HcclResult AicpuRunRpcServerForMC2(KFCTaskV2 *task);
     static void CallMC2MaintenanceThread(AicpuComContext *ctx);
     static HcclResult CheckNsStopLaunchStatus(uint32_t groupNum);
     static AicpuServerRole GetVerifiedServerRole(const AicpuComContext &ctx);
+    static bool GetCommExecStatus(const std::string &group);
 
 private:
     static AicpuCCExecOp GetCcOpType(u64 comDataLen, u64 rankNum);
@@ -95,9 +98,9 @@ private:
     static HcclResult HcclOpExecFsmEndProcess(AicpuComContext *ctx, uint32_t retryCnt, AivAicpuOpParam &opParams);
     static HcclResult UpdateOpExecStatus(AicpuComContext *ctx, HcclOpExecFSM &fsmState, KfcStatus state,
         KfcError &errorCode, uint32_t retryCnt);
-    static bool HcclOpCheckSupportRetry(AicpuComType opType);
+    static bool HcclOpCheckSupportRetry(HcclCMDType opType);
     static bool HcclOpCheckInplace(const AivAicpuOpParam &opParams);
-    static void HcclUpdateOpIndex(AicpuComType opType, AicpuComContext *ctx);
+    static void HcclUpdateOpIndex(HcclCMDType opType, AicpuComContext *ctx);
     static u32 HcclGetWaitStopExecCmdTimeout();
     static u32 HcclGetWaitRetryCmdTimeout(AicpuComContext *ctx, uint32_t retryCnt);
     static HcclResult InsertCommInst(uint32_t idx, hccl::HcclCommAicpu *comm, HcclOpResParam *resParam);
@@ -132,7 +135,8 @@ private:
         uint32_t moduleNum, AlgTypeLevel1 &algType, bool isDefault);
     static HcclResult AddTaskForGroupSyncMsg(hccl::HcclCommAicpu *commAicpu, CommonHcclMsg *hcclMsg,
                                              AicpuRpcServerV2* rpcServer, uint32_t groupIdx);
-    static void RepeatUpdatepOpParam(hccl::OpParam &opParam, CommonHcclMsg *hcclMsg, HcclMsgExt *hcclMsgExt, hccl::HcclCommAicpu *commAicpu);
+    static void RepeatUpdatepOpParam(hccl::OpParam &opParam, CommonHcclMsg *hcclMsg, HcclApi::HcclMsgExt *hcclMsgExt,
+                                     hccl::HcclCommAicpu *commAicpu);
     static void PrepareOpParam(hccl::OpParam *opParam, CommonHcclMsg *hcclMsg, AicpuRpcServerV2 &rpc, hccl::HcclCommAicpu *commAicpu);
     static HcclResult AddTaskForHcclMsgV2(hccl::HcclCommAicpu *comm, AicpuRpcServerV2 *rpc, CommonHcclMsg *hcclMsg,
                                           const HcclOpResParam *commParam);
@@ -141,15 +145,15 @@ private:
     static std::string GetNewTag(uint32_t groupIdx);
     static HcclResult RpcServerPreCheck(AicpuRpcServerV2 *rpc, hccl::HcclCommAicpu *comm, bool &finalizeFlag);
     static HcclResult BarrierProcess(u32 groupIdx, u32 queueId, BarrierStatus &status);
-    static HcclResult RunRpcServerApi(AicpuComContext *ctx, AicpuRpcServer &rpc);
+    static HcclResult RunRpcServerApi(AicpuComContext *ctx, AicpuRpcServer &rpc, u64 tilingBase = 0UL);
     static HcclResult RunRpcServerApiV2(void *tilingData, uint32_t groupNum);
     static HcclResult RunRpcServerOneStageWait(AicpuComContext *ctx, AicpuRpcServer &rpc);
     static HcclResult TryRunRpcServerOneStageWait(AicpuComContext *ctx, AicpuRpcServer &rpc);
     static HcclResult RunRpcServerTwoStageWait(AicpuComContext *ctx, AicpuRpcServer &rpc);
     static HcclResult AICPU_RpcServerUnfoldStageWait(AicpuComContext *ctx, AicpuRpcServer &rpc);
     static HcclResult PrepareHcommInstance(u32 idx, HcclOpResParam *commParam,
-        const Mc2InitTilingInner *tiling = nullptr);
-    static void GetCommonHcclMsg(HcclMsg *hcclMsg, CommonHcclMsg *commonHcclMsg, u64 tilingBase = 0UL);
+        const HcclApi::Mc2InitTilingInner *tiling = nullptr);
+    static void GetCommonHcclMsg(HcclApi::HcclMsg *hcclMsg, CommonHcclMsg *commonHcclMsg, u64 tilingBase);
     static HcclResult ParseCcOpTilingData(CommonHcclMsg *commonHcclMsg, int32_t groupIdx);
     template <typename T>
     static HcclResult InitAndVerifySignal(const HcclSignalInfo &signalInfo, std::shared_ptr<T> &notify, u64 &addr);
@@ -161,6 +165,7 @@ private:
     static bool CheckTimeOut(u64 startTimeStamp, u64 timeOutTime);
     static HcclResult BatchWriteProcess(CommonHcclMsg &msg, AicpuRpcServerV2 &rpc, hccl::HcclCommAicpu &comm,
                                         HcclOpResParam &param);
+    static void FinalizeProcess(u32 queueIdx, hccl::HcclCommAicpu &commAicpu, AicpuRpcServerV2 &rpcServer);
 };
 
 #endif // __AICPU_HCCL_PROCESS_HPP__

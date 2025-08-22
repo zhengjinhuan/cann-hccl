@@ -35,9 +35,22 @@ void CollBatchSendRecvExecutor::ParseParam(const OpParam& param)
     aicpuUnfoldMode_ = param.aicpuUnfoldMode;
 }
 
-HcclResult CollBatchSendRecvExecutor::CalcIncreLinkRequest(const OpParam& param, AlgResourceRequest& resourceRequest)
-{
+HcclResult CollBatchSendRecvExecutor::CalcIncreLinkRequest(const OpParam& param, std::set<u32>& ranksLinked,
+    AlgResourceRequest& resourceRequest, bool& needIncreLink)
+{     
+    needIncreLink = false;
     (void)ParseParam(param);
+    for (auto& remoteRank : commTargetUserRankSet_) {
+        if (ranksLinked.find(remoteRank) == ranksLinked.end()) {
+            needIncreLink = true;
+            ranksLinked.insert(remoteRank);
+            HCCL_INFO("[CollBatchSendRecvExecutor][CalcIncreLinkRequest] Start insert remoteUserRank[%u] to "\
+                "ranksLinked Set.", remoteRank);
+        }
+    }
+    CHK_PRT_RET(!needIncreLink, HCCL_INFO("[CollBatchSendRecvExecutor][CalcIncreLinkRequest] It's "\
+        "unnecessary to incre alloc link."), HCCL_SUCCESS);
+
     u64 scratchMemSize = 0U;
     u32 streamNum = 0U;
     u32 notifyNum = 0U;

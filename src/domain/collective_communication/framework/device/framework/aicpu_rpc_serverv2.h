@@ -11,6 +11,8 @@
 #ifndef __AICPU_RPC_SERVERV2_H__
 #define __AICPU_RPC_SERVERV2_H__
 
+#include "hccl/hccl_tiling_msg.h"
+#include "hccl/hccl_msg.h"
 #include "common/aicpu_hccl_def.h"
 #include "stream_pub.h"
 
@@ -18,14 +20,14 @@ class AicpuRpcServerV2 {
 public:
     AicpuRpcServerV2() = default;
     ~AicpuRpcServerV2() = default;
-    HcclResult Init(const HcclMC2WorkSpace &workspaceInfo, const Mc2InitTilingInner *tilingData = nullptr);
+    HcclResult Init(const HcclMC2WorkSpace &workspaceInfo, const HcclApi::Mc2InitTilingInner *tilingData = nullptr);
     void Reset();
-    HcclMsgArea* GetHcclMsgArea(void);
-    void GetMsgWorkSpace(HcclMsg *msgLists[], u32 &msgListCnt);
+    HcclApi::HcclMsgArea *GetHcclMsgArea(void);
+    HcclApi::HcclMsg (*GetMsgWorkSpace())[HcclApi::HCCL_MSG_CNT];
     uint64_t GetFinishAddr(int32_t idx);
     uint64_t GetCommitareaAddr(int32_t idx);
     uint64_t GetFinishAddrByHandleId(HcclHandle handleId);
-    bool GetIsFinalize(u32 queueId = MAX_QUE_NUM);
+    bool GetIsFinalize(u32 queueId = HcclApi::MAX_QUE_NUM);
     void SetIsFinalize(u32 queueId, bool finalize);
     HcclResult AddCcoreNotify(HcclDispatcher dispatcherPtr, u64 recordAddr, uint32_t turnNum, hccl::Stream *stream);
     HcclResult AddCcoreWait(HcclDispatcher dispatcherPtr, u64 waitAddr, uint32_t turnNum, hccl::Stream *stream,
@@ -42,14 +44,14 @@ public:
     int32_t GetMsgHandlePos(HcclHandle handleId);
     void PrintAllHcclMsgArea(u32 rankSize);
     void PrintAllHcclMsgAreaData();
-    void PrintMsg(HcclMsg *hcclMsg, uint32_t msgPos, u32 rankSize);
+    void PrintMsg(HcclApi::HcclMsg *hcclMsg, uint32_t msgPos, u32 rankSize);
     void SetMsgPosForKernel(uint32_t msgPos);
     uint32_t GetMsgPosForKernel(void);
     void SetMsgHandlePos(uint32_t msgPos, HcclHandle handleId);
     void SetNeedRetryFlag(bool needRetryFlag);
-    bool ReadAddrMsg(HcclMsg *hcclMsg, HcclMsg *msgList, u32 queueIdx, u32 msgPos, u32 rankSize);
-    bool IsExceedLimit(AicpuComType commType, u32 rankSize);
-    HcclMsgExt* GetHcclMsgExtPtr();
+    bool ReadAddrMsg(HcclApi::HcclMsg *hcclMsg, HcclApi::HcclMsg *msgList, u32 queueIdx, u32 msgPos, u32 rankSize);
+    bool IsExceedLimit(HcclCMDType commType, u32 rankSize);
+    HcclApi::HcclMsgExt *GetHcclMsgExtPtr();
     HcclResult ProcessExpectPrepareMsg(uint8_t seqNum, uint8_t expectId);
 
 public:
@@ -59,30 +61,32 @@ public:
     u64 GetTurnNumAddr() { return turnNumAddr_; }
     u32 GetTotalQueueNum() const { return totalQueueNum_; }
     BarrierInfo *GetBarrierInfoByGroupIdx(u32 idx) { return barrierFlags_[idx]; }
-    void ClearBarrierStatus() { (void)memset_s(barrierFlags_, sizeof(barrierFlags_), 0U, sizeof(barrierFlags_)); }
+    void ClearBarrierStatus(u32 groupIdx, u32 start, u32 cnt) {
+        (void)memset_s(&(barrierFlags_[groupIdx][start]), cnt * sizeof(BarrierInfo), 0, cnt * sizeof(BarrierInfo));
+    }
     u32 *GetBarrierFinishCnts() { return barrierFinishCnt_; }
     u64 GetTilingBaseAddr() const { return tilingBaseAddr_; }
     void GetLocalQueueRange(u32 &start, u32 &end);
+    void DumpBarrierInfo(u32 groupIdx, u32 sqId, u32 devId);
 
 private:
-    bool ReadValidMsg(HcclMsg *rMsg, HcclMsg *msg, bool needReProcess, uint32_t msgPos, u32 rankSize);
+    bool ReadValidMsg(HcclApi::HcclMsg *rMsg, HcclApi::HcclMsg *msg, bool needReProcess, uint32_t msgPos, u32 rankSize);
     uint64_t GenXorForMsgExt(int32_t idx, u32 rankSize);
     bool ReadValidMsgExtArea(int32_t idx, u32 rankSize);
     void GenMsgByTaskParam(AivAicpuOpParam *outMsg);
 
 private:
     uint64_t workSpace_ = 0;
-    HcclMsgArea *hcclMsgArea_ = nullptr;
-    HcclMsgAreaForMultiQue *hcclMultiMsgArea_ = nullptr;
-    uint32_t repeatCnt_[AC_MSG_CNT];
-    int8_t handleIdMsgPosition_[MC2_HCCL_MAX_HANDLE_ID];
+    HcclApi::HcclMsgArea *hcclMsgArea_ = nullptr;
+    uint32_t repeatCnt_[HcclApi::HCCL_MSG_CNT];
+    int8_t handleIdMsgPosition_[HcclApi::HCCL_MAX_HANDLE_ID];
     uint64_t streamId_;
     uint32_t msgPosForKernel_;
-    uint32_t msgPos_[MAX_QUE_NUM];
+    uint32_t msgPos_[HcclApi::MAX_QUE_NUM];
     bool needReProcess_ = false;
-    bool isFinalize_[MAX_QUE_NUM];
-    std::shared_ptr<HcclMsgExt> msgExt_ = std::make_shared<HcclMsgExt>();
-    u64 prepareTime_[MAX_QUE_NUM]; // 记录 Prepare 消息的时间
+    bool isFinalize_[HcclApi::MAX_QUE_NUM];
+    std::shared_ptr<HcclApi::HcclMsgExt> msgExt_ = std::make_shared<HcclApi::HcclMsgExt>();
+    u64 prepareTime_[HcclApi::MAX_QUE_NUM]; // 记录 Prepare 消息的时间
     u8 eventPrintTurn_; // 记录打印event的turn
     bool isPrintLog_ = false;
     u8 curStepSize_ = 0U;
@@ -90,7 +94,7 @@ private:
     u64 turnNumAddr_;
     u32 blockNum_ = 1U;
     u32 totalQueueNum_ = 0U;
-    BarrierInfo barrierFlags_[MAX_COMM_CTX_NUM][MAX_QUE_NUM];
+    BarrierInfo barrierFlags_[MAX_COMM_CTX_NUM][HcclApi::MAX_QUE_NUM];
     u32 barrierFinishCnt_[MAX_AICPU_BLOCK_DIM];
     u64 tilingBaseAddr_;
 };

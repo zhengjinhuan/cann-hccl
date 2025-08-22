@@ -17,7 +17,7 @@
 namespace hccl {
  
 AHCAlgTemplateBase::AHCAlgTemplateBase(const HcclDispatcher dispatcher)
-    : AlgTemplateBase(dispatcher), rankSize_(1), extendFlag_(false), fftsPhase_(1) 
+    : AlgTemplateBase(dispatcher), needTraslateSliceAddr_(false), rankSize_(1), extendFlag_(false)
 {
 }
  
@@ -51,19 +51,7 @@ HcclResult AHCAlgTemplateBase::CommAHCInfoInit()
 {
     return HCCL_SUCCESS;
 }
- 
-HcclResult AHCAlgTemplateBase::GetFftsPhase(u32 &fftsPhase) const
-{
-    fftsPhase = fftsPhase_;
-    return HCCL_SUCCESS;
-}
- 
-HcclResult AHCAlgTemplateBase::SetFftsPhase(u32 &fftsPhase)
-{
-    fftsPhase_ = fftsPhase;
-    return HCCL_SUCCESS;
-}
- 
+
 HcclResult AHCAlgTemplateBase::PrepareRunAsync(const u32 rank, const u32 rankSize, const std::vector<LINK> &links)
 {
     HcclResult ret = HCCL_SUCCESS;
@@ -93,11 +81,13 @@ HcclResult AHCAlgTemplateBase::PrepareRunAsync(const u32 rank, const u32 rankSiz
     rankSize_ = rankSize;
  
     CommAHCInfoInit();
- 
-    // 检查、并清空slices_
+    
+    // 保存物理slice,可能非连续
+    physicalSlices_ = slices_;
+
+    // 检查、并清空逻辑slices_
     if (slices_.size() != 0) {
-        HCCL_WARNING("[AHCAlgTemplateBase][PrepareRunAsync]AHCAlgTemplateBase not supported passing in parameter slice_, "\
-            "otherwise will be cleared");
+        HCCL_DEBUG("[AHCAlgTemplateBase][PrepareRunAsync] clear logic slice_");
         slices_.clear();
     }
  
@@ -169,7 +159,7 @@ HcclResult AHCAlgTemplateBase::MemcpyForSingleOp(const u32 rank, AHCOpType opTyp
     return ret;
 }
  
-HcclResult AHCAlgTemplateBase::RunInstance(const u32 rank, const std::vector<LINK> &links, const std::vector<Slice> &slices,
+HcclResult AHCAlgTemplateBase::RunInstance(const u32 rank, const std::vector<LINK> &links, std::vector<Slice> &slices,
         std::unique_ptr<AlgTemplateBase> &tempAlg, AHCOpType opType)
 {
     HcclResult ret = HCCL_SUCCESS;
@@ -178,6 +168,14 @@ HcclResult AHCAlgTemplateBase::RunInstance(const u32 rank, const std::vector<LIN
     if (!barrierSwitchOn_) {
         tempAlg->CloseBarrier();
     }
+
+    //地址映射
+    if (needTraslateSliceAddr_) {
+        ret = commAHCBaseInfo_->TrasLogicSliceToPhysical(slices, physicalSlices_);
+        CHK_PRT_RET(ret != HCCL_SUCCESS,
+            HCCL_ERROR("[AHCAlgTemplateBase][RunInstance]rank[%u] optype[%d] translate slice failed", rank, opType), ret);
+    }
+
     // 调用算法执行
     ret = PrepareAlgTemplate(tempAlg, slices, opType);
     CHK_PRT_RET(ret != HCCL_SUCCESS,
@@ -213,7 +211,9 @@ HcclResult ReduceScatterAHCBase::RunAsync(const u32 rank, const u32 rankSize,
     ret = PrepareRunAsync(rank, rankSize, links);
     HCCL_DEBUG("[ReduceScatterAHCBase][RunAsync] inputmem.size[%llu] outputmem.size[%llu] count[%llu]", inputMem_.size(), outputMem_.size(), count_);
  
-    commAHCBaseInfo_->SetTotalSize(inputMem_.size());
+    // 设置地址翻译标记有效，并计算逻辑的totalsize
+    needTraslateSliceAddr_ = true;
+    commAHCBaseInfo_->ParseInputSlice(physicalSlices_);
  
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[ReduceScatterAHCBase][RunAsync]rank[%u] count[%llu] failed in PrepareRunAsync step", rank, count_), ret);
@@ -299,8 +299,11 @@ HcclResult AllGatherAHCBase::RunAsync(const u32 rank, const u32 rankSize,
  
     HcclResult ret = HCCL_SUCCESS;
     ret = PrepareRunAsync(rank, rankSize, links);
- 
-    commAHCBaseInfo_->SetTotalSize(outputMem_.size());
+    HCCL_DEBUG("[AllGatherAHCBase][RunAsync] inputmem.size[%llu] outputmem.size[%llu] count[%llu]", inputMem_.size(), outputMem_.size(), count_);
+
+    // 设置地址翻译标记有效，并计算逻辑的totalsize
+    needTraslateSliceAddr_ = true;
+    commAHCBaseInfo_->ParseInputSlice(physicalSlices_);
  
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[AllGatherAHCBase][RunAsync]rank[%u] count[%llu] failed in PrepareRunAsync step", rank, count_), ret);
@@ -385,7 +388,8 @@ HcclResult AllReduceAHCBase::RunAsync(const u32 rank, const u32 rankSize,
  
     HcclResult ret = HCCL_SUCCESS;
     ret = PrepareRunAsync(rank, rankSize, links);
- 
+    HCCL_DEBUG("[AllReduceAHCBase][RunAsync] inputmem.size[%llu] outputmem.size[%llu] count[%llu]", inputMem_.size(), outputMem_.size(), count_);
+
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[AllReduceAHCBase][RunAsync]rank[%u] count[%llu] failed in PrepareRunAsync step", rank, count_), ret);
  

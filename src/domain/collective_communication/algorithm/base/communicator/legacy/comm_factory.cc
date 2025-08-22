@@ -426,17 +426,13 @@ HcclResult CommFactory::CreateCommMesh(const std::string &tag, const DeviceMem &
         IntraExchanger exchangerNetwork {};
         exchangerNetwork.socketManager = reusedSocketManager_;
 
-        HCCL_INFO("[Create][CommMesh]comm is used %s. userRank = %u, rank = %u",
-            isUsedRdma ? "rdma" : "sdma", userRank_, rank);
-        char* mmSysGetEnvValue = nullptr;
-        MM_SYS_GET_ENV(MM_ENV_HCCL_INTRA_PCIE_ENABLE, mmSysGetEnvValue);
-        std::string intraPcieEnableEnv = (mmSysGetEnvValue != nullptr) ? mmSysGetEnvValue : "EmptyString";
-        bool isMC2Hie = (intraPcieEnableEnv == "1") && (GetExternalInputIntraRoceSwitch() == 0)
-            && commVec[ringIndex]->IsSupportMC2(tag);
-        if (isMC2Hie) {
+        u32 mc2MultiServerType = commVec[ringIndex]->IsSupportMC2(tag);
+        HCCL_INFO("[Create][CommMesh]comm is used %s. userRank = %u, rank = %u, mc2MultiServerType = %u",
+            isUsedRdma ? "rdma" : "sdma", userRank_, rank, mc2MultiServerType);
+        if (mc2MultiServerType == MC2_PLANE_MODE_HIERARCHY) { // 分层场景
             intraIsUseRdma = false;
             isAlltoAllCommMesh = false;
-        } else if (commVec[ringIndex]->IsSupportMC2(tag)) {
+        } else if (mc2MultiServerType == MC2_PLANE_MODE_COMBINE) { // 非分层场景 
             intraIsUseRdma = true;
         }
         HCCL_INFO("[Create][CommMesh]comm is created by intraIsUseRdma = %u, isAlltoAllCommMesh = %u",

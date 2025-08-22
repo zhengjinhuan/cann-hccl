@@ -60,8 +60,8 @@ HcclResult CalcHccsPlusSioTransportReq::CalcTransportRequest(const std::string &
                 tmpTransport.outputMemType = outputMemType;
                 tmpTransport.linkType = (ringIndex == 0) ? TransportLinkType::HCCS : TransportLinkType::SIO;
                 HCCL_INFO("[CommFactory][CalcHccsPlusSioCommInfo] param_.tag[%s] ringIndex[%u], localRank[%u], "\
-                    "remoteRank[%u], inputMemType[%d], outputMemType[%d]", tag.c_str(), ringIndex, userRank_,
-                    tmpTransport.remoteUserRank, inputMemType, outputMemType);
+                    "remoteRank[%u], inputMemType[%d], outputMemType[%d], linkType[%d]", tag.c_str(), ringIndex, userRank_,
+                    tmpTransport.remoteUserRank, inputMemType, outputMemType, tmpTransport.linkType);
             } else {
                 tmpTransport.isValid = false;
                 continue;

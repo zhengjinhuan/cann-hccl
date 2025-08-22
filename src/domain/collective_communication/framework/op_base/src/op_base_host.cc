@@ -79,12 +79,10 @@ HcclResult HcclAllReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataT
     if (!isCapture) {
         HcclSetIfProfile();
     }
-    s32 threadID = SalGetTid();
-    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
 
     uint64_t beginTime = hrtMsprofSysCycleTime();
 
-    CHK_PRT_RET(count == 0, HCCL_WARNING("input count is 0, return all reduce success"), HCCL_SUCCESS);
+    CHK_PRT_RET(count == 0, HCCL_WARNING("input count is 0, return AllReduce success"), HCCL_SUCCESS);
     // 入参合法性校验
     RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),
                   std::vector<std::string>({"HcclAllReduce", "comm", "nullptr", "please check comm"}));
@@ -102,6 +100,8 @@ HcclResult HcclAllReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataT
     hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
     const std::lock_guard<std::mutex> lock(hcclComm->operatorlock_);
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
+    s32 threadID = SalGetTid();
+    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     // 同通信域同算子复用tag
     const string tag = "AllReduce_" + hcclComm->GetIdentifier();
 
@@ -165,6 +165,9 @@ HcclResult HcclAllReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataT
 
 HcclResult HcclBarrier(HcclComm comm, aclrtStream stream)
 {
+    // 入参合法性校验
+    CHK_PTR_NULL(comm);
+    CHK_PTR_NULL(stream);
     HcclUs startut = TIME_NOW();
     bool isCapture;
     rtStreamCaptureStatus captureStatus = rtStreamCaptureStatus::RT_STREAM_CAPTURE_STATUS_NONE;
@@ -177,9 +180,6 @@ HcclResult HcclBarrier(HcclComm comm, aclrtStream stream)
     ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     uint64_t beginTime = hrtMsprofSysCycleTime();
 
-    // 入参合法性校验
-    CHK_PTR_NULL(comm);
-    CHK_PTR_NULL(stream);
     // Allreduce入参定义
     HcclDataType dataType = HCCL_DATA_TYPE_FP32;
     HcclReduceOp op = HCCL_REDUCE_SUM;

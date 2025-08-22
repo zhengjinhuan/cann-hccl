@@ -23,7 +23,11 @@ public:
  
     HcclResult Orchestrate(OpParam& param, AlgResourceResponse& algRes) override;
     HcclResult PrepareCommInfoToDevice(AlgResourceResponse& algResource) override;
+    HcclResult CalcScratchMemSize(u64& scratchMemSize) override;
+
 private:
+    HcclResult CopyAivCommInfoToDevice(const CommPlane levelIndex, const u32 subLevelIndex, AlgResourceResponse& algResource) override;
+    void ParseParam(const OpParam& param) override;
     /* *************** 资源计算 *************** */
     HcclResult CalcStreamNum(u32& streamNum) override;
     HcclResult CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport) override;
@@ -32,6 +36,7 @@ private:
         std::vector<LevelNSubCommTransport>& opTransport) override;
     HcclResult CalcTransportMemType(TransportMemType &inputType, TransportMemType &outputType);
     HcclResult CalBlockDim(u32& blockDim, u32 rankSize, u64 dataSize = 0, HcclCMDType cmdType = HcclCMDType::HCCL_CMD_INVALID) override;
+    HcclResult CalBlockDimDeter(u32& blockDim, u32 rankSize, u64 dataSize, HcclCMDType cmdType);
  
     /* *************** 算法编排 *************** */
     HcclResult KernelRun(const OpParam &param, ExecMem &execMem) override;

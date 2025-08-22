@@ -138,6 +138,8 @@ HcclResult CollAllReduceMeshSmallCountExecutor::Orchestrate(OpParam& param, AlgR
 
 HcclResult CollAllReduceMeshSmallCountExecutor::GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo)
 {
+    (void) algRes;
+    (void) adjInfo;
     return HCCL_SUCCESS;
 }
 

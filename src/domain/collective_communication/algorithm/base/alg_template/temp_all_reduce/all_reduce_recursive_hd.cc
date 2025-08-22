@@ -337,6 +337,7 @@ HcclResult AllReduceRecursiveHalvingDoubling::GetOddNslbAdjInfo(const u32 rank, 
                                                           const std::vector<LINK> &links,
                                                           AdjInfo& nslbAdjInfo)
 {
+    (void) rankSize;
     u32 peerRank = rank - 1;
     if (peerRank < links.size()) {
         NslbDpAdjInfo adjInfoStep = {0};

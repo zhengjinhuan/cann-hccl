@@ -1001,6 +1001,7 @@ HcclResult AlltoAllVDirectFullMesh::RunAsync()
 HcclResult AlltoAllVDirectFullMesh::GetNslbAdjInfo(const u32 rank, const u32 rankSize,
                                                    const std::vector<LINK> &links, AdjInfo& nslbAdjInfo)
 {
+    (void) links;
     if (rankSize == 1) {
         return HCCL_SUCCESS;
     }

@@ -34,7 +34,8 @@ public:
     virtual HcclResult SetGlobalTotalSliceSegment(u64 globalTotalSliceSegment);
     HcclResult SetAlgTemplateParam(AHCExtendPreparePara &ahcExtendPreparePara);
     HcclResult SetIsAlignBound(bool isAlignBound);
-    HcclResult SetTotalSize(u64 totalSize);
+    HcclResult ParseInputSlice(const std::vector<Slice> &physicalSlices);
+    HcclResult TrasLogicSliceToPhysical(std::vector<Slice> &slices, const std::vector<Slice> &physicalSlices);
  
     virtual HcclResult CalcDstRanks(u32 rank, std::set<u32> &dstRanks, AHCLevel ahcLevel = AHCLevel::AHC_LEVEL_0);
     // Reduce-Scatter 及 All-Gather 组内切片逻辑
@@ -60,13 +61,14 @@ public:
         const HcclDispatcher &dispatcher, const u64 reduceAttr, bool extendFlag,
         AHCExtendPreparePara extendPara, AHCLevel ahcLevel = AHCLevel::AHC_LEVEL_0);
     void GetIntraCommGroup(u32 rank, std::vector<u32> &intraCommGroup);
-    void GetInterCommGroupList(u32 rank, std::vector<std::vector<u32>> &interCommGroupList);        
+    void GetInterCommGroupList(u32 rank, std::vector<std::vector<u32>> &interCommGroupList);
 protected:
     AHCOpType opType_;  // 当前处理的算子类型
     u32 minSubGroupIdx_; // 第一层分组最小的分组下标
     u32 maxSubGroupIdx_; // 第二层分组最大的分组下标
     u32 rankSize_;
     bool isAlignBound_; // 切片时是否需要严格对齐 Bound
+    bool isContinusSlice_;// 物理切片是否连续
     u64 totalSize_; // 当前处理的总数据量
     std::map<AHCConcOpType, TemplateType> ahcAlgOption_; // 内部使用算子的相关配置
     std::map<u32, u32> rankGroupMap_; // rank 到分组 group index 的 map

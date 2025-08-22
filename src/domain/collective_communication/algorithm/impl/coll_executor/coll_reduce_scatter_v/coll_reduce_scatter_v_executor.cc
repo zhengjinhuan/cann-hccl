@@ -49,6 +49,8 @@ HcclResult CollReduceScatterVExecutor::Orchestrate(OpParam& param, AlgResourceRe
 
 HcclResult CollReduceScatterVExecutor::GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo)
 {
+    (void) algRes;
+    (void) adjInfo;
     return HCCL_SUCCESS;
 }
 
@@ -58,11 +60,11 @@ u64 CollReduceScatterVExecutor::CalcLoopMaxCount(const u32 unitSize)
     u64 maxCountPerLoop = inCCLbufferSize_ / HCCL_MIN_SLICE_ALIGN
         * HCCL_MIN_SLICE_ALIGN / unitSize;
     HCCL_INFO("[CollReduceScatterVExecutor][CalcLoopMaxCount]" \
-        "using default maxCountPerLoop[%llu] as CCLBuffSize / (userRankSize * unitSize).", maxCountPerLoop);
+        "using default maxCountPerLoop[%llu] as CCLBuffSize / unitSize.", maxCountPerLoop);
     return maxCountPerLoop;
 }
 
-bool CollReduceScatterVExecutor::IsHugeData(const u64 curSize)
+bool CollReduceScatterVExecutor::IsHugeData(const u64 curSize, const OpParam &param)
 {
     bool hugeData = (curSize * topoAttr_.userRankSize / HCCL_INTERNODE_MAX_DATA_RATE > RDMA_SEND_MAX_SIZE) ||
                             (curSize > SDMA_SEND_MAX_SIZE);
@@ -87,7 +89,6 @@ HcclResult CollReduceScatterVExecutor::RunLoop(OpParam &param, AlgResourceRespon
 
     const HcclDataType dataType = param.VDataDes.dataType;
     const u32 unitSize = SIZE_TABLE[dataType];
-
     u8 *curInputPtr = static_cast<u8 *>(param.inputPtr);
     u8 *curOutputPtr = static_cast<u8 *>(param.outputPtr);
     CHK_PTR_NULL(curInputPtr);
@@ -106,7 +107,6 @@ HcclResult CollReduceScatterVExecutor::RunLoop(OpParam &param, AlgResourceRespon
 
     // 计算MaxCountPerLoop
     const u64 maxCountPerLoop = CalcLoopMaxCount(unitSize);
-
     HcclResult ret;
     bool finished = false;
     while (!finished) {
@@ -116,21 +116,6 @@ HcclResult CollReduceScatterVExecutor::RunLoop(OpParam &param, AlgResourceRespon
         CHK_RET(CalcCurCountsAndCurDispls(maxCountPerLoop, countsLeft, displs, curCounts, curDispls, finished));
         // 打印调测信息
         PrintCurCountAndCurDispls(curCounts, curDispls);
-
-        if (!DMAReduceFlag_) {
-            // 如果使用in CCL buffer，需要将user buffer in中的结果拷贝到CCL buffer in
-            auto cclOffset = 0ULL;
-            for (u32 i = 0; i < topoAttr_.userRankSize; i++) {
-                // 拷贝input上每个slice的数据到中转内存，源端每个slice的size固定为output的size
-                const auto offset = curDispls[i] * unitSize;
-                const auto size = curCounts[i] * unitSize;
-                DeviceMem dstMem = algRes.cclInputMem.range(cclOffset, size);
-                DeviceMem srcMem = DeviceMem::create(static_cast<u8 *>(curInputPtr) + offset, size);
-                CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dstMem, srcMem, param.stream));
-                cclOffset += size;
-            }
-            HCCL_DEBUG("[CollReduceScatterVExecutor][RunLoopInner]copy from user in to ccl in.");
-        }
 
         OpParam curParam = param;
         curParam.VDataDes.counts = curCounts.data();
@@ -150,18 +135,9 @@ HcclResult CollReduceScatterVExecutor::RunLoop(OpParam &param, AlgResourceRespon
         }
         ret = RunLoopInner(curParam, reduceType, execMem);
         CHK_PRT_RET(ret != HCCL_SUCCESS,
-        HCCL_ERROR("[CollReduceScatterVExecutor][RunLoopForVaringCounts]errNo[0x%016llx]kernel run error, tag[%s]",
-        HCCL_ERROR_CODE(ret), curParam.tag.c_str()), ret);
-
-        const auto outputSize = curCounts[topoAttr_.userRank] * unitSize;
-
-        if (!DMAReduceFlag_) {
-            // 如果使用CCL buffer，需要将CCL buffer out中的结果拷贝到user buffer out
-            DeviceMem srcMem = execMem.outputMem.range(0, outputSize);
-            DeviceMem dstMem = DeviceMem::create(execMem.outputPtr, outputSize);
-            CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dstMem, srcMem, param.stream));
-        }
-        curOutputPtr += outputSize;
+            HCCL_ERROR("[CollReduceScatterVExecutor][RunLoopForVaringCounts]errNo[0x%016llx]kernel run error, tag[%s]",
+            HCCL_ERROR_CODE(ret), curParam.tag.c_str()), ret);
+        curOutputPtr += curCounts[topoAttr_.userRank] * unitSize;
         // ReduceScatterV curInputPtr不需要偏移，input的偏移由displs计算
     }
     return HCCL_SUCCESS;
@@ -178,7 +154,7 @@ HcclResult CollReduceScatterVExecutor::RunLoopInner(OpParam &param, const Reduce
     if (!is310P3Common_) {
         /* 设置子图复用标志 */
         auto autoSelectedAlgTypeLevel1 = static_cast<u32>(algType_.algoLevel1);
-        bool hugeData = IsHugeData(curSize);
+        bool hugeData = IsHugeData(curSize, param);
         u8 deterministic = topoMatcher_->GetExternalInputHcclDeterministic();
         auto opMeta = HcclOpMetaInfo::GetOneForReduceScatterV(autoSelectedAlgTypeLevel1,
             dataType, reduceType, hugeData, false, CopyPattern::BCOPY, false, deterministic);
@@ -199,6 +175,21 @@ HcclResult CollReduceScatterVExecutor::RunLoopInner(OpParam &param, const Reduce
         }
     }
 
+    if (!DMAReduceFlag_) {
+        // 如果使用in CCL buffer，需要将user buffer in中的结果拷贝到CCL buffer in
+        auto cclOffset = 0ULL;
+        for (u32 i = 0; i < topoAttr_.userRankSize; i++) {
+            // 拷贝input上每个slice的数据到中转内存，源端每个slice的size固定为output的size
+            const auto offset = static_cast<u64*>(param.VDataDes.displs)[i] * unitSize;
+            const auto size = static_cast<u64*>(param.VDataDes.counts)[i] * unitSize;
+            DeviceMem dstMem = execMem.inputMem.range(cclOffset, size);
+            DeviceMem srcMem = DeviceMem::create(static_cast<u8 *>(param.inputPtr) + offset, size);
+            CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dstMem, srcMem, param.stream));
+            cclOffset += size;
+        }
+        HCCL_DEBUG("[CollReduceScatterVExecutor][RunLoopInner]copy from user in to ccl in.");
+    }
+
     // 执行
     HcclResult ret = KernelRun(param, execMem);
     CHK_PRT_RET(ret != HCCL_SUCCESS,
@@ -208,6 +199,12 @@ HcclResult CollReduceScatterVExecutor::RunLoopInner(OpParam &param, const Reduce
         execMem.count, dataType, param.reduceType),
         ret);
 
+    if (!DMAReduceFlag_) {
+        // CO->UO
+        DeviceMem srcMem = execMem.outputMem.range(0, curSize);
+        DeviceMem dstMem = DeviceMem::create(execMem.outputPtr, curSize);
+        CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dstMem, srcMem, param.stream));
+    }
     if (!is310P3Common_) {
         CHK_RET(LaunchTaskExtend(dispatcher_, param.stream, algResResp_->slaveStreams));
     }

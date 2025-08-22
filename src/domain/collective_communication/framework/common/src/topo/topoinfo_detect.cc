@@ -65,7 +65,7 @@ HcclResult TopoInfoDetect::SendGroupLeaderPort(std::shared_ptr<HcclSocket> &conn
 {
     HcclResult ret = pTopoExchangeAgent_->SendGroupLeaderPortInfo(connectSocket, rankHandle);
     CHK_PRT_RET(ret != HCCL_SUCCESS,
-        HCCL_ERROR("[Seup][SendGroupLeaderPortInfo]SendGroupLeaderPortInfo to root failed, ret[%d]",
+        HCCL_ERROR("[Setup][SendGroupLeaderPortInfo]SendGroupLeaderPortInfo to root failed, ret[%d]",
              ret), ret); 
     return HCCL_SUCCESS;
 }
@@ -969,6 +969,13 @@ HcclResult TopoInfoDetect::GenerateLocalRankInfo(u32 rankSize, u32 rankID, HcclB
     localRankInfo.rank = rankID;
     localRankInfo.rankSize = rankSize;
     localRankInfo.nicDeploy = NICDeployment::NIC_DEPLOYMENT_DEVICE;
+
+    if (devNicCtx_ != nullptr) {
+        HcclResult ret = HcclNetDevGetTlsStatus(devNicCtx_, &localRankInfo.tlsStatus);
+        if (ret != HCCL_SUCCESS && ret != HCCL_E_NOT_SUPPORT) {
+            HCCL_RUN_WARNING("[GenerateLocalRankInfo] HcclNetDevGetTlsStatus failed ret[%u]", ret);
+        }
+    }
 
     CHK_RET(hrtGetDeviceType(localRankInfo.deviceType));
     CHK_RET(hrtGetDevice(reinterpret_cast<s32 *>(&localRankInfo.deviceLogicID)));

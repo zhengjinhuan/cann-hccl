@@ -622,6 +622,8 @@ HcclResult TransportManager::GetIOMem(const TransportIOMem &transMem,
         inputMem = transMem.aivOutputMem;
     } else if (inputMemType == CCL_OUTPUT) {
         inputMem = transMem.cclOutputMem;
+    } else if (inputMemType == USER_MEM) {
+        inputMem = transMem.userMem;
     } else {
         HCCL_ERROR("inputMemType is Invalid, inputMem not set");
         return HCCL_E_INTERNAL;
@@ -641,6 +643,8 @@ HcclResult TransportManager::GetIOMem(const TransportIOMem &transMem,
         outputMem = transMem.cclInputMem;
     } else if (outputMemType == PARAM_INPUT) {
         outputMem = transMem.paramInputMem;
+    } else if (outputMemType == USER_MEM) {
+        outputMem = transMem.userMem;
     } else {
         HCCL_ERROR("outputMemType is Invalid, inputMem not set");
         return HCCL_E_INTERNAL;

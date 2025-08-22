@@ -29,6 +29,7 @@ bool CollReduceScatterVFastDoubleRingFor91093Executor::IsEnableRdmaSdmaConcurren
 
 bool CollReduceScatterVFastDoubleRingFor91093Executor::IsUnifiedMarch(const OpParam &param) const
 {
+    (void) param;
     return false;
 }
 
@@ -65,6 +66,7 @@ bool CollReduceScatterVFastDoubleRingFor91093Executor::IsHugeData(const u64 curS
 
 bool CollReduceScatterVFastDoubleRingFor91093Executor::IsDataSplitForRdmaSdmaConcurrent(const u64 curSize)
 {
+    (void) curSize;
     return false;
 }
 

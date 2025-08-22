@@ -27,7 +27,7 @@ protected:
     virtual u64 CalcLoopMaxCount(const u32 unitSize);
     virtual HcclResult CalcCurCountsAndCurDispls(const u64 maxTotalCount, std::vector<u64> &countsLeft,
         std::vector<u64> &displs, std::vector<u64> &curCounts, std::vector<u64> &curDispls, bool &finished);
-    virtual bool IsHugeData(const u64 curSize);
+    virtual bool IsHugeData(const u64 curSize, const OpParam &param);
     virtual HcclResult RunLoop(OpParam &param, AlgResourceResponse &algRes);
 
     // 工具类

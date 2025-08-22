@@ -424,7 +424,19 @@ HcclResult AlltoAllOperator::SetExecutorAttr(const OpParam& param)
     CHK_RET(alltoAllExecutor->SetVirtualDispatcher(vDispatcher_));
     CHK_RET(alltoAllExecutor->SetCCLInBuffer(cclBufferManager_.GetInCCLbufferSize()));
     CHK_RET(alltoAllExecutor->SetParallelTaskLoader(parallelTaskLoader_));
+#ifdef OPEN_HCCL_TEST
+    if (!allMeshAggregationSendRecvInfo_.empty()) {
+        return HCCL_SUCCESS;
+    }
+    if (param.opType == HcclCMDType::HCCL_CMD_ALLTOALLV) {
+        CHK_RET(GetAlltoAllvSendRecvInfo(param, hostCollectBuffer_));
+    } else if (param.opType == HcclCMDType::HCCL_CMD_ALLTOALLVC || param.opType == HcclCMDType::HCCL_CMD_ALLTOALL){
+        CHK_RET(GetAlltoAllvcSendRecvInfo(param.All2AllDataDes.sendCountMatrix, param.All2AllDataDes.sendType,
+            param.All2AllDataDes.recvType));
+    }
 
+    CHK_RET(alltoAllExecutor->SetExcutorExtraInfo(allMeshAggregationSendRecvInfo_, cclBufferManager_.GetInCCLbufferSize()));
+#endif
     return HCCL_SUCCESS;
 }
 
@@ -445,13 +457,7 @@ HcclResult AlltoAllOperator::CheckNeedRecreateComm(const std::string& algName, c
 
 bool AlltoAllOperator::IsA3PipelineCondition(const OpParam& param)
 {
-    constexpr u32 qpLine = 768;
-    bool useA3Pipeline = (deviceType_ == DevType::DEV_TYPE_910_93) && (serverNum_ > 1)  && !multiModuleDiffDeviceNumMode_
-         && (param.aicpuUnfoldMode || (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE &&
-            CalcContextNumForPipeline(HcclCMDType::HCCL_CMD_ALLTOALL) <= HCCL_FFTS_CAPACITY))
-         && ((algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_PIPELINE && (superPodNum_ > 1 || GetExternalInputInterHccsDisable())) || 
-            (superPodNum_ > 1 && ((superPodNum_ - 1) * userRankSize_ + (superPodNum_ - 1)) / superPodNum_ > qpLine));
-    return useA3Pipeline;
+    return false;
 }
 
 bool AlltoAllOperator::IsSatisfyAlltoallPipelineCondition()

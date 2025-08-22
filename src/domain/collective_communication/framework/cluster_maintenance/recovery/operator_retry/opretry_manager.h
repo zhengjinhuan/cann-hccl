@@ -27,7 +27,7 @@ public:
     OpRetryManager() = default;
     ~OpRetryManager()
     {
-        HCCL_DEBUG("Destory OpRetryManager");
+        HCCL_DEBUG("Destroy OpRetryManager");
         (void)DeInit();
     }
     HcclResult RegisterOpRetryMachine(OpRetryAgentParam &agentParam, u32 rankSize, bool isRoot,

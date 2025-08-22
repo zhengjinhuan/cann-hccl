@@ -513,6 +513,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -532,6 +543,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -551,6 +573,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -570,6 +603,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -589,6 +633,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -608,6 +663,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -628,6 +694,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -647,6 +724,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -666,6 +754,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -685,6 +784,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -705,6 +815,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -724,6 +845,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -743,6 +875,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -762,6 +905,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -781,6 +935,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -801,6 +966,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -820,6 +996,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -839,6 +1026,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -858,6 +1056,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -877,6 +1086,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -896,6 +1116,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -915,6 +1146,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -934,6 +1176,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -953,6 +1206,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -972,6 +1236,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -991,6 +1266,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -1010,6 +1296,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -1030,6 +1327,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -1049,6 +1357,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -1068,6 +1387,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/
@@ -1087,6 +1417,17 @@ else()
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api/
+            -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/inc/
             -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcpulib/cpulib/
             -I${TOP_DIR}/ace/comop/inc/external/hccl/

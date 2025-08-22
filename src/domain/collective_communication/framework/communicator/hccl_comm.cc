@@ -214,7 +214,7 @@ HcclResult hcclComm::CreateGroup(const std::string &group, const u32 &groupRank,
 
     // 入参有消息校验
     if (group.length() == 0) {
-        HCCL_ERROR("[Create][Group]errNo[0x%016llx] group name lenth is 0", HCCL_ERROR_CODE(HCCL_E_PARA));
+        HCCL_ERROR("[Create][Group]errNo[0x%016llx] group name length is 0", HCCL_ERROR_CODE(HCCL_E_PARA));
         return HCCL_E_PARA;
     }
 
@@ -289,7 +289,7 @@ HcclResult hcclComm::AllGather(const std::string &tag, void *inputPtr, void *out
     CHK_PTR_NULL(outputPtr);
     CHK_PTR_NULL(stream);
 
-    CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AllGather]errNo[0x%016llx] all gather tag length is 0",
+    CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AllGather]errNo[0x%016llx] AllGather tag length is 0",
         HCCL_ERROR_CODE(HCCL_E_PARA)), HCCL_E_PARA);
 
     CHK_RET(communicator_->CheckCount(inputCount));
@@ -317,7 +317,7 @@ HcclResult hcclComm::AllGatherV(const std::string &tag, const void *sendBuf, u64
     CHK_PTR_NULL(recvCounts);
     CHK_PTR_NULL(rdispls);
 
-    CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AllGatherV]errNo[0x%016llx] all gather tag length is 0",
+    CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AllGatherV]errNo[0x%016llx] AllGather tag length is 0",
         HCCL_ERROR_CODE(HCCL_E_PARA)), HCCL_E_PARA);
 
     CHK_RET(communicator_->CheckDataType(dataType, false));
@@ -374,7 +374,7 @@ HcclResult hcclComm::AlltoAllV(const void *sendBuf, const void *sendCounts, cons
     CHK_PTR_NULL(recvCounts);
     CHK_PTR_NULL(rdispls);
 
-    CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AlltoAllV]errNo[0x%016llx] alltoallv tag length is 0",
+    CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AlltoAllV]errNo[0x%016llx] AllToAllV tag length is 0",
         HCCL_ERROR_CODE(HCCL_E_PARA)), HCCL_E_PARA);
 
     CHK_RET(communicator_->CheckDataType(sendType, false));
@@ -416,7 +416,7 @@ HcclResult hcclComm::AlltoAllVC(const void *sendBuf, const void *sendCountMatrix
     CHK_PTR_NULL(stream);
     CHK_PTR_NULL(sendCountMatrix);
 
-    CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AlltoAllVC]errNo[0x%016llx] alltoallvc tag length is 0",
+    CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AlltoAllVC]errNo[0x%016llx] AllToAllVC tag length is 0",
         HCCL_ERROR_CODE(HCCL_E_PARA)), HCCL_E_PARA);
 
     CHK_RET(communicator_->CheckDataType(sendType, false));
@@ -454,7 +454,7 @@ HcclResult hcclComm::AlltoAll(const void *sendBuf, u64 sendCount, HcclDataType s
     /* * 入参检查 */
     CHK_PTR_NULL(communicator_);
 
-    CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AlltoAll]errNo[0x%016llx] alltoall tag length is 0",
+    CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AlltoAll]errNo[0x%016llx] AllToAll tag length is 0",
         HCCL_ERROR_CODE(HCCL_E_PARA)), HCCL_E_PARA);
 
     CHK_RET(communicator_->CheckDataType(sendType, false));
@@ -823,9 +823,9 @@ HcclResult hcclComm::ClearOpResource(const std::string &tag)
     return HCCL_SUCCESS;
 }
 
-HcclResult hcclComm::ClearAivSyncBuf(bool aivClearEnable)
+HcclResult hcclComm::SetClearAivSyncBuf(bool aivClearEnable)
 {
-    CHK_RET(communicator_->ClearAivSyncBuf(aivClearEnable));
+    CHK_RET(communicator_->SetClearAivSyncBuf(aivClearEnable));
 
     return HCCL_SUCCESS;
 }
@@ -1208,12 +1208,13 @@ HcclResult hcclComm::AllocComResourceByTiling(const std::string &algConfig, void
 }
 
 HcclResult hcclComm::CreateCommResource(const std::string &tag, rtStream_t aiCpuStream, bool isOpbaseMode,
-    void **commContext)
+        void **commContext, const std::string &algConfig)
 {
     /* 增加输出日志关键字 */
-    HCCL_INFO("HCCL_KEY_INFO: CreateCommResource commContext[%p], isOpbaseMode[%u]", commContext, isOpbaseMode);
+    HCCL_INFO("HCCL_KEY_INFO: CreateCommResource commContext[%p], isOpbaseMode[%u], algConfig[%s].",
+        commContext, isOpbaseMode, algConfig.c_str());
 
-    CHK_RET(communicator_->CreateCommResource(tag, aiCpuStream, isOpbaseMode, commContext));
+    CHK_RET(communicator_->CreateCommResource(tag, aiCpuStream, isOpbaseMode, commContext, algConfig));
 
     return HCCL_SUCCESS;
 }
@@ -1370,6 +1371,12 @@ HcclResult hcclComm::GetBlockDim(u32& blockDim)
     return communicator_->GetBlockDim(blockDim);
 }
 
+HcclResult hcclComm::SetAivCoreLimit(u32 aivCoreLimit)
+{
+    CHK_SMART_PTR_NULL(communicator_);
+    return communicator_->SetAivCoreLimit(aivCoreLimit);
+}
+
 HcclResult hcclComm::SwitchNic(uint32_t nRanks, uint32_t *ranks, bool *useBackup)
 {
     CHK_SMART_PTR_NULL(communicator_);
@@ -1383,4 +1390,24 @@ HcclResult hcclComm::InitHccp()
     return communicator_->InitHccp();
 }
 
+HcclResult hcclComm::GetLocalCCLBuf(void **addr, uint32_t *size)
+{
+    CHK_SMART_PTR_NULL(communicator_);
+    CHK_RET(communicator_->GetLocalCCLBuf(addr, size));
+    return HCCL_SUCCESS;
+}
+
+HcclResult hcclComm::GetRemoteCCLBuf(uint32_t remoteRank, void **addr, uint32_t *size)
+{
+    CHK_SMART_PTR_NULL(communicator_);
+    CHK_RET(communicator_->GetRemoteCCLBuf(remoteRank, addr, size));
+    return HCCL_SUCCESS;
+}
+
+HcclResult hcclComm::GetKFCWorkSpace(void **addr, uint32_t *size)
+{
+    CHK_SMART_PTR_NULL(communicator_);
+    CHK_RET(communicator_->GetKFCWorkSpace(addr, size));
+    return HCCL_SUCCESS;
+}
 }  // namespace hccl

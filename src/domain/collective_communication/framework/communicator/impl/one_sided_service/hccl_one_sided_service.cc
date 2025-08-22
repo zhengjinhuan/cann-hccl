@@ -147,8 +147,8 @@ HcclResult HcclOneSidedService::RegMem(void* addr, u64 size, HcclMemType type, R
     uint64_t descLen = 0;
     ret = HcclMemExport(&buf, &desc, &descLen);
     if (ret != HCCL_SUCCESS) {
-        HCCL_ERROR("[HcclOneSidedService][RegMem] get mem desc fialed, ret[%d]", ret);
-        throw logic_error("[HcclOneSidedService][RegMem] get mem desc fialed");
+        HCCL_ERROR("[HcclOneSidedService][RegMem] get mem desc failed, ret[%d]", ret);
+        throw logic_error("[HcclOneSidedService][RegMem] get mem desc failed");
     }
 
     HcclMemDescData *ptr = static_cast<HcclMemDescData *>(static_cast<void *>(localMemDesc.desc));

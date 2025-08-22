@@ -46,7 +46,7 @@ using AivSuperKernelArgs = struct AivSuperKernelArgsDef {
     uint64_t unitSize;
     uint64_t reduceOp;
     int64_t blockdim;
-    int64_t tag; // 第几次调用，定时重置成1
+    int32_t tag; // 第几次调用，定时重置成1
     int64_t clearEnable;
 };
 enum class AivNotifyType {
@@ -206,6 +206,7 @@ constexpr uint32_t MAX_FLAG_SIZE_PER_KERNEL = 6 * MAX_RANK_SIZE * FLAG_SIZE;
 
 #define BASE_FLAG_OFFSET (MAX_FLAG_SIZE_PER_KERNEL)
 
+#define DEV_TYPE_910B   2
 #define DEV_TYPE_910_93 4
 
 class AivCommBase {

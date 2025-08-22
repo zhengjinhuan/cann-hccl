@@ -52,13 +52,10 @@ HcclResult AllGatherVMeshAivExecutor::CalBlockDim(u32& blockDim, u32 rankSize, u
     blockDim = rankSize + 1; // 单机场景，单算子AllGather大数据使用(rankSize + 1)个aiv
     u32 bestBlockDim = blockDim;
 
-    bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    if (isOpbase) {
-        CHK_PRT_RET(blockDim_ < blockDim,
-            HCCL_ERROR("[AllGatherVMeshAivExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
-            blockDim_, blockDim), HCCL_E_PARA);
-    }
-
+    CHK_PRT_RET(blockDim_ < blockDim,
+        HCCL_ERROR("[AllGatherVMeshAivExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
+        blockDim_, blockDim), HCCL_E_PARA);
+    
     HCCL_INFO("[AllGatherVMeshAivExecutor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u]",
         blockDim, blockDim_, bestBlockDim);
     return HCCL_SUCCESS;
@@ -143,6 +140,8 @@ HcclResult AllGatherVMeshAivExecutor::KernelRun(const OpParam &param, ExecMem &e
     HcclResult ret = ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo);
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[AllGatherVMeshAivExecutor][KernelRun]allgatherv aiv failed, return[%d]", ret), ret);
+
+    CHK_RET(SetOpCache(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo, false));
 
     HCCL_INFO("[AllGatherVMeshAivExecutor][KernelRun]allgatherv aiv run success.");
     return HCCL_SUCCESS;

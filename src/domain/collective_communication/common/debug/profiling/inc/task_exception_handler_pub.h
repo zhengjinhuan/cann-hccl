@@ -17,6 +17,7 @@
 #include <list>
 #include <functional>
 #include "runtime/rt.h"
+#include "acl/acl_rt.h"
 #include "profiler_base_pub.h"
 #include "aicpu_operator_pub.h"
 namespace hccl {
@@ -144,6 +145,7 @@ private:
     static void PrintTaskContextInfo(const std::shared_ptr<std::deque<TaskInfo>> &taskQue);
     static void PrintTaskAivBuffer(const std::shared_ptr<std::deque<TaskInfo>> &taskQue);
     static void PrintTaskAivInfo(const std::shared_ptr<std::deque<TaskInfo>> &taskQue);
+    static HcclResult PrintCommAivInfo();
     static void ParseTaskSyncFlag(s32 *flagMem, u32 flagMemSize, u32 rankSize, u32 rank, u32 index);
     static std::string SerializeSyncFlag(s32 *buf, u32 num, u32 interval);
     static void PrintOpDataInfo(OpDataInfo &opDataInfo, bool isFftsPlus);
@@ -187,8 +189,8 @@ using GetAicpuTaskExceptionCallBack = std::function<ErrorMessageReport()>;
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
-void RegisterGetErrStatusVecCallBack(GetErrStatusVecCallBack);
-void RegisterGetAicpuTaskExceptionCallBack(s32 streamId, u32 deviceLogicId, GetAicpuTaskExceptionCallBack p1);
+extern void RegisterGetErrStatusVecCallBack(GetErrStatusVecCallBack);
+extern void RegisterGetAicpuTaskExceptionCallBack(s32 streamId, u32 deviceLogicId, GetAicpuTaskExceptionCallBack p1);
 #ifdef __cplusplus
 }
 #endif // __cplusplus

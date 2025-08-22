@@ -19,7 +19,7 @@ set(src_list_pub
     ${CMAKE_CURRENT_SOURCE_DIR}/all_gather_ahc.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/all_gather_ahc_broke.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/all_gather_hd_stage.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/all_gather_sio_hccs.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/all_gather_hccs_sio.cc
 )
 
 target_sources(hccl_alg PRIVATE

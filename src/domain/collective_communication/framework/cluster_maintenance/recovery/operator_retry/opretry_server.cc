@@ -610,7 +610,7 @@ HcclResult OpRetryServerRetryFail::ProcessEvent(RetryContext* retryCtx)
         commandInfo.command = RETRY_CMD_RETRY_CONSTRAINT_FAIL;
         HCCL_RUN_INFO("[OpRetry][Server]OpRetryServerRetryFail isNeedReportOpRetryErr[%d], command[%s]",retryCtx->isNeedReportOpRetryErr, GetReadableCmd(commandInfo.command));
     }
-    HCCL_INFO("[OpRetry][Server]retry fail, command all rank %s", GetReadableCmd(commandInfo.command));
+    HCCL_INFO("[OpRetry][Server]could not retry, command all rank %s", GetReadableCmd(commandInfo.command));
     for (auto rank : retryCtx->needRetryServerRanks_) {
         HcclResult ret = IssueCommandWithOpId(retryCtx->serverSockets_[rank].socket, commandInfo);
         CHK_PRT_RET(ret != HCCL_SUCCESS,
@@ -838,7 +838,7 @@ HcclResult OpRetryServerWaitResume::ProcessEvent(RetryContext *retryCtx)
             RetryCommandInfo commandInfo;
             commandInfo.command = RESUME_CMD_RUNNING;
             CHK_RET(IssueCommandWithOpId(it.second.socket, commandInfo));
-            HCCL_RUN_INFO("[OpRetry][Server][Resuem]rank[%u] send resume running", agentId);
+            HCCL_RUN_INFO("[OpRetry][Server][Resume]rank[%u] send resume running", agentId);
         }
         CHK_RET(CreateOpRetryServerByState(RETRY_STATE_SERVER_RUNNING, retryCtx));
         HCCL_RUN_INFO("[OpRetry][Server]OpRetryServerWaitResume, set state to running");
@@ -849,7 +849,7 @@ HcclResult OpRetryServerWaitResume::ProcessEvent(RetryContext *retryCtx)
             const u32 &agentId = it.first;
             RetryCommandInfo commandInfo;
             commandInfo.command = RESUME_CMD_CHECK_LINK;
-            CHK_PRT_RET(IssueCommandWithOpId(it.second.socket, commandInfo), HCCL_ERROR("[OpRetry][Server][Resuem]rank[%u] send resume check link fail", agentId), HCCL_E_INTERNAL);
+            CHK_PRT_RET(IssueCommandWithOpId(it.second.socket, commandInfo), HCCL_ERROR("[OpRetry][Server][Resume]rank[%u] send resume check link fail", agentId), HCCL_E_INTERNAL);
             HCCL_RUN_INFO("[OpRetry][Server][Resume]rank[%u] send RESUME_CMD_CHECK_LINK, group[%s]", agentId,  retryCtx->group_.c_str());
         }
         CHK_RET(CreateOpRetryServerByState(RETRY_RESUME_STATE_SERVER_CHECK_LINK, retryCtx));

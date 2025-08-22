@@ -204,6 +204,7 @@ HcclResult CollReduceScatterRingExecutor::KernelRun(const OpParam &param, ExecMe
                 CHK_RET(level1TempAlg->Prepare(execMem.inputMem, execMem.inputMem, execMem.scratchMem, ringCount,
                     param.DataDes.dataType, param.stream, param.reduceType, LEVEL0_BRIDGE_RANK_ID,
                     std::vector<Slice>(0)));
+                level1TempAlg->CloseBarrier();
             } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR_V1) {
                 level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
                     TemplateType::TEMPLATE_REDUCESCATTER_NHR_V1, dispatcher_);

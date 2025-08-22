@@ -16,6 +16,7 @@
 #include "securec.h"
 #include "log_control.h"
 
+using namespace HcclApi;
 void AicpuRpcServer::Init(u64 workSpaceAddr, uint32_t notifyOff, uint16_t notifyBeginCnt, KFCTask *taskParam)
 {
     tilingData_ = reinterpret_cast<HcclKFCTilingData *>(taskParam->tilingData);
@@ -24,7 +25,7 @@ void AicpuRpcServer::Init(u64 workSpaceAddr, uint32_t notifyOff, uint16_t notify
     u64 addr = workSpaceAddr;
     HCCL_DEBUG("AicpuRpcServer::Init addr:%u", addr);
 
-    // 规划每个AIV的消息接收地址， 总计使用： MAX_AIV_NUM * AC_MSG_CNT
+    // 规划每个AIV的消息接收地址， 总计使用： MAX_AIV_NUM * HCCL_MSG_CNT
     if (static_cast<TASK_PREPARE_POSITION>(tilingData_->preparePosition) == TASK_PREPARE_HOST) {
         msgBody_ = reinterpret_cast<RpcMsgBody *>(addr);
         msgBody_->msgRcvArea[0][0].res[0] = 0U;
@@ -56,7 +57,7 @@ bool AicpuRpcServer::PostMsg(uint32_t curTurnCnt) const
 {
     AivAicpuOpParam *msg = msgRcvRspArea_;
     msg->rcvCnt = curTurnCnt;
-    msg->valid = AC_MSG_VALID_MASK;
+    msg->valid = HCCL_MSG_VALID_MASK;
     msg->PrintMsg("Snd");
 
 #ifdef __aarch64__
@@ -68,8 +69,9 @@ bool AicpuRpcServer::PostMsg(uint32_t curTurnCnt) const
 
 void AicpuRpcServer::WriteFinishWhenAllFinalize(uint32_t msgPos)
 {
-    hcclMsgArea_->finishedTurnCnt[msgPos].cnt = MC2_API_TurnCnt_VALID;  // 1234567899999999999 用于校验的非法值
-    HCCL_INFO("Post finishedTurnCnt[%u].cnt = %lu.", msgPos, hcclMsgArea_->finishedTurnCnt[msgPos].cnt);
+    hcclMsgArea_->commMsg.singleMsg.finishedTurnCnt[msgPos].cnt = FINALIZE_FINISH_CNT;  // 用于校验的非法值
+    HCCL_INFO("Post finishedTurnCnt[%u].cnt = %lu.", msgPos,
+              hcclMsgArea_->commMsg.singleMsg.finishedTurnCnt[msgPos].cnt);
     #ifdef __aarch64__
     __asm__ __volatile__("dsb st" : : : "memory");
     #endif
@@ -77,10 +79,11 @@ void AicpuRpcServer::WriteFinishWhenAllFinalize(uint32_t msgPos)
 
 void AicpuRpcServer::WriteTurnCnt(uint32_t msgPos)
 {
-    hcclMsgArea_->commitTurnCnt[msgPos].cnt = 0;
-    hcclMsgArea_->finishedTurnCnt[msgPos].cnt += 1;
-    HCCL_INFO("Post position %u commitTurnCnt cnt = %lu, finishedTurnCnt cnt = %lu.",
-        msgPos, hcclMsgArea_->commitTurnCnt[msgPos].cnt, hcclMsgArea_->finishedTurnCnt[msgPos].cnt);
+    hcclMsgArea_->commMsg.singleMsg.commitTurnCnt[msgPos].cnt = 0;
+    hcclMsgArea_->commMsg.singleMsg.finishedTurnCnt[msgPos].cnt += 1;
+    HCCL_INFO("Post position %u commitTurnCnt cnt = %lu, finishedTurnCnt cnt = %lu.", msgPos,
+              hcclMsgArea_->commMsg.singleMsg.commitTurnCnt[msgPos].cnt,
+              hcclMsgArea_->commMsg.singleMsg.finishedTurnCnt[msgPos].cnt);
     #ifdef __aarch64__
     __asm__ __volatile__("dsb st" : : : "memory");
     #endif
@@ -136,7 +139,7 @@ bool AicpuRpcServer::RcvMsg(AivAicpuOpParam *rMsg, uint32_t aivID, uint8_t msgTy
         aivState_[aivID] = 1;
     }
 
-    pos = (pos + 1) % AC_MSG_CNT;
+    pos = (pos + 1) % HCCL_MSG_CNT;
     rcvMsgPos_[aivID] = pos;
 
     return true;
@@ -146,12 +149,12 @@ template <typename T>
 bool AicpuRpcServer::ReadValidMsg(T *rMsg, T *msg, uint8_t msgType, bool reset)
 {
     (void)msgType;
-    if (msg->valid != AC_MSG_VALID_MASK) {
+    if (msg->valid != HCCL_MSG_VALID_MASK) {
         return false;
     }
     *rMsg = *msg;
     if (reset) {
-        msg->valid = ~AC_MSG_VALID_MASK;
+        msg->valid = ~HCCL_MSG_VALID_MASK;
     }
 #ifdef __aarch64__
         __asm__ __volatile__("dsb st" : : : "memory");
@@ -168,16 +171,17 @@ bool AicpuRpcServer::ReadApiValidMsg(HcclMsg *rMsg, HcclMsg *msg, bool reset)
 #ifdef __amd64__
         __asm__ __volatile__("" : : : "memory");
 #endif
-    if (msg->valid != AC_MSG_VALID_MASK) {
+    if (msg->addMsg.v0Msg.valid != HCCL_MSG_VALID_MASK) {
         CHK_RET(MC2AicpuUtils::TraceProfSubmit());
         return false;
     }
     memcpy_s(rMsg, sizeof(HcclMsg), msg, sizeof(HcclMsg));
     uint32_t modifiedXor = MC2AicpuUtils::GenXor(rMsg);
     static uint32_t xorCheckNum = 0;
-    if (xorCheckNum % MC2_API_XORCHECK_PRINT_NUM == 0 && modifiedXor != rMsg->xorCheck) {
-        HCCL_WARNING("data is modified! rMsg:%s msg:%s, modifiedXor:%u, origin_xor:%u.",
-            rMsg->MsgToStr().c_str(), msg->MsgToStr().c_str(), modifiedXor, rMsg->xorCheck);
+    if (xorCheckNum % MC2_API_XORCHECK_PRINT_NUM == 0 && modifiedXor != rMsg->addMsg.v0Msg.xorCheck) {
+        HCCL_RUN_INFO("[MC2] data is modified! rMsg:%s msg:%s, modifiedXor:%u, origin_xor:%u.",
+                      MC2AicpuUtils::GetMsgSimpleStr(*rMsg).c_str(), MC2AicpuUtils::GetMsgSimpleStr(*msg).c_str(),
+                      modifiedXor, rMsg->addMsg.v0Msg.xorCheck);
         xorCheckNum++;
         return false;
     }
@@ -187,27 +191,31 @@ bool AicpuRpcServer::ReadApiValidMsg(HcclMsg *rMsg, HcclMsg *msg, bool reset)
 #ifdef __amd64__
         __asm__ __volatile__("" : : : "memory");
 #endif
-
+    static uint32_t cmpCheckNum = 0;
     if (memcmp(rMsg, msg, sizeof(HcclMsg)) != 0) {
-        HCCL_ERROR("Check msg equal fail, rMsg:%s msg:%s", rMsg->MsgToStr().c_str(), msg->MsgToStr().c_str());
+        if (cmpCheckNum % MC2_API_XORCHECK_PRINT_NUM == 0) {
+            HCCL_RUN_INFO("[MC2] Check msg equal fail, rMsg:%s msg:%s",
+                          MC2AicpuUtils::GetMsgSimpleStr(*rMsg).c_str(), MC2AicpuUtils::GetMsgSimpleStr(*msg).c_str());
+        }
+        cmpCheckNum++;
         return false;
     }
 
     if (reset) {
-        msg->valid = ~AC_MSG_VALID_MASK;
+        msg->addMsg.v0Msg.valid = ~HCCL_MSG_VALID_MASK;
     }
     auto ctx = AicpuGetComContext();
-    if ((ctx->debugMode == MC2_DEBUG_PREPARE_TIMEOUT) && (rMsg->commType != HCCL_CMD_FINALIZE)) {
+    if ((ctx->debugMode == MC2_DEBUG_PREPARE_TIMEOUT) && (rMsg->commType.msgType != ControlMsgType::HCCL_CMD_FINALIZE)) {
         return false;
     }
 
-    if ((ctx->debugMode == MC2_DEBUG_FINALIZE_TIMEOUT) && (rMsg->commType == HCCL_CMD_FINALIZE)) {
+    if ((ctx->debugMode == MC2_DEBUG_FINALIZE_TIMEOUT) && (rMsg->commType.msgType == ControlMsgType::HCCL_CMD_FINALIZE)) {
         return false;
     }
 #ifdef __aarch64__
         __asm__ __volatile__("dsb st" : : : "memory");
 #endif
-    HCCL_INFO("reset valid value %u", msg->valid);
+    HCCL_INFO("reset valid value %u", msg->addMsg.v0Msg.valid);
     return true;
 }
 
@@ -278,10 +286,10 @@ bool AicpuRpcServer::CheckRcvAddrMsg(AivAicpuOpParam *rMsg, uint32_t aivID)
 
 bool AicpuRpcServer::CheckRcvAddrMsg(HcclMsg *hcclMsg, uint32_t msgPos)
 {
-    if (!ReadApiValidMsg(hcclMsg, &(hcclMsgArea_->sendMsgList[msgPos]), false)) {
+    if (!ReadApiValidMsg(hcclMsg, &(hcclMsgArea_->commMsg.singleMsg.sendMsgs[msgPos]), false)) {
         return false;
     }
-    hcclMsg->PrintMsg("CheckRcvAddrMsg hcclMsg");
+    MC2AicpuUtils::PrintMsg("CheckRcvAddrMsg hcclMsg", *hcclMsg);
     return true;
 }
 
@@ -317,8 +325,8 @@ bool AicpuRpcServer::ReadAddrMsg(HcclMsg *hcclMsg, uint32_t msgPos)
         if (loopCnt > 10000) {  // 10000 is max loop cnt
             loopCnt = 0;
             // 打印所有流的sq状态
-            HCCL_INFO("current states %s Msg %p, msgPos %u",
-                GetMsgTypeString(RANK_MSG_TYPE::RANK_ADDR).c_str(), &(hcclMsgArea_->sendMsgList[msgPos]), msgPos);
+            HCCL_INFO("current states %s Msg %p, msgPos %u", GetMsgTypeString(RANK_MSG_TYPE::RANK_ADDR).c_str(),
+                      &(hcclMsgArea_->commMsg.singleMsg.sendMsgs[msgPos]), msgPos);
         }
         if (GetCurCpuTimestamp() - startUsec >
             static_cast<unsigned long long>(NSEC_PER_SEC) * MC2_API_MSG_TIMEOUT * eventPrintTurn) {
@@ -353,7 +361,7 @@ bool AicpuRpcServer::ReadAddrMsg(HcclMsg *hcclMsg, uint32_t msgPos)
             return false;
         }
         loopCnt++;
-    } while (!(ReadApiValidMsg(hcclMsg, &(hcclMsgArea_->sendMsgList[msgPos]), true)));
+    } while (!(ReadApiValidMsg(hcclMsg, &(hcclMsgArea_->commMsg.singleMsg.sendMsgs[msgPos]), true)));
 
     // 打印读消息的时间
     if (eventPrintTurn > 1) {
@@ -369,7 +377,7 @@ bool AicpuRpcServer::ReadAddrMsg(HcclMsg *hcclMsg, uint32_t msgPos)
 
 void AicpuRpcServer::HcclMsg2AicAicpuOpParam(CommonHcclMsg *hcclMsg, AivAicpuOpParam *opMsg)
 {
-    Mc2CcTilingInner *innerTiling = reinterpret_cast<Mc2CcTilingInner *>(hcclMsg->ccOpTilingData);
+    HcclApi::Mc2CcTilingInner *innerTiling = reinterpret_cast<HcclApi::Mc2CcTilingInner *>(hcclMsg->ccOpTilingData);
     AicpuComContext *ctx = AicpuGetComContext();
     if (tilingData_ == nullptr && innerTiling == nullptr) {
         HCCL_ERROR("Invalid tiling data, please check opType or other fields.");
@@ -380,7 +388,7 @@ void AicpuRpcServer::HcclMsg2AicAicpuOpParam(CommonHcclMsg *hcclMsg, AivAicpuOpP
     opMsg->sendBuffer = hcclMsg->sendBuffer;
     opMsg->recvBuffer = hcclMsg->recvBuffer;
     opMsg->winOffset = 0U;
-    opMsg->count = hcclMsg->commType == HCCL_CMD_REDUCE_SCATTER ? hcclMsg->dataCnt * ctx->rankNum : hcclMsg->dataCnt;
+    opMsg->count = hcclMsg->commType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER ? hcclMsg->dataCnt * ctx->rankNum : hcclMsg->dataCnt;
     opMsg->hcclDataType = hcclMsg->hcclDataType;
     opMsg->isLast = 0U;
     opMsg->sendCnt = 0x34;
@@ -398,13 +406,13 @@ void AicpuRpcServer::HcclMsg2AicAicpuOpParam(CommonHcclMsg *hcclMsg, AivAicpuOpP
         opMsg->useBufferType = innerTiling->skipBufferWindowCopy;
         ctx->skipLocalDataCopy = innerTiling->skipLocalRankCopy;
     }
-    if (ctx->gatherOut == 0U && opMsg->commType == HCCL_CMD_ALLGATHER) {
+    if (ctx->gatherOut == 0U && opMsg->commType == HcclCMDType::HCCL_CMD_ALLGATHER) {
         ctx->gatherOut = opMsg->recvBuffer;
     }
     HCCL_DEBUG("useBufferType:%u, recvBuffer[%#llx], gatherOut[%#llx], commType[%d].",
               opMsg->useBufferType, opMsg->recvBuffer, ctx->gatherOut, opMsg->commType);
     // 不需要gather out，就不需要拷贝本卡数据。需要gather out时，如果是aic负责拷贝本卡数据，reduceOp设为1即可
-    if (opMsg->commType == HCCL_CMD_ALLGATHER && opMsg->opType != HCCL_REDUCE_PROD) {
+    if (opMsg->commType == HcclCMDType::HCCL_CMD_ALLGATHER && opMsg->opType != HCCL_REDUCE_PROD) {
         opMsg->opType = ctx->skipLocalDataCopy ? HCCL_REDUCE_PROD : HCCL_REDUCE_SUM;
     }
     opMsg->PrintMsg("CheckRcvAddrMsg opMsg");
@@ -431,11 +439,11 @@ TASK_PREPARE_POSITION AicpuRpcServer::GetPreparePosition() const
 
 void AicpuRpcServer::GenMsgByTaskParam(AivAicpuOpParam *outMsg)
 {
-    outMsg->commType = static_cast<AicpuComType>(tilingData_->commType);
+    outMsg->commType = static_cast<HcclCMDType>(tilingData_->commType);
     outMsg->opType = static_cast<HcclReduceOp>(tilingData_->reduceOp);
 
     switch (outMsg->commType) {
-        case HCCL_CMD_ALLGATHER: {
+        case HcclCMDType::HCCL_CMD_ALLGATHER: {
             CalcAllgatherBuffer(outMsg);
 
             // 不需要gather out，就不需要拷贝本卡数据。需要gather out时，如果是aic负责拷贝本卡数据，reduceOp设为1即可
@@ -444,11 +452,11 @@ void AicpuRpcServer::GenMsgByTaskParam(AivAicpuOpParam *outMsg)
             }
             break;
         }
-        case HCCL_CMD_ALLREDUCE: {
+        case HcclCMDType::HCCL_CMD_ALLREDUCE: {
             CalcAllreduceBuffer(outMsg);
             break;
         }
-        case HCCL_CMD_REDUCE_SCATTER: {
+        case HcclCMDType::HCCL_CMD_REDUCE_SCATTER: {
             CalcReduceScatterBuffer(outMsg);
             break;
         }
@@ -467,7 +475,7 @@ void AicpuRpcServer::GenMsgByTaskParam(AivAicpuOpParam *outMsg)
     outMsg->totalTurnCnt = tilingData_->turnNum;
     outMsg->sendCnt = 0x34;
     outMsg->rcvCnt = 0x12;
-    outMsg->valid = AC_MSG_VALID_MASK;
+    outMsg->valid = HCCL_MSG_VALID_MASK;
     outMsg->everyTurnRsp = tilingData_->rspPolicy;
     outMsg->everyTurnWait = tilingData_->waitPolicy;
     outMsg->strideLen = static_cast<u64>(tilingData_->stride);
@@ -565,56 +573,27 @@ void AicpuRpcServer::PrintAllHcclMsgArea()
     if (ctx == nullptr) {
         return;
     }
-    MC2AicpuUtils::PrintAllHcclMsgAreaError(hcclMsgArea_, ctx->rankNum);
+    MC2AicpuUtils::PrintAllHcclMsgArea(hcclMsgArea_, ctx->rankNum, true);
 }
 
 void AicpuRpcServer::PrintMsg(HcclMsg *hcclMsg, uint32_t msgPos)
 {
     const auto ctx = AicpuGetComContext();
     if (ctx->debugMode == MC2_DEBUG_PRINT_MSG) {
-        hcclMsg->PrintMsg("ReadAddrMsg msgPos " + std::to_string(msgPos), true);
-        MC2AicpuUtils::PrintAllHcclMsgAreaEvent(hcclMsgArea_, ctx->rankNum);
+        MC2AicpuUtils::PrintMsg("ReadAddrMsg msgPos " + std::to_string(msgPos), *hcclMsg, true);
+        MC2AicpuUtils::PrintAllHcclMsgArea(hcclMsgArea_, ctx->rankNum);
     } else {
-        hcclMsg->PrintMsg("ReadAddrMsg msgPos " + std::to_string(msgPos));
+        MC2AicpuUtils::PrintMsg("ReadAddrMsg msgPos " + std::to_string(msgPos), *hcclMsg);
     }
 
     if (ctx->debugMode == MC2_DEBUG_PRINT_BUFF) {
-        if (hcclMsg->version >= MC2_MSG_VERSION_FOR_TILING_API) {
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->sendBuffer),
-                                          DataUnitSize(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->hcclDataType) *
-                                          reinterpret_cast<HcclMsgV1 *>(hcclMsg)->dataCnt,
-                                          "before communication sendBuffer "+ std::to_string(msgPos));
-        } else {
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(hcclMsg->sendBuffer),
-                                          DataUnitSize(hcclMsg->hcclDataType) * hcclMsg->dataCnt,
-                                          "before communication sendBuffer "+ std::to_string(msgPos));
-        }
+        MC2AicpuUtils::PrintApiBufferByMsgPos(*hcclMsg, msgPos);
     }
 }
 
 void AicpuRpcServer::PrintAllHcclMsgAreaData()
 {
-    for (uint32_t i = 0; i < AC_MSG_CNT; ++i) {
-        HcclMsg *hcclMsg = &(hcclMsgArea_->sendMsgList[i]);
-        if (hcclMsg->commType == HCCL_CMD_INVALID || hcclMsg->commType >= HCCL_CMD_MAX) {
-            continue;
-        }
-        if (hcclMsg->version >= MC2_MSG_VERSION_FOR_TILING_API) {
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->sendBuffer),
-                                          DataUnitSize(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->hcclDataType) *
-                                          reinterpret_cast<HcclMsgV1 *>(hcclMsg)->dataCnt,
-                                          "after communication sendBuffer "+ std::to_string(i));
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->recvBuffer),
-                                          DataUnitSize(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->hcclDataType) *
-                                          reinterpret_cast<HcclMsgV1 *>(hcclMsg)->dataCnt,
-                                          "after communication recvBuffer "+ std::to_string(i));
-        } else {
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(hcclMsg->sendBuffer),
-                                          DataUnitSize(hcclMsg->hcclDataType) * hcclMsg->dataCnt,
-                                          "after communication sendBuffer "+ std::to_string(i));
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(hcclMsg->recvBuffer),
-                                          DataUnitSize(hcclMsg->hcclDataType) * hcclMsg->dataCnt,
-                                          "after communication recvBuffer "+ std::to_string(i));
-        }
+    for (uint32_t i = 0; i < HCCL_MSG_CNT; ++i) {
+        MC2AicpuUtils::PrintApiBufferByMsgPos(hcclMsgArea_->commMsg.singleMsg.sendMsgs[i], i);
     }
 }

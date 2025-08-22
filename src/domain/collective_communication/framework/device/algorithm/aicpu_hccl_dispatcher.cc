@@ -294,8 +294,8 @@ HcclResult DispatcherAicpu::AddWaitStartTaskOnMainStream(u16 streamId)
     uint32_t turnNum = 0;
     bool isLast = 0;
     if (ctx->preparePosition == TASK_PREPARE_KERNEL) {
-        waitAddr = ctx->workSpaceAddr + offsetof(HcclMsgArea, commitTurnCnt) +
-                   ctx->msgPosForKernel * sizeof(TurnCnt) + offsetof(TurnCnt, cnt);
+        waitAddr = ctx->workSpaceAddr + offsetof(HcclApi::HcclMsgArea, commMsg.singleMsg.commitTurnCnt) +
+                   ctx->msgPosForKernel * sizeof(HcclApi::TurnCnt) + offsetof(HcclApi::TurnCnt, cnt);
 
         turnNum = ctx->curTurnCntForKernel;
         isLast = ctx->curTurnCntForKernel >= ctx->totalTurnCntForKernel;
@@ -320,8 +320,8 @@ HcclResult DispatcherAicpu::AddCcoreNotify(uint16_t streamId, uint32_t turnNum)
 
     u64 recordAddr = 0;
     if (ctx->preparePosition == TASK_PREPARE_KERNEL) {
-        recordAddr = ctx->workSpaceAddr + offsetof(HcclMsgArea, finishedTurnCnt) +
-            ctx->msgPosForKernel * sizeof(TurnCnt) + offsetof(TurnCnt, cnt);
+        recordAddr = ctx->workSpaceAddr + offsetof(HcclApi::HcclMsgArea, commMsg.singleMsg.finishedTurnCnt) +
+            ctx->msgPosForKernel * sizeof(HcclApi::TurnCnt) + offsetof(HcclApi::TurnCnt, cnt);
     } else {
         recordAddr =
             ctx->workSpaceAddr + ctx->notifyOff + ctx->notifyBeginCnt * AC_SQE_SIZE + offsetof(AivAicpuOpParam, rcvCnt);

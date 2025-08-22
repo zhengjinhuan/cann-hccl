@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,33 +7,40 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
- 
-#ifndef COLL_ALLGATHER_SIO_HCCS_EXECUTOR_H
-#define COLL_ALLGATHER_SIO_HCCS_EXECUTOR_H
-#include "coll_all_gather_executor.h"
+
+#ifndef COLL_ALLREDUCE_MESH_AIV_EXECUTOR_H
+#define COLL_ALLREDUCE_MESH_AIV_EXECUTOR_H
+
+#include "coll_all_reduce_executor.h"
+#include "hccl_aiv.h"
+
 namespace hccl {
-class CollAllGatherSioHccsExecutor : public CollAllGatherExecutor {
+class CollAllReduceMeshAivFor91093Executor : public CollAllReduceExecutor {
 public:
-    explicit CollAllGatherSioHccsExecutor(const HcclDispatcher dispatcher,
-        std::unique_ptr<TopoMatcher> &topoMatcher);
-    ~CollAllGatherSioHccsExecutor() override = default;
+    CollAllReduceMeshAivFor91093Executor(const HcclDispatcher dispatcher, std::unique_ptr<TopoMatcher> &topoMatcher);
+    ~CollAllReduceMeshAivFor91093Executor() override = default;
+
     HcclResult Orchestrate(OpParam& param, AlgResourceResponse& algRes) override;
- 
+    HcclResult MyCalBlockDim(u32 rankSize, u64 dataSize = 0, HcclCMDType cmdType = HcclCMDType::HCCL_CMD_INVALID);
+    HcclResult PrepareCommInfoToDevice(AlgResourceResponse& algResource) override;
+    HcclResult CalcScratchMemSize(u64&) override;
+
 private:
+    HcclResult CopyAivCommInfoToDevice(const CommPlane levelIndex, const u32 subLevelIndex, AlgResourceResponse& algResource) override;
+    void ParseParam(const OpParam&) override;
     /* *************** 资源计算 *************** */
-    HcclResult CalcNotifyNum(u32 streamNum, u32 &notifyNum) override;
     HcclResult CalcStreamNum(u32& streamNum) override;
     HcclResult CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport) override;
-    HcclResult CalcLevel0CommInfo(TransportMemType inputType, TransportMemType outputType,
+    HcclResult CalcLevel0CommInfo(TransportMemType inputType,
+        TransportMemType outputType,
         std::vector<LevelNSubCommTransport>& opTransport) override;
- 
     HcclResult CalcTransportMemType(TransportMemType &inputType, TransportMemType &outputType);
- 
+
     /* *************** 算法编排 *************** */
-    //u64 CalcLoopMaxCount(const u64 cclBuffSize, const u32 unitSize) override;
     HcclResult KernelRun(const OpParam &param, ExecMem &execMem) override;
+    u64 totalSize_{0};           // 总数据量
 };
- 
+
 } // namespace hccl
- 
+
 #endif

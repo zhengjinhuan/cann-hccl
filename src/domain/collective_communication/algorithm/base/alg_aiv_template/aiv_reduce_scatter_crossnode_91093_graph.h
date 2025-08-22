@@ -84,11 +84,11 @@ __aicore__ inline void AivReduceScatterCrossNodeGraph91093::Process(GM_ADDR buff
 }
 
 template<typename T>
-__aicore__ inline void aiv_reduce_scatter_crossnode_91093_graph(KERNEL_ARGS_DEF)
+__aicore__ inline void aiv_reduce_scatter_crossnode_91093_graph(KERNEL_ARGS_DEF_A3)
 {
     AivReduceScatterCrossNodeGraph91093 op;
     op.Init<T>(buffOut0, rank, rankSize, len, reduceOp, true);
-    op.InitOpCounter(headCountMem, tailCountMem, addOneMem, counterMemSize, isEnableCounter);
+    op.InitOpCounter(headCountMem, tailCountMem, addOneMem, SIZE_OF_INT32, isEnableCounter);
     op.HeadCounter();
     op.Process<T>(buffOut0, buffOut1, input, output, tag, len);
     op.TailCounter();

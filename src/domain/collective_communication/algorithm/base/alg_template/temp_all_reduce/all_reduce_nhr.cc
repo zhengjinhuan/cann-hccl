@@ -120,7 +120,9 @@ HcclResult AllReduceNHR::RunReduceScatter(u32 rank, u32 rankSize, const std::vec
         "mem_size[%llu] count[%llu] planeID:[%d]",
         rank, inputMem_.ptr(), outputMem_.ptr(), outputMem_.size(), count_, profilerInput_.planeID);
 
-    tempAlg->CloseBarrier();
+    if (!barrierSwitchOn_) {
+        tempAlg->CloseBarrier();
+    }
 
     CHK_RET(tempAlg->Prepare(inputMem_, inputMem_, outputMem_, count_, dataType_, stream_,
         reductionOp_, root_, slices_, baseOffset_));
@@ -140,7 +142,11 @@ HcclResult AllReduceNHR::RunAllGather(u32 rank, u32 rankSize, const std::vector<
     HCCL_INFO("[AllReduceNHR][RunAllGather] rank[%u] tempAlg AllGatherNHR inputMem[%p] outputMem[%p] mem_size[%llu] "\
         "count[%llu] planeID:[%d]", rank, inputMem_.ptr(), outputMem_.ptr(), outputMem_.size(),
         count_, profilerInput_.planeID);
-        
+
+    if (!barrierSwitchOn_) {
+        tempAlg->CloseBarrier();
+    }
+
     CHK_RET(tempAlg->Prepare(inputMem_, outputMem_, outputMem_, count_, dataType_, stream_,
         reductionOp_, root_, slices_, baseOffset_));
 

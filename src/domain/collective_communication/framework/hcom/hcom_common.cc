@@ -145,7 +145,14 @@ HcclResult HcomSetGroupTopoInfo(const char *group, uint32_t rankSize)
 {
     if (g_hcomSetGroupTopoInfo == nullptr) {
         HCCL_INFO("[Hcom][HcomSetGroupTopoInfo] g_hcomSetGroupTopoInfo is null");
-        return HCCL_SUCCESS; // 单算子流程下不需要配置，故返回成功
+        HcomInfo &hcomInfo = HcomGetCtxHomInfo();
+        std::lock_guard<std::mutex> lock(hcomInfo.groupRankNumMapLock);
+        // 1. 单算子流程下只记录，后续不做处理。
+        // 2. 图模式流程下，后续会通过HcomTopoInfoFuncInstall函数调用回调函数，进行GroupTopoInfo的设置。
+        hcomInfo.groupRankNumMap[std::string(group)] = rankSize;
+        HCCL_RUN_INFO("[Hcom][HcomSetGroupTopoInfo] store groupRankNumMap, group:%s, rankNum:%u",
+            group, rankSize);
+        return HCCL_SUCCESS;
     }
     if (group  == nullptr) {
         HCCL_ERROR("[Hcom][HcomSetGroupTopoInfo] group is null, please check");
@@ -220,6 +227,19 @@ void HcomTopoInfoFuncInstall(HcclResult (*p1)(const char *, uint32_t), void (*p2
 {
     g_hcomSetGroupTopoInfo = p1;
     g_hcomUnsetGroupTopoInfo = p2;
+
+    HcomInfo &hcomInfo = HcomGetCtxHomInfo();
+    std::unique_lock<std::mutex> lock(hcomInfo.groupRankNumMapLock);
+    HCCL_RUN_INFO("[HcomTopoInfoFuncInstall] size of groupRankNumMap is %zu", hcomInfo.groupRankNumMap.size());
+    for (auto &item : hcomInfo.groupRankNumMap) {
+        HCCL_RUN_INFO("[HcomTopoInfoFuncInstall] try to set topo info, group:%s, rankNum:%u",
+            item.first.c_str(), item.second);
+        HcclResult ret = HcomSetGroupTopoInfo(item.first.c_str(), item.second);
+        if (ret != HCCL_SUCCESS) {
+            HCCL_ERROR("[HcomTopoInfoFuncInstall][HcomSetGroupTopoInfo]Set Info failed. errNo[0x%016llx].",
+                HCOM_ERROR_CODE(ret));
+        }
+    }
 }
 
 HcclResult HcomRegRemoteAccessMem(const MemRegisterAddr* addrList, u32 count)

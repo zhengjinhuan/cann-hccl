@@ -244,6 +244,7 @@ HcclResult CollNativeExecutorBase::ActiveSlaveStreams(const Stream &stream)
 
 HcclResult CollNativeExecutorBase::AddSubStreamToProfiling()
 {
+#ifndef OPEN_HCCL_TEST
     if (((workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) &&
         hccl::ProfilingManagerPub::GetAddtionInfoState() &&
         hccl::ProfilingManagerPub::GetTaskApiState())) {
@@ -254,7 +255,7 @@ HcclResult CollNativeExecutorBase::AddSubStreamToProfiling()
         // profiling加入从环的stream
         HCCL_PROFILER_ADD_STREAM_BY_STREAMID(algResResp_->slaveStreams[streamIndex].id(), tag_, streamIndex + 1, algType_);
     }
-
+#endif
     return HCCL_SUCCESS;
 }
 
@@ -445,14 +446,46 @@ HcclResult CollNativeExecutorBase::CopyAivCommInfoToDevice(const CommPlane level
 
 HcclResult CollNativeExecutorBase::Getlevel1CommRank(SubCommInfo& level1CommInfo)
 {
+    (void) level1CommInfo;
     return HCCL_SUCCESS;
 }
 HcclResult CollNativeExecutorBase::SelectTempAlg(std::unique_ptr<AlgTemplateBase> &level1TempAlg, u32 level1RankSize)
 {
+    (void) level1TempAlg;
+    (void) level1RankSize;
     return HCCL_SUCCESS;
 }
 HcclResult CollNativeExecutorBase::GetDevNumInlocalPod(u32& devNumInlocalPod)
 {
+    (void) devNumInlocalPod;
+    return HCCL_SUCCESS;
+}
+
+HcclResult CollNativeExecutorBase::SetOpCache(const AivOpArgs& opArgs, const AivTopoArgs& topoArgs, const AivResourceArgs& resourceArgs, 
+    const AivAlgArgs& algArgs, ExtraArgs& extraArgs, AivProfilingInfo& aivProfilingInfo, bool isA3CrossNode)
+{
+    cacheInfo_.opArgs = opArgs;
+    cacheInfo_.topoArgs = topoArgs;
+    cacheInfo_.resourceArgs = resourceArgs;
+    cacheInfo_.algArgs = algArgs;
+    cacheInfo_.profilingInfo = aivProfilingInfo;
+    cacheInfo_.extraArgs = extraArgs;
+    cacheInfo_.isUseCache = true;
+
+    if (isA3CrossNode) {
+        u8 buffersOutSize = 2 * sizeof(void *);
+        CHK_SAFETY_FUNC_RET(memcpy_s(cacheInfo_.buffersIn, sizeof(void *), resourceArgs.buffersIn, sizeof(void *)));
+        CHK_SAFETY_FUNC_RET(memcpy_s(cacheInfo_.buffersOut, buffersOutSize, resourceArgs.buffersOut, buffersOutSize));
+    } else {
+        u64 bufferInfoSize = sizeof(void *) * topoArgs.rankSize;
+        CHK_SAFETY_FUNC_RET(memcpy_s(cacheInfo_.buffersIn, bufferInfoSize, resourceArgs.buffersIn, bufferInfoSize));
+        CHK_SAFETY_FUNC_RET(memcpy_s(cacheInfo_.buffersOut, bufferInfoSize, resourceArgs.buffersOut, bufferInfoSize));
+    }
+
+    HCCL_INFO("[CollNativeExecutorBase][SetOpCache] cmdType:%d, count:%llu, dataType:%d, op:%d, " \
+        "rank:%u, rankSize:%u, serverNum:%u, isA3CrossNode:%d", opArgs.cmdType, opArgs.count, opArgs.dataType, 
+        opArgs.op, topoArgs.rank, topoArgs.rankSize, topoArgs.serverNum, isA3CrossNode);
+
     return HCCL_SUCCESS;
 }
 }

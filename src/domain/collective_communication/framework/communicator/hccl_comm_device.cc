@@ -43,5 +43,19 @@ HcclResult hcclComm::DeinitOneSidedService()
     return HCCL_SUCCESS;
 }
 
+HcclResult hcclComm::RegisterCommUserMem(void* addr, u64 size, void **handle)
+{
+    return HCCL_SUCCESS;
+}
+ 
+HcclResult hcclComm::DeregisterCommUserMem(void* handle)
+{
+    return HCCL_SUCCESS;
+}
+ 
+HcclResult hcclComm::ExchangeCommUserMem(void* handle, std::vector<u32>& peerRanks)
+{
+    return HCCL_SUCCESS;
+}
 }  // namespace hccl
  

@@ -13,6 +13,8 @@
 namespace hccl {
 HcclResult CollBatchWriteExecutor::Orchestrate(OpParam &param, AlgResourceResponse &algRes)
 {
+    (void) param;
+    (void) algRes;
     return HCCL_SUCCESS;
 }
 

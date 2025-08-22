@@ -152,6 +152,7 @@ struct TransportIOMem {
     DeviceMem aivInputMem;
     DeviceMem aivOutputMem;
     DeviceMem expMem;
+    DeviceMem userMem;
 };
 
 class TransportManager {

@@ -223,7 +223,7 @@ HcclResult OpRetryManager::SetRetryStateToWaitResume(const std::string &group, b
         }
         serverOpRetry[group].retryCtx->SetEnableSendRecv(true);
     }
-    HCCL_INFO("[OpRetryManager][SetRetryStateToWaitResume]group[%s], set sate to wait resume success", group.c_str());
+    HCCL_INFO("[OpRetryManager][SetRetryStateToWaitResume]group[%s], set state to wait resume success", group.c_str());
     return HCCL_SUCCESS;
 }
 

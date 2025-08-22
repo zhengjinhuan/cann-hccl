@@ -42,6 +42,7 @@
 #include "coll_batch_write_executor.h"
 
 using namespace hccl;
+using namespace HcclApi;
 
 u32 g_proxLoopCnt = 0;
 u32 g_profTotalCnt = 0;
@@ -188,10 +189,10 @@ AicpuComProf *GetAicpuComProf(const u32 index, AicpuComContext *&ctx)
     return acprof;
 }
 
-HcclResult IsSupportRDMAReduce(AicpuComType commType, HcclDataType dataType, HcclReduceOp op)
+HcclResult IsSupportRDMAReduce(HcclCMDType commType, HcclDataType dataType, HcclReduceOp op)
 {
-    static const std::set<AicpuComType> multiThreadComTypeWhiteList = {
-        HCCL_CMD_BATCH_WRITE,
+    static const std::set<HcclCMDType> multiThreadComTypeWhiteList = {
+        HcclCMDType::HCCL_CMD_BATCH_WRITE,
     };
     if (MC2AicpuUtils::GetBlockNum() > 1U &&
         multiThreadComTypeWhiteList.find(commType) == multiThreadComTypeWhiteList.end()) {
@@ -199,7 +200,7 @@ HcclResult IsSupportRDMAReduce(AicpuComType commType, HcclDataType dataType, Hcc
         return HCCL_E_PARA;
     }
 
-    if (commType != HCCL_CMD_ALLREDUCE && commType != HCCL_CMD_REDUCE_SCATTER) {
+    if (commType != HcclCMDType::HCCL_CMD_ALLREDUCE && commType != HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
         return HCCL_SUCCESS;
     }
     static const std::set<HcclDataType> dtypeWhiteList = {
@@ -244,7 +245,7 @@ HcclResult RunConcreteAlgorithm(AivAicpuOpParam *commParam, AivAicpuOpParam *com
 
     HcclResult result = HCCL_SUCCESS;
     switch (ctx->commType) {
-        case HCCL_CMD_REDUCE_SCATTER: {
+        case HcclCMDType::HCCL_CMD_REDUCE_SCATTER: {
             CHK_RET(IsSupportRDMAReduce(commParam->commType, commParam->hcclDataType, commParam->opType));
             u64 strideLen = (commParam->strideLen != 0) ? commParam->strideLen : commParam->count / ctx->rankNum;
             AicpuHcclReduceScatter reduceScatter(ctx);
@@ -252,14 +253,14 @@ HcclResult RunConcreteAlgorithm(AivAicpuOpParam *commParam, AivAicpuOpParam *com
                 commParam->opType, src, dst, commParam->count, commParam->hcclDataType, strideLen);
             break;
         }
-        case HCCL_CMD_ALLGATHER: {
+        case HcclCMDType::HCCL_CMD_ALLGATHER: {
             u64 strideLen = (commParam->strideLen != 0) ? commParam->strideLen : commParam->count;
             AicpuHcclAllgather allgather(ctx);
             result = allgather.RunAlgorithm(commParam->opType, src, dst, commParam->count, commParam->hcclDataType,
                 strideLen, commParamNext);
             break;
         }
-        case HCCL_CMD_ALLREDUCE: {
+        case HcclCMDType::HCCL_CMD_ALLREDUCE: {
             CHK_RET(IsSupportRDMAReduce(commParam->commType, commParam->hcclDataType, commParam->opType));
             if (ctx->determinism) {
                 u64 strideLen = (commParam->strideLen != 0) ? commParam->strideLen : commParam->count;
@@ -272,7 +273,7 @@ HcclResult RunConcreteAlgorithm(AivAicpuOpParam *commParam, AivAicpuOpParam *com
             }
             break;
         }
-        case HCCL_CMD_ALLTOALL: {
+        case HcclCMDType::HCCL_CMD_ALLTOALL: {
             u64 strideLen = (commParam->strideLen != 0) ? commParam->strideLen : commParam->count;
             AicpuHcclAllToAll allToAll(ctx);
             result = allToAll.RunAlgorithm(commParam->opType, src, dst, commParam->count,
@@ -297,7 +298,7 @@ HcclResult RunConcreteAlgorithm(AivAicpuOpParam *commParam, AivAicpuOpParam *com
 HcclResult SetMsgWinOffset(AicpuComContext *ctx, AivAicpuOpParam *msg)
 {
     if (msg->useBufferType == MC2_BUFFER_TYPE_WINDOW_IN &&
-            ((msg->commType == HCCL_CMD_ALLREDUCE && !ctx->determinism) || msg->commType == HCCL_CMD_ALLTOALL)) {
+            ((msg->commType == HcclCMDType::HCCL_CMD_ALLREDUCE && !ctx->determinism) || msg->commType == HcclCMDType::HCCL_CMD_ALLTOALL)) {
         // sendBuffer 减去本卡的winIn
         AicpuComRankInfo *selfRankInfo = &ctx->rankInfo[ctx->rankId];
         if (msg->sendBuffer < selfRankInfo->window) {
@@ -315,7 +316,7 @@ void GetNextMsgFromMsg(AivAicpuOpParam *msg, AivAicpuOpParam *nextMsg, u64 dataL
 {
     *(nextMsg) = *(msg);
     // nextMsg的偏移同UpdateMsg
-    if (nextMsg->commType == HCCL_CMD_REDUCE_SCATTER) {
+    if (nextMsg->commType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
         nextMsg->sendBuffer = nextMsg->sendBuffer + dataLen / rankNum;
         nextMsg->recvBuffer = nextMsg->recvBuffer + dataLen / rankNum;
     } else {
@@ -331,14 +332,14 @@ void UpdateMsg(AivAicpuOpParam *msg, u64 dataLen, u32 rankNum)
     // allgather和allreduce算法，sendBuffer和recvBuffer的偏移为recvCnt=sendCnt
     // all2all算法，sendBuffer和recvBuffer的偏移为 sendCnt / rankNum
     // 如果recvBuffer是非连续存储的，则recvBuffer的偏移将变更为 sendCnt
-    if (msg->commType == HCCL_CMD_REDUCE_SCATTER) {
+    if (msg->commType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
         msg->sendBuffer = msg->sendBuffer + dataLen / rankNum;
         msg->recvBuffer = msg->recvBuffer + dataLen / rankNum;
     } else {
         msg->sendBuffer = msg->sendBuffer + dataLen;
         msg->recvBuffer = msg->recvBuffer + dataLen;
     }
-    if (msg->commType == HCCL_CMD_ALLREDUCE || msg->commType == HCCL_CMD_ALLTOALL) {
+    if (msg->commType == HcclCMDType::HCCL_CMD_ALLREDUCE || msg->commType == HcclCMDType::HCCL_CMD_ALLTOALL) {
         msg->winOffset = msg->winOffset + dataLen;
     }
     msg->PrintMsg("UpdateMsg msg");
@@ -359,6 +360,18 @@ void SetExpectPrepareId(uint8_t queueId, uint8_t msgId)
 uint8_t GetExpectPrepareId(uint8_t queueId)
 {
     return g_expectPrepareId[queueId];
+}
+
+HcclResult WaitTaskFinish(AicpuComContext *ctx, bool isWaitTask = true)
+{
+    HcclResult ret = HCCL_SUCCESS;
+    CHK_RET(MC2AicpuUtils::TraceProfSubmit());
+    if (isWaitTask || ctx->retryEnable) {
+        ret = TaskOrchestrator::WaitMainStreamFinish(ctx);
+        CHK_PRT_RET((ret != HCCL_SUCCESS && ret != HCCL_E_SUSPENDING),
+                    HCCL_ERROR("wait main stream finish failed"), ret);
+    }
+    return ret;
 }
 }
 
@@ -884,6 +897,20 @@ HcclResult AicpuHcclProcess::AddTaskForGroupSyncMsg(hccl::HcclCommAicpu *commAic
     return HCCL_SUCCESS;
 }
 
+void AicpuHcclProcess::FinalizeProcess(u32 queueIdx, hccl::HcclCommAicpu &commAicpu, AicpuRpcServerV2 &rpcServer)
+{
+    if (HcclCommProf::IsDebugModeEquals(MC2_DEBUG_PRINT_BUFF)) {
+        rpcServer.PrintAllHcclMsgAreaData();
+    }
+    rpcServer.SetIsFinalize(queueIdx, true);
+    if (rpcServer.GetTotalQueueNum() == 0U) {
+        auto stream = commAicpu.GetMainStrem();
+        rpcServer.ResetCommitTaskAdd(commAicpu.GetDispatcher(), &stream);
+        commAicpu.ActiveMainStreamTask();
+    }
+    SetExpectPrepareId(queueIdx, 0U);
+}
+
 void AicpuHcclProcess::PrepareOpParam(hccl::OpParam *opParam, CommonHcclMsg *hcclMsg, AicpuRpcServerV2 &rpc, hccl::HcclCommAicpu *commAicpu)
 {
     if (HcclCommProf::IsDebugModeEquals(MC2_DEBUG_SDMA_ERROR)) {
@@ -898,24 +925,24 @@ void AicpuHcclProcess::PrepareOpParam(hccl::OpParam *opParam, CommonHcclMsg *hcc
     opParam->syncMode = SyncMode::DEFAULT_TIMEWAITSYNCMODE;
     opParam->opBaseAtraceInfo = nullptr;
     opParam->opType = static_cast<HcclCMDType>(hcclMsg->commType);
-    if (hcclMsg->commType == HCCL_CMD_ALLTOALLV || hcclMsg->commType == HCCL_CMD_ALLTOALL) {
+    if (hcclMsg->commType == HcclCMDType::HCCL_CMD_ALLTOALLV || hcclMsg->commType == HcclCMDType::HCCL_CMD_ALLTOALL) {
         HcclMsgExt *hcclMsgExt = rpc.GetHcclMsgExtPtr();
         opParam->All2AllDataDes.sendType = opParam->All2AllDataDes.recvType = hcclMsg->hcclDataType;
         opParam->All2AllDataDes.sendCount = hcclMsg->dataCnt;
-        if (hcclMsg->commType == HCCL_CMD_ALLTOALL && hcclMsg->strideCount > 0UL) {
+        if (hcclMsg->commType == HcclCMDType::HCCL_CMD_ALLTOALL && hcclMsg->strideCount > 0UL) {
             for (uint32_t i = 0U; i < commAicpu->GetRankSize(); ++i) {
                 hcclMsgExt->sendCounts[i] = hcclMsgExt->recvCounts[i] = hcclMsg->dataCnt;
                 hcclMsgExt->sendOffset[i] = hcclMsgExt->recvOffset[i] = hcclMsg->strideCount * i;
             }
-            opParam->opType = static_cast<HcclCMDType>(HCCL_CMD_ALLTOALLV);
+            opParam->opType = static_cast<HcclCMDType>(HcclCMDType::HCCL_CMD_ALLTOALLV);
         }
-        if (opParam->opType == static_cast<HcclCMDType>(HCCL_CMD_ALLTOALLV)) {
+        if (opParam->opType == static_cast<HcclCMDType>(HcclCMDType::HCCL_CMD_ALLTOALLV)) {
             opParam->All2AllDataDes.sendCounts = static_cast<void *>(hcclMsgExt->sendCounts);
             opParam->All2AllDataDes.recvCounts = static_cast<void *>(hcclMsgExt->recvCounts);
             opParam->All2AllDataDes.sdispls = static_cast<void *>(hcclMsgExt->sendOffset);
             opParam->All2AllDataDes.rdispls = static_cast<void *>(hcclMsgExt->recvOffset);
         }
-    } else if (hcclMsg->commType == HCCL_CMD_BATCH_WRITE) {
+    } else if (hcclMsg->commType == HcclCMDType::HCCL_CMD_BATCH_WRITE) {
         opParam->BatchWriteDataDes.itemNum = hcclMsg->dataCnt;
         opParam->BatchWriteDataDes.queueNum = rpc.GetTotalQueueNum();
         opParam->BatchWriteDataDes.queueIdx = static_cast<u32>(hcclMsg->opType);
@@ -935,7 +962,7 @@ void AicpuHcclProcess::PrepareOpParam(hccl::OpParam *opParam, CommonHcclMsg *hcc
 void AicpuHcclProcess::RepeatUpdatepOpParam(hccl::OpParam &opParam, CommonHcclMsg *hcclMsg, HcclMsgExt *hcclMsgExt, hccl::HcclCommAicpu *commAicpu)
 {
     uint64_t dataLen = hcclMsg->dataCnt * DataUnitSize(hcclMsg->hcclDataType);
-    if (hcclMsg->commType == HCCL_CMD_ALLTOALLV || (hcclMsg->commType == HCCL_CMD_ALLTOALL && hcclMsg->strideCount > 0)) {
+    if (hcclMsg->commType == HcclCMDType::HCCL_CMD_ALLTOALLV || (hcclMsg->commType == HcclCMDType::HCCL_CMD_ALLTOALL && hcclMsg->strideCount > 0)) {
         for (uint32_t i = 0; i < commAicpu->GetRankSize(); i++) {
             hcclMsgExt->sendOffset[i] += hcclMsgExt->sendCounts[i];
             hcclMsgExt->recvOffset[i] += hcclMsgExt->recvCounts[i];
@@ -952,7 +979,7 @@ HcclResult AicpuHcclProcess::AddTaskForHcclMsgV2(hccl::HcclCommAicpu *comm, Aicp
     uint32_t curTurnCntForKernel = 0;
     rpc->SetMsgPosForKernel(0);
     CommInfoCtx curCtx;
-    HcclResult ret = comm->GetCommInfoCtx(hcclMsg->commType, curCtx);
+    HcclResult ret = comm->GetCommInfoCtx(static_cast<uint8_t>(hcclMsg->commType), curCtx);
     if (ret != HCCL_SUCCESS) {
         HCCL_ERROR("Failed to get comm info from aicpu instance.");
         return HCCL_E_INTERNAL;
@@ -1186,12 +1213,12 @@ HcclResult AicpuHcclProcess::AllEndCcOpExe(AicpuComContext *ctx)
 }
 
 HcclResult AicpuHcclProcess::AddTaskForHcclMsg(AicpuComContext *ctx, AicpuRpcServer &rpc, CommonHcclMsg *hcclMsg,
-    AivAicpuOpParam *msg)
+    AivAicpuOpParam *msg, u64 tilingBase)
 {
     // reduce scatter:在strideLen使能的情况下，如果recvCount * repeat > strideLen 则偏移越界，报错
-    if (hcclMsg->commType == HCCL_CMD_REDUCE_SCATTER && hcclMsg->strideCount != 0 &&
+    if (hcclMsg->commType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER && hcclMsg->strideCount != 0 &&
         hcclMsg->dataCnt * hcclMsg->repeatCnt > hcclMsg->strideCount) {
-        HCCL_ERROR("In reduce scatter algorithm, when stride Count is not zero, repeatCnt * dataCnt"
+        HCCL_ERROR("In ReduceScatter algorithm, when stride Count is not zero, repeatCnt * dataCnt"
             " should not be greater than strideCount.");
         hcclMsg->PrintMsg("");
         return HCCL_E_PARA;
@@ -1207,16 +1234,16 @@ HcclResult AicpuHcclProcess::AddTaskForHcclMsg(AicpuComContext *ctx, AicpuRpcSer
             ctx->curTurnCntForKernel,
             hcclMsg->repeatCnt);
         // 当前msg预取仅支持当前及下一条msg都为allgather
-        if (hcclMsg->commType == HCCL_CMD_ALLGATHER &&
+        if (hcclMsg->commType == HcclCMDType::HCCL_CMD_ALLGATHER &&
             (hcclMsg->hcclDataType == HCCL_DATA_TYPE_FP16 || hcclMsg->hcclDataType == HCCL_DATA_TYPE_BFP16)) {
-            HCCL_INFO("Try get allgather next msg");
+            HCCL_INFO("Try get AllGather next msg");
             HcclMsg tmpMsg;
             if (ctx->curTurnCntForKernel < (hcclMsg->repeatCnt - 1)) {
                 GetNextMsgFromMsg(msg, &nextMsg, dataLen, ctx->rankNum);
                 tmpptr = &nextMsg;
             } else if (rpc.CheckRcvAddrMsg(&tmpMsg, ctx->msgPosForKernel + 1)) {
                 CommonHcclMsg commonHcclMsg;
-                GetCommonHcclMsg(&tmpMsg, &commonHcclMsg);
+                GetCommonHcclMsg(&tmpMsg, &commonHcclMsg, tilingBase);
                 rpc.HcclMsg2AicAicpuOpParam(&commonHcclMsg, &nextMsg);
                 tmpptr = &nextMsg;
             } else {
@@ -1239,8 +1266,8 @@ HcclResult AicpuHcclProcess::AddTaskForHcclMsg(AicpuComContext *ctx, AicpuRpcSer
     return HCCL_SUCCESS;
 }
 
-// 针对 HCCL_CMD_BATCH_WRITE 的batch write的消息，master循环访问queue0，如果有消息，读取发送到WQE队列中。
-HcclResult AicpuHcclProcess::RunRpcServerApi(AicpuComContext *ctx, AicpuRpcServer &rpc)
+// 针对 HcclCMDType::HCCL_CMD_BATCH_WRITE 的batch write的消息，master循环访问queue0，如果有消息，读取发送到WQE队列中。
+HcclResult AicpuHcclProcess::RunRpcServerApi(AicpuComContext *ctx, AicpuRpcServer &rpc, u64 tilingBase)
 {
     HCCL_INFO("----------start RunRpcServerApi -------");
     if (ctx->devType != DevType::DEV_TYPE_910B) {
@@ -1272,21 +1299,21 @@ HcclResult AicpuHcclProcess::RunRpcServerApi(AicpuComContext *ctx, AicpuRpcServe
             TaskOrchestrator::PrintTimeOutSqInfo(ctx, ctx->dfxExtendInfo.dfxTimeOutConfig.sqeWaitTimeOut);
             return HCCL_E_TIMEOUT;
         }
-        GetCommonHcclMsg(&hcclMsg, &commonHcclMsg);
+        GetCommonHcclMsg(&hcclMsg, &commonHcclMsg, tilingBase);
         // 处理finalzie消息
-        if (commonHcclMsg.commType == HCCL_CMD_FINALIZE) {
+        if (commonHcclMsg.commType == HcclCMDType::HCCL_CMD_FINALIZE) {
             ctx->acprof[g_proxLoopCnt].receiveFinalizeTime = GetCurCpuTimestamp(true);
             if (ctx->debugMode == MC2_DEBUG_PRINT_BUFF) {
                 rpc.PrintAllHcclMsgAreaData();
             }
             break;
-        } else if (commonHcclMsg.commType == HCCL_CMD_INIT) {
+        } else if (commonHcclMsg.commType == HcclCMDType::HCCL_CMD_INIT) {
             continue;
-        } else if (commonHcclMsg.commType == HCCL_CMD_INTER_GROUP_SYNC ||
-            commonHcclMsg.commType == HCCL_CMD_BARRIER) {
+        } else if (commonHcclMsg.commType == HcclCMDType::HCCL_CMD_INTER_GROUP_SYNC ||
+            commonHcclMsg.commType == HcclCMDType::HCCL_CMD_BARRIER) {
             HCCL_ERROR("Msg %u is not supported.", static_cast<uint32_t>(commonHcclMsg.commType));
             return HCCL_E_PARA;
-        } else if (commonHcclMsg.commType == HCCL_CMD_BATCH_WRITE) {
+        } else if (commonHcclMsg.commType == HcclCMDType::HCCL_CMD_BATCH_WRITE) {
             // 校验多机场景，multiServerFlag必须为true
             if (!ctx->multiServerFlag) {
                 HCCL_ERROR("Batch write is only support in multi server.");
@@ -1305,17 +1332,17 @@ HcclResult AicpuHcclProcess::RunRpcServerApi(AicpuComContext *ctx, AicpuRpcServe
                 return HCCL_E_PARA;
             }
             CHK_RET(SetMsgWinOffset(ctx, &msg));
-            CHK_RET(AddTaskForHcclMsg(ctx, rpc, &commonHcclMsg, &msg));
+            CHK_RET(AddTaskForHcclMsg(ctx, rpc, &commonHcclMsg, &msg, tilingBase));
         }
         // 切换到下一个msg
-        ctx->msgPosForKernel = (ctx->msgPosForKernel + 1) % AC_MSG_CNT;
+        ctx->msgPosForKernel = (ctx->msgPosForKernel + 1) % HCCL_MSG_CNT;
     }
     // 添加结束任务
     if (!ctx->multiServerFlag) {
         CHK_RET(AllEndCcOpExe(ctx));
         TaskOrchestrator::ActiveRecordMain(GetActiveSqId(ctx));
         ctx->directlySendMainSteramSqe = false;
-        CHK_RET(MC2AicpuUtils::WaitTaskFinish(ctx));
+        CHK_RET(WaitTaskFinish(ctx));
     } else {
         HCCL_DEBUG("master over task is finish.");
         g_sharedCtx.taskFinishFlag = true;
@@ -1392,7 +1419,7 @@ HcclResult AicpuHcclProcess::RunRpcServerOneStageWait(AicpuComContext *ctx, Aicp
     // 激活下一次任务执行
     CHK_RET(TaskOrchestrator::ActiveRecordMain(GetActiveSqId(ctx)));
     ctx->directlySendMainSteramSqe = false;
-    CHK_RET(MC2AicpuUtils::WaitTaskFinish(ctx));
+    CHK_RET(WaitTaskFinish(ctx));
     AicpuUpdatComContextMumber(offsetof(AicpuComContext, dfxExtendInfo.kfcStatus), dfx::KfcStatus::kOneFinished);
     MC2AicpuUtils::PrintBuffer(ctx, *msg);
     return HCCL_SUCCESS;
@@ -1592,20 +1619,20 @@ bool AicpuHcclProcess::HcclOpCheckInplace(const AivAicpuOpParam &opParams)
         return false;
     }
 
-    const std::set<AicpuComType> HcclInplaceOpSet = { HCCL_CMD_ALLREDUCE,      HCCL_CMD_REDUCE,    HCCL_CMD_ALLGATHER,
-                                                      HCCL_CMD_REDUCE_SCATTER, HCCL_CMD_ALLTOALLV, HCCL_CMD_ALLTOALLVC,
-                                                      HCCL_CMD_ALLTOALL,       HCCL_CMD_GATHER,    HCCL_CMD_SCATTER };
+    const std::set<HcclCMDType> HcclInplaceOpSet = { HcclCMDType::HCCL_CMD_ALLREDUCE,      HcclCMDType::HCCL_CMD_REDUCE,    HcclCMDType::HCCL_CMD_ALLGATHER,
+                                                      HcclCMDType::HCCL_CMD_REDUCE_SCATTER, HcclCMDType::HCCL_CMD_ALLTOALLV, HcclCMDType::HCCL_CMD_ALLTOALLVC,
+                                                      HcclCMDType::HCCL_CMD_ALLTOALL,       HcclCMDType::HCCL_CMD_GATHER,    HcclCMDType::HCCL_CMD_SCATTER };
     if (HcclInplaceOpSet.find(opParams.commType) != HcclInplaceOpSet.end()) {
         return true;
     }
     return false;
 }
 
-bool AicpuHcclProcess::HcclOpCheckSupportRetry(AicpuComType opType)
+bool AicpuHcclProcess::HcclOpCheckSupportRetry(HcclCMDType opType)
 {
-    const std::set<AicpuComType> HcclSupportRetryOpSet = {
-        HCCL_CMD_BROADCAST, HCCL_CMD_ALLREDUCE,  HCCL_CMD_REDUCE,   HCCL_CMD_ALLGATHER, HCCL_CMD_REDUCE_SCATTER,
-        HCCL_CMD_ALLTOALLV, HCCL_CMD_ALLTOALLVC, HCCL_CMD_ALLTOALL, HCCL_CMD_GATHER,    HCCL_CMD_SCATTER
+    const std::set<HcclCMDType> HcclSupportRetryOpSet = {
+        HcclCMDType::HCCL_CMD_BROADCAST, HcclCMDType::HCCL_CMD_ALLREDUCE,  HcclCMDType::HCCL_CMD_REDUCE,   HcclCMDType::HCCL_CMD_ALLGATHER, HcclCMDType::HCCL_CMD_REDUCE_SCATTER,
+        HcclCMDType::HCCL_CMD_ALLTOALLV, HcclCMDType::HCCL_CMD_ALLTOALLVC, HcclCMDType::HCCL_CMD_ALLTOALL, HcclCMDType::HCCL_CMD_GATHER,    HcclCMDType::HCCL_CMD_SCATTER
     };
     return (HcclSupportRetryOpSet.find(opType) != HcclSupportRetryOpSet.end());
 }
@@ -1715,7 +1742,7 @@ u64 AicpuHcclProcess::CalcOpTilingVDataDesVDataLen(u32 rankSize)
     return vFactor * rankSize * sizeof(u64);
 }
 
-void AicpuHcclProcess::HcclUpdateOpIndex(AicpuComType opType, AicpuComContext *ctx)
+void AicpuHcclProcess::HcclUpdateOpIndex(HcclCMDType opType, AicpuComContext *ctx)
 {
     if (HcclOpCheckSupportRetry(opType)) {
         auto opIndex = ctx->opIndex + 1;
@@ -1775,7 +1802,7 @@ HcclResult AicpuHcclProcess::HcclOpExecFsmWaitEndProcess(AicpuComContext *ctx, H
 {
     HCCL_DEBUG("hccl aicpu wait task finish.");
     bool isWaitTask = (ctx->debugMode == MC2_DEBUG_WAIT_COMM);
-    auto ret = MC2AicpuUtils::WaitTaskFinish(ctx, isWaitTask);
+    auto ret = WaitTaskFinish(ctx, isWaitTask);
     if (ret == HCCL_SUCCESS) {
         HCCL_DEBUG("hccl aicpu exec complete.");
         state = HcclOpExecFSM::HCCL_OP_EXEC_FSM_END;
@@ -1872,7 +1899,7 @@ HcclResult AicpuHcclProcess::HcclOpExecFsmStoppedProcess(AicpuComContext *ctx, H
         errorCode = KfcError::kExec;
         state = HcclOpExecFSM::HCCL_OP_EXEC_FSM_ERROR;
     } else {
-        HCCL_INFO("hccl aicpu op is runing, can retry. params: sqHead %u, beginSqePos %u endSqePos %u", sqHead,
+        HCCL_INFO("hccl aicpu op is running, can retry. params: sqHead %u, beginSqePos %u endSqePos %u", sqHead,
             beginSqePos, endSqePos);
         if (TaskOrchestrator::IsTaskExceptionForHccs(ctx)) {
             HCCL_INFO("hccl aicpu stop by sdma/write task exception, can retry.");
@@ -1897,7 +1924,7 @@ HcclResult AicpuHcclProcess::HcclOpExecFsmWaitRetryProcess(AicpuComContext *ctx,
         return ret;
     }
     if (cmd == KfcCommand::kRetry) {
-        HCCL_INFO("hccl aicpu recv retrey cmd from host.");
+        HCCL_INFO("hccl aicpu recv retry cmd from host.");
 
         AicpuUpdatComContextMumber(offsetof(AicpuComContext, dfxExtendInfo.pollStatus), dfx::PollStatus::kDefault);
         AicpuUpdatComContextMumber(offsetof(AicpuComContext, dfxExtendInfo.cqeStatus), dfx::CqeStatus::kDefault);
@@ -1994,7 +2021,7 @@ HcclResult AicpuHcclProcess::LaunchHcclOp(AicpuComContext *ctx, AivAicpuOpParam 
 
     CHK_RET(QuerySqStatusByType(ctx->devId, ctx->streamInfo[ctx->rankId].sqId, DRV_SQCQ_PROP_SQ_TAIL, endSqePos));
 
-    HCCL_INFO("hccl aicpu launch hccl op task success. stream sqid:%d bigen:%u end:%u",
+    HCCL_INFO("hccl aicpu launch hccl op task success. stream sqid:%d begin:%u end:%u",
         ctx->streamInfo[ctx->rankId].sqId, beginSqePos, endSqePos);
 
     return HCCL_SUCCESS;
@@ -2026,7 +2053,7 @@ HcclResult AicpuHcclProcess::DealReturnValue(const AicpuComContext *ctx, const H
     } else if (ctx->endStopLaunch) {
         return HCCL_E_SUSPENDING;
     } else {
-        HCCL_ERROR("RunRpcServerApi faild");
+        HCCL_ERROR("RunRpcServerApi failed");
         CHK_RET(AicpuHdcUtils::SetOpExecStatus(ctx->kfcStatusTransferD2H, KfcStatus::kError,
                 KfcError::kInner, 0));
         return ret;
@@ -2055,7 +2082,7 @@ HcclResult AicpuHcclProcess::RunSlaveRpcServerForApi(AicpuComContext *ctx)
         }
         u8 needSendTotalNum = 0;
         if (threadId < g_sharedCtx.workedThreadNum && g_hcclMsgQueue.Peek(&commonHcclMsg) && commonHcclMsg.seqNum != sendSeqNum) {
-            if (commonHcclMsg.commType == HCCL_CMD_BATCH_WRITE) {
+            if (commonHcclMsg.commType == HcclCMDType::HCCL_CMD_BATCH_WRITE) {
                 CHK_RET(ConcurrentPostSendWqe(commonHcclMsg, ctx, &needSendTotalNum));
                 sendSeqNum = commonHcclMsg.seqNum;
             }
@@ -2070,11 +2097,11 @@ HcclResult AicpuHcclProcess::RunSlaveRpcServerForApi(AicpuComContext *ctx)
 }
 
 // master的入口
-HcclResult AicpuHcclProcess::AicpuRunRpcServerForApi(AicpuComContext *ctx) {
+HcclResult AicpuHcclProcess::AicpuRunRpcServerForApi(AicpuComContext *ctx, u64 tilingBase) {
     static AicpuRpcServer rpc;
     rpc.Init(ctx->workSpaceAddr);
     ctx->acprof[g_proxLoopCnt].commInitEndTime = GetCurCpuTimestamp(true);
-    const HcclResult ret = RunRpcServerApi(ctx, rpc);
+    const HcclResult ret = RunRpcServerApi(ctx, rpc, tilingBase);
     AicpuUpdatComContextMumber(offsetof(AicpuComContext, isOpLaunch), false);
     if (ret != HCCL_SUCCESS) {
         return DealReturnValue(ctx, ret);
@@ -2105,7 +2132,7 @@ HcclResult AicpuHcclProcess::AicpuRunRpcServer(AicpuComContext *ctx, KFCTask *ta
     if (rpc.GetTaskType() == HCCL_KFC_TASK_HCCL_ONLY_EXE) {
         auto ret = AICPU_RpcServerUnfoldStageWait(ctx, rpc);
         if ((ret != HCCL_SUCCESS) && (ret != HCCL_E_SUSPENDING)) {
-            HCCL_ERROR("AicpuRpcStageWait faild, commType:%d, reducekind:%d, totalCnt:%lu, totalTurnCnt:%u",
+            HCCL_ERROR("AicpuRpcStageWait failed, commType:%d, reducekind:%d, totalCnt:%lu, totalTurnCnt:%u",
                 ctx->commType, ctx->reducekind, ctx->totalCnt, ctx->totalTurnCnt);
             return ret;
         }
@@ -2116,7 +2143,7 @@ HcclResult AicpuHcclProcess::AicpuRunRpcServer(AicpuComContext *ctx, KFCTask *ta
     } else if (ctx->devType == DevType::DEV_TYPE_310P1 || ctx->devType == DevType::DEV_TYPE_310P3) {
         auto ret = RunRpcServerTwoStageWait(ctx, rpc);
         if ((ret != HCCL_SUCCESS) && (ret != HCCL_E_SUSPENDING)) {
-            HCCL_ERROR("RunRpcServerTwoStageWait faild, commType:%d, reducekind:%d, totalCnt:%lu, totalTurnCnt:%u",
+            HCCL_ERROR("RunRpcServerTwoStageWait failed, commType:%d, reducekind:%d, totalCnt:%lu, totalTurnCnt:%u",
                 ctx->commType, ctx->reducekind, ctx->totalCnt, ctx->totalTurnCnt);
             return ret;
         }
@@ -2127,7 +2154,7 @@ HcclResult AicpuHcclProcess::AicpuRunRpcServer(AicpuComContext *ctx, KFCTask *ta
     } else {
         auto ret = TryRunRpcServerOneStageWait(ctx, rpc);
         if ((ret != HCCL_SUCCESS) && (ret != HCCL_E_SUSPENDING)) {
-            HCCL_ERROR("TryRunRpcServerOneStageWait faild, commType:%d, reducekind:%d, totalCnt:%lu, totalTurnCnt:%u",
+            HCCL_ERROR("TryRunRpcServerOneStageWait failed, commType:%d, reducekind:%d, totalCnt:%lu, totalTurnCnt:%u",
                 ctx->commType, ctx->reducekind, ctx->totalCnt, ctx->totalTurnCnt);
             return ret;
         }
@@ -2233,6 +2260,15 @@ hccl::HcclCommAicpu *AicpuHcclProcess::AicpuGetCommbyGroup(const std::string &gr
     return nullptr;
 }
 
+bool AicpuHcclProcess::GetCommExecStatus(const std::string &group)
+{
+    auto iter = g_commAicpuInfo.commMap.find(group);
+    if (iter != g_commAicpuInfo.commMap.end()) {
+        return iter->second.second;
+    }
+    return false;
+}
+
 void AicpuHcclProcess::AicpuReleaseCommbyGroup(const std::string &group)
 {
     std::unique_lock<std::mutex> lock(g_commAicpuInfo.commAicpuMapMutex);
@@ -2263,29 +2299,29 @@ void AicpuHcclProcess::AicpuDestoryCommbyGroup(const std::string &group)
         return;
     }
     g_commAicpuInfo.commMap.erase(group);
-    HCCL_INFO("[AicpuHcclProcess][%s]Destory comm group [%s] success.", __func__, group.c_str());
+    HCCL_INFO("[AicpuHcclProcess][%s]Destroy comm group [%s] success.", __func__, group.c_str());
 }
 
 void AicpuHcclProcess::GetCommonHcclMsg(HcclMsg *hcclMsg, CommonHcclMsg *commonHcclMsg, u64 tilingBase)
 {
-    if (hcclMsg->version >= MC2_MSG_VERSION_FOR_TILING_API) {
-        HcclMsgV1 *hcclMsgV1 = reinterpret_cast<HcclMsgV1 *>(hcclMsg);
-        const size_t copyOffset = offsetof(HcclMsgV1, hcclDataType);
-        (void)memcpy_s(commonHcclMsg, copyOffset, hcclMsgV1, copyOffset);
-        if (hcclMsg->version == MC2_MSG_VERSION_FOR_STATIC_GRAPH && tilingBase != 0UL) {
-            commonHcclMsg->ccOpTilingData = hcclMsgV1->ccOpTilingData + tilingBase;
+    const HcclTilingVersion ver = hcclMsg->addMsg.v0Msg.version;
+    if (ver != HcclTilingVersion::DEPRECATED_TILING_VERSION) {
+        const size_t copyOffset = offsetof(HcclMsg, addMsg);
+        (void)memcpy_s(commonHcclMsg, copyOffset, hcclMsg, copyOffset);
+        if (ver == HcclTilingVersion::ONLINE_COMPILATION_TILING_VERSION) {
+            commonHcclMsg->ccOpTilingData = hcclMsg->addMsg.v1Msg.ccOpTilingData + tilingBase;
         } else {
-            commonHcclMsg->ccOpTilingData = hcclMsgV1->ccOpTilingData;
+            commonHcclMsg->ccOpTilingData = hcclMsg->addMsg.v1Msg.ccOpTilingData;
         }
-        commonHcclMsg->valid = hcclMsgV1->valid;
-        commonHcclMsg->hcclDataType = hcclMsgV1->hcclDataType;
-        commonHcclMsg->repeatCnt = hcclMsgV1->repeatCnt;
-        commonHcclMsg->selfHandleID = hcclMsgV1->selfHandleID;
-        commonHcclMsg->seqNum = hcclMsgV1->seqNum;
-        commonHcclMsg->version = hcclMsgV1->version;
-        commonHcclMsg->xorCheck = hcclMsgV1->xorCheck;
+        commonHcclMsg->valid = hcclMsg->addMsg.v1Msg.valid;
+        commonHcclMsg->hcclDataType = static_cast<HcclDataType>(hcclMsg->addMsg.v1Msg.hcclDataType);
+        commonHcclMsg->repeatCnt = hcclMsg->addMsg.v1Msg.repeatCnt;
+        commonHcclMsg->selfHandleID = hcclMsg->addMsg.v1Msg.selfHandleID;
+        commonHcclMsg->seqNum = hcclMsg->addMsg.v1Msg.seqNum;
+        commonHcclMsg->version = hcclMsg->addMsg.v1Msg.version;
+        commonHcclMsg->xorCheck = hcclMsg->addMsg.v1Msg.xorCheck;
     } else {
-        (void)memcpy_s(commonHcclMsg, sizeof(CommonHcclMsg), hcclMsg, sizeof(HcclMsg));
+        (void)memcpy_s(commonHcclMsg, sizeof(HcclMsg), hcclMsg, sizeof(HcclMsg));
         commonHcclMsg->ccOpTilingData = 0UL;
     }
 }
@@ -2296,12 +2332,12 @@ const std::unordered_set<std::string> STEP_SIZE_SUPPORT_LIST = {
 
 HcclResult AicpuHcclProcess::ParseCcOpTilingData(CommonHcclMsg *commonHcclMsg, int32_t groupIdx)
 {
-    const u8 version = commonHcclMsg->version;
-    HCCL_INFO("Hccl client message version %u", version);
+    const HcclTilingVersion version = commonHcclMsg->version;
+    HCCL_INFO("Hccl client message version %u", static_cast<u32>(version));
     AicpuRpcServerV2 *rpc = AicpuHcclProcess::GetCommRpcServer(groupIdx);
     rpc->SetStepSize(0U);
     rpc->SetTotalStep((0U));
-    if (version < MC2_MSG_VERSION_FOR_TILING_API) {
+    if (version == HcclTilingVersion::DEPRECATED_TILING_VERSION) {
         return HCCL_SUCCESS;
     }
 
@@ -2324,7 +2360,7 @@ HcclResult AicpuHcclProcess::ParseCcOpTilingData(CommonHcclMsg *commonHcclMsg, i
     CHK_PRT_RET(!SelectAlgName(mc2CcTiling->algConfig, commParam->topoInfo.topoType, curAlgName),
                 HCCL_ERROR("Failed to select algname."), HCCL_E_PARA);
     AlgType algType;
-    HcclCommAicpu *commAicpu = AicpuHcclProcess::GetCommAicpuCommInst(groupIdx);
+    HcclCommAicpu *commAicpu = GetCommAicpuCommInst(groupIdx);
     SelectAlgType(commAicpu, mc2CcTiling->algConfig, commParam->topoInfo.moduleNum, algType);
     std::string curTag = std::string(mc2CcTiling->groupName) + std::to_string(mc2CcTiling->opType);
     commAicpu->SetCommInfoCtx(static_cast<u8>(mc2CcTiling->opType), curAlgName, curTag, algType);
@@ -2400,7 +2436,6 @@ HcclResult AicpuHcclProcess::RpcServerPreCheck(AicpuRpcServerV2 *rpc, hccl::Hccl
 static constexpr u64 BARRIER_TIMEOUT = static_cast<u64>(NSEC_PER_SEC) * 60UL;
 HcclResult AicpuHcclProcess::BarrierProcess(u32 groupIdx, u32 queueId, BarrierStatus &status)
 {
-    static std::atomic<u32> threadFinishCnt;
     AicpuRpcServerV2 *rpc = AicpuHcclProcess::GetCommRpcServer(groupIdx);
     BarrierInfo *barrierInfos = rpc->GetBarrierInfoByGroupIdx(groupIdx);
     BarrierStatus &selfFlag = barrierInfos[queueId].status;
@@ -2412,43 +2447,36 @@ HcclResult AicpuHcclProcess::BarrierProcess(u32 groupIdx, u32 queueId, BarrierSt
 
     u32 &barrierFinishCnt = rpc->GetBarrierFinishCnts()[MC2AicpuUtils::GetBlockIdx()];
     if (selfFlag == BarrierStatus::SELF_BARRIER) {
-        HcclCommAicpu *comm = AicpuHcclProcess::GetCommAicpuCommInst(groupIdx);
-        if (comm->CheckCommSlaveStreamFinish(queueId)) {
+        if (GetCommAicpuCommInst(groupIdx)->CheckCommSlaveStreamFinish(queueId)) {
             barrierInfos[queueId].lastTimeStamp = GetCurCpuTimestamp();
             selfFlag = BarrierStatus::INTER_BARRIER;
             ++barrierFinishCnt;
-            HCCL_INFO("[%s][Queue %u]All tasks in queue are finished, local count is %u.",
-                      __func__, queueId, barrierFinishCnt);
+            HCCL_INFO("[%s][Queue %u]All tasks in queue are finished in block %u, finish count %u.",
+                      __func__, queueId, MC2AicpuUtils::GetBlockIdx(), barrierFinishCnt);
         }
     }
 
-    const u32 queNum = rpc->GetTotalQueueNum();
     if (selfFlag == BarrierStatus::INTER_BARRIER) {
         u32 start = 0U;
         u32 end = 0U;
         rpc->GetLocalQueueRange(start, end);
         if (barrierFinishCnt == end + 1U - start) {
+            CHK_PRT_RET(MC2AicpuUtils::ThreadBarrier(BARRIER_TIMEOUT) != HCCL_SUCCESS,
+                        HCCL_ERROR("[%s]Failed to wait in block %u, finish count %u.",
+                                   __func__, MC2AicpuUtils::GetBlockIdx(), barrierFinishCnt),
+                        HCCL_E_AGAIN);
+            rpc->ClearBarrierStatus(groupIdx, start, barrierFinishCnt);
             barrierFinishCnt = 0U;
-            if (threadFinishCnt.fetch_add(1U, std::memory_order_relaxed) == MC2AicpuUtils::GetBlockNum() - 1U) {
-                threadFinishCnt.store(0U);
-                rpc->ClearBarrierStatus();
-                HCCL_INFO("[%s]Barrier finishes in all threads and all infos are cleared.", __func__);
-                return HCCL_SUCCESS;
-            }
-            barrierInfos[queueId].lastTimeStamp = GetCurCpuTimestamp();
+            return HCCL_SUCCESS;
         }
     }
 
     status = selfFlag;
     const u64 ts = GetCurCpuTimestamp();
-    if (barrierInfos[queueId].lastTimeStamp != 0UL && ts - barrierInfos[queueId].lastTimeStamp > BARRIER_TIMEOUT) {
-        HCCL_ERROR("[%s]Timeout when checking barrier status for channel %u, from %llu to %llu.",
-                   __func__, queueId, barrierInfos[queueId].lastTimeStamp, ts);
-        for (u32 i = 0U; i < queNum; ++i) {
-            HCCL_ERROR("[%s][Queue %u]Barrier status %u.", __func__, i, static_cast<u32>(barrierInfos[i].status));
-        }
-        return HCCL_E_AGAIN;
-    }
+    CHK_PRT_RET(ts - barrierInfos[queueId].lastTimeStamp > BARRIER_TIMEOUT,
+                HCCL_ERROR("[%s]Timeout when checking queue %u, finish count %u.",
+                           __func__, queueId, barrierFinishCnt),
+                HCCL_E_AGAIN);
 
     return HCCL_SUCCESS;
 }
@@ -2459,17 +2487,17 @@ HcclResult AicpuHcclProcess::BatchWriteProcess(CommonHcclMsg &msg, AicpuRpcServe
     hccl::OpParam opParam;
     PrepareOpParam(&opParam, &msg, rpc, &comm);
     static hccl::AlgResourceResponse *algResResponse = nullptr;
-    if (UNLIKELY(algResResponse == nullptr)) {
-        const std::string tag = comm.GetCommId() + std::to_string(HCCL_CMD_BATCH_WRITE) +
+    if (UNLIKELY(algResResponse == nullptr || algResResponse->slaveStreams.empty())) {
+        const std::string tag = comm.GetCommId() + std::to_string(static_cast<uint8_t>(HcclCMDType::HCCL_CMD_BATCH_WRITE)) +
                 std::string("_mc2") + std::string(BATCH_WRITE_ALG_NAME) + std::string("_device");
         std::unique_ptr<hccl::CollExecutorBase> executor;
         CHK_RET(comm.GetAlgResponseRes(tag, BATCH_WRITE_ALG_NAME, opParam, &param, executor, algResResponse));
     }
     const u64 ts = GetCurCpuTimestamp();
     while (algResResponse->slaveStreams.empty()) {
-        if (UNLIKELY(GetCurCpuTimestamp() - ts > static_cast<u64>(NSEC_PER_SEC))) {
-            HCCL_ERROR("[%s]Timeout during batchwrite initialization.", __func__);
-        }
+        CHK_PRT_RET(GetCurCpuTimestamp() - ts > static_cast<u64>(NSEC_PER_SEC),
+                    HCCL_ERROR("[%s]Timeout during batchwrite initialization.", __func__),
+                    HCCL_E_INTERNAL);
     }
     HcclResult ret = comm.OrchestrateSdmaSqe(opParam);
     HcclCommProf::GetCurrentAicpuProf()->workCnt++;
@@ -2480,9 +2508,9 @@ HcclResult AicpuHcclProcess::RunRpcServerLoopProcess(u32 groupIdx, bool &finaliz
 {
     HcclMsg hcclMsg;
     CommonHcclMsg commonHcclMsg;
-    AicpuRpcServerV2 *rpc = AicpuHcclProcess::GetCommRpcServer(groupIdx);
-    HcclCommAicpu *comm = AicpuHcclProcess::GetCommAicpuCommInst(groupIdx);
-    HcclOpResParam *commParam = AicpuHcclProcess::GetCommAicpuResInst(groupIdx);
+    AicpuRpcServerV2 *rpc = GetCommRpcServer(groupIdx);
+    HcclCommAicpu *comm = GetCommAicpuCommInst(groupIdx);
+    HcclOpResParam *commParam = GetCommAicpuResInst(groupIdx);
     u32 start = 0U;
     u32 end = 0U;
     rpc->GetLocalQueueRange(start, end);
@@ -2496,36 +2524,34 @@ HcclResult AicpuHcclProcess::RunRpcServerLoopProcess(u32 groupIdx, bool &finaliz
             return ret;
         }
 
-        HcclMsg *msgLists[MAX_QUE_NUM];
-        u32 msgListNum;
-        rpc->GetMsgWorkSpace(msgLists, msgListNum);
+        HcclMsg (*msgLists)[HCCL_MSG_CNT] = rpc->GetMsgWorkSpace();
         SetMsgEnableFlag(groupIdx, false);
-        for (u32 i = 0U; i < msgListNum; ++i) {
-            const u32 queIdx = start + i;
-            if (rpc->GetIsFinalize(queIdx)) {
+        for (u32 i = start; i <= end; ++i) {
+            if (rpc->GetIsFinalize(i)) {
                 continue;
             }
 
             BarrierStatus status;
-            CHK_PRT_RET(BarrierProcess(groupIdx, queIdx, status) != HCCL_SUCCESS,
-                rpc->PrintAllHcclMsgArea(commParam->rankSize), HCCL_E_INTERNAL);
+            if (BarrierProcess(groupIdx, i, status) != HCCL_SUCCESS) {
+                rpc->DumpBarrierInfo(groupIdx, comm->GetSlaveStream()[i].sqId(), comm->GetDevId());
+                rpc->PrintAllHcclMsgArea(commParam->rankSize);
+                return HCCL_E_INTERNAL;
+            }
 
             if (status != BarrierStatus::NO_BARRIER) {
                 SetMsgEnableFlag(groupIdx, true);
                 continue;
             }
 
-            uint32_t currMsgPos = rpc->GetMsgPos(queIdx);
-            if (!rpc->ReadAddrMsg(&hcclMsg, msgLists[i], queIdx, currMsgPos, commParam->rankSize)) {
-                if (rpc->IsExceedLimit(hcclMsg.commType, commParam->rankSize)) {
-                    HCCL_ERROR("The number[%u] of ranks exceeds the 256p limit supported by "
-                               "the ALLTOALL/ALLTOALLV algorithm.", commParam->rankSize);
+            uint32_t currMsgPos = rpc->GetMsgPos(i);
+            if (!rpc->ReadAddrMsg(&hcclMsg, msgLists[i], i, currMsgPos, commParam->rankSize)) {
+                if (rpc->IsExceedLimit(static_cast<HcclCMDType>(hcclMsg.commType.prepareType), commParam->rankSize)) {
                     return HCCL_E_INTERNAL;
                 }
                 AddMsgInValidCount(groupIdx);
                 if (GetMsgInValidCount(groupIdx) % LOGCOUNT_PRINT_TIMEOUT == 0) {
                     HCCL_DEBUG("Fail to get msg, addr is %p, queue %u, msgPos %u, group %s",
-                                msgLists[i], queIdx, currMsgPos, comm->GetCommId().c_str());
+                                msgLists[i], i, currMsgPos, comm->GetCommId().c_str());
                 }
                 if (rpc->IsPrintLog()) {
                     LogControl logControl(false, true);
@@ -2539,21 +2565,12 @@ HcclResult AicpuHcclProcess::RunRpcServerLoopProcess(u32 groupIdx, bool &finaliz
             SetMsgEnableFlag(groupIdx, true);
 
             GetCommonHcclMsg(&hcclMsg, &commonHcclMsg, tilingBase);
-            HCCL_INFO("Process message queue %u pos %u seq num %u type %u group %s.", queIdx, currMsgPos,
+            HCCL_INFO("Process message queue %u pos %u seq num %u type %u group %s.", i, currMsgPos,
                 commonHcclMsg.seqNum, commonHcclMsg.commType, comm->GetCommId().c_str());
-            if (commonHcclMsg.commType == HCCL_CMD_FINALIZE) {
-                if (HcclCommProf::IsDebugModeEquals(MC2_DEBUG_PRINT_BUFF)) {
-                    rpc->PrintAllHcclMsgAreaData();
-                }
-                rpc->SetIsFinalize(queIdx, true);
-                if (rpc->GetTotalQueueNum() == 0U) {
-                    Stream curStream = comm->GetMainStrem();
-                    rpc->ResetCommitTaskAdd(comm->GetDispatcher(), &curStream);
-                    comm->ActiveMainStreamTask();
-                }
-                SetExpectPrepareId(queIdx, 0U);
+            if (commonHcclMsg.commType == HcclCMDType::HCCL_CMD_FINALIZE) {
+                FinalizeProcess(i, *comm, *rpc);
                 continue;
-            } else if (commonHcclMsg.commType == HCCL_CMD_INTER_GROUP_SYNC) {
+            } else if (commonHcclMsg.commType == HcclCMDType::HCCL_CMD_INTER_GROUP_SYNC) {
                 ret = AddTaskForGroupSyncMsg(comm, &commonHcclMsg, rpc, groupIdx);
                 if (ret == HCCL_E_UNAVAIL) {
                     SetMsgEnableFlag(groupIdx, false);
@@ -2562,10 +2579,10 @@ HcclResult AicpuHcclProcess::RunRpcServerLoopProcess(u32 groupIdx, bool &finaliz
                 } else if (ret != HCCL_SUCCESS) {
                     return ret;
                 }
-            } else if (commonHcclMsg.commType == HCCL_CMD_BARRIER) {
-                rpc->GetBarrierInfoByGroupIdx(groupIdx)[queIdx].status = BarrierStatus::SELF_BARRIER;
+            } else if (commonHcclMsg.commType == HcclCMDType::HCCL_CMD_BARRIER) {
+                rpc->GetBarrierInfoByGroupIdx(groupIdx)[i].status = BarrierStatus::SELF_BARRIER;
             } else {
-                ret = rpc->ProcessExpectPrepareMsg(commonHcclMsg.seqNum, GetExpectPrepareId(queIdx));
+                ret = rpc->ProcessExpectPrepareMsg(commonHcclMsg.seqNum, GetExpectPrepareId(i));
                 if (ret == HCCL_E_UNAVAIL) {
                     SetMsgEnableFlag(groupIdx, false);
                     rpc->SetNeedRetryFlag(true);
@@ -2576,7 +2593,7 @@ HcclResult AicpuHcclProcess::RunRpcServerLoopProcess(u32 groupIdx, bool &finaliz
                 rpc->SetNeedRetryFlag(false);
                 rpc->SetMsgRepeatCnt(commonHcclMsg.repeatCnt);
                 rpc->SetMsgHandlePos(currMsgPos, commonHcclMsg.selfHandleID);
-                if (commonHcclMsg.commType == HCCL_CMD_BATCH_WRITE) {
+                if (commonHcclMsg.commType == HcclCMDType::HCCL_CMD_BATCH_WRITE) {
                     CHK_RET(BatchWriteProcess(commonHcclMsg, *rpc, *comm, *commParam));
                 } else {
                     CHK_RET(ParseCcOpTilingData(&commonHcclMsg, groupIdx));
@@ -2584,9 +2601,9 @@ HcclResult AicpuHcclProcess::RunRpcServerLoopProcess(u32 groupIdx, bool &finaliz
                                                 commonHcclMsg.opType));
                     CHK_RET(AddTaskForHcclMsgV2(comm, rpc, &commonHcclMsg, commParam));
                 }
-                SetExpectPrepareId(queIdx, commonHcclMsg.seqNum + 1U);
+                SetExpectPrepareId(i, commonHcclMsg.seqNum + 1U);
             }
-            rpc->SetMsgPos(queIdx, (currMsgPos + 1) % AC_MSG_CNT);
+            rpc->SetMsgPos(i, (currMsgPos + 1) % HCCL_MSG_CNT);
         }
     } while (CheckMsgEnableFlag(groupIdx));
     return HCCL_SUCCESS;
@@ -2644,11 +2661,9 @@ std::string AicpuHcclProcess::GetNewTag(uint32_t groupIdx)
     AicpuRpcServerV2 *rpc = AicpuHcclProcess::GetCommRpcServer(groupIdx);
     uint32_t currMsgPos = rpc->GetMsgPos();
     currMsgPos = currMsgPos > 0 ? currMsgPos - 1 : currMsgPos;
-    HcclMsg *msgLists[MAX_QUE_NUM];
-    u32 msgListNum;
-    rpc->GetMsgWorkSpace(msgLists, msgListNum);
+    HcclMsg (*msgLists)[HCCL_MSG_CNT] = rpc->GetMsgWorkSpace();
     CommInfoCtx curCtx;
-    comm->GetCommInfoCtx(msgLists[0U][currMsgPos].commType, curCtx);
+    comm->GetCommInfoCtx(static_cast<HcclCMDType>(msgLists[0U][currMsgPos].commType.prepareType), curCtx);
     return curCtx.tag + "_mc2" + curCtx.algName + "_device";;
 }
 
@@ -3012,46 +3027,31 @@ HcclResult AicpuHcclProcess::PrepareHcommInstance(u32 idx, HcclOpResParam *commP
 
 HcclResult AicpuHcclProcess::AicpuRunRpcServerForMC2V2(KFCTaskV2 *task, const Mc2InitTilingInner *tilingData)
 {
-    static std::atomic<s32> activeThreads;
-    static std::atomic<bool> initialized;
-
-    s32 prevCount = activeThreads.fetch_add(1, std::memory_order_relaxed);
-    if (prevCount == 0) {
-        for (u64 i = 0; i < task->ctxNum; i++) {
+    static std::atomic<bool> initFlag(false);
+    if (!initFlag.exchange(true)) {
+        for (u64 i = 0UL; i < task->ctxNum; i++) {
             HcclOpResParam *ctx = reinterpret_cast<HcclOpResParam *>(task->context[i]);
-            MC2AicpuUtils::PrintMC2HcclOpResParam(ctx);
+            MC2AicpuUtils::PrintHcclOpResParam(ctx);
             CHK_PRT_RET(AicpuHcclProcess::PrepareHcommInstance(i, ctx, tilingData) != HCCL_SUCCESS,
-                        AicpuHcclProcess::AicpuReleaseCommbyGroup(ctx->hcomId), HCCL_E_INTERNAL);
-        }
-        initialized = true;
-    } else {
-        const u64 ts = GetCurCpuTimestamp();
-        while (!initialized.load(std::memory_order_acquire)) {
-            if (UNLIKELY(GetCurCpuTimestamp() - ts > static_cast<u64>(NSEC_PER_SEC))) {
-                HCCL_ERROR("[%s]Timeout during instance preparation.", __func__);
-                return HCCL_E_INTERNAL;
-            }
+                        AicpuHcclProcess::AicpuReleaseCommbyGroup(ctx->hcomId),
+                        HCCL_E_INTERNAL);
         }
     }
+    CHK_PRT_RET(MC2AicpuUtils::ThreadBarrier(BARRIER_TIMEOUT) != HCCL_SUCCESS,
+                HCCL_ERROR("[%s]Timeout during instance preparation.", __func__),
+                HCCL_E_INTERNAL);
 
     HcclResult ret = AicpuHcclProcess::RunRpcServerInnerProcessV2(static_cast<u32>(task->ctxNum));
+    CHK_PRT_RET(MC2AicpuUtils::ThreadBarrier(BARRIER_TIMEOUT) != HCCL_SUCCESS,
+                HCCL_ERROR("[%s]Timeout during instance finalize.", __func__),
+                HCCL_E_INTERNAL);
 
-    prevCount = activeThreads.fetch_sub(1, std::memory_order_acq_rel);
-    if (prevCount == 1) {
-        for (u64 i = 0; i < task->ctxNum; i++) {
+    if (MC2AicpuUtils::GetBlockIdx() == 0U) {
+        for (u64 i = 0UL; i < task->ctxNum; i++) {
             HcclOpResParam *ctx = reinterpret_cast<HcclOpResParam *>(task->context[i]);
             AicpuHcclProcess::AicpuReleaseCommbyGroup(ctx->hcomId);
         }
-        initialized = false;
-        activeThreads.store(0, std::memory_order_release);
-    } else {
-        const u64 ts = GetCurCpuTimestamp();
-        while (activeThreads.load(std::memory_order_acquire) != 0) {
-            if (UNLIKELY(GetCurCpuTimestamp() - ts > static_cast<u64>(NSEC_PER_SEC))) {
-                HCCL_ERROR("[%s]Timeout during instance finalize.", __func__);
-                return HCCL_E_INTERNAL;
-            }
-        }
+        initFlag = false;
     }
     return ret;
 }
@@ -3126,7 +3126,7 @@ HcclResult AicpuHcclProcess::AicpuRunRpcServerV2(
         opParam.All2AllDataDes.sendType =  static_cast<HcclDataType>(a2ADataPtr->sendType);
         opParam.All2AllDataDes.recvType =  static_cast<HcclDataType>(a2ADataPtr->recvType);
         opParam.All2AllDataDes.sendCount = a2ADataPtr->sendCount;
-        HCCL_DEBUG("[AicpuHcclProcess][AicpuRunRpcServerV2] alltoall aicpu, sendCounts[%llu] rankSize[%u]",
+        HCCL_DEBUG("[AicpuHcclProcess][AicpuRunRpcServerV2] AllToAll aicpu, sendCounts[%llu] rankSize[%u]",
             opParam.All2AllDataDes.sendCount, commParam->rankSize);
         s32 ret = snprintf_s(stackLogBuffer, LOG_TMPBUF_SIZE, LOG_TMPBUF_SIZE - 1U, "tag:%s,ct:%llu,dt:%u",
             opParam.tag.c_str(), opParam.All2AllDataDes.sendCount, opParam.All2AllDataDes.sendType);
@@ -3200,6 +3200,7 @@ HcclResult AicpuHcclProcess::AicpuRunRpcServerV2(
     hcclCommAicpu->SetDebugMode(tilingData->debugMode);
     hcclCommAicpu->SetIsDeviceMode(false);
     hcclCommAicpu->SetUserStreamId(tilingData->userStreamId);
+    CHK_RET(hcclCommAicpu->ParseHierarchicalAlgOption(tilingData->ahcConfInfo));
     /* 接口交互信息日志 */
     std::string logInfo = std::string(stackLogBuffer);
     CHK_RET_AND_PRINT_IDE(hcclCommAicpu->SaveTraceInfo(logInfo), opParam.tag.c_str());
@@ -3232,7 +3233,7 @@ uint32_t AicpuHcclProcess::GetStreamRankIdx(int32_t actualStreamId)
 }
 
 constexpr s32 PREFER_CLUSTER_ID = 0;
-constexpr u32 DELAY_TIME_IN_US = 15U;
+constexpr u32 DELAY_TIME_IN_NS = 15U * 1000U;
 std::mutex g_mtxForCpuCheck;
 std::array<s64, AICPU_CNT> g_curTaskIdsOnCpu = {-1, -1, -1, -1, -1, -1, -1, -1};
 AicpuServerRole AicpuHcclProcess::GetVerifiedServerRole(const AicpuComContext &ctx)
@@ -3241,10 +3242,6 @@ AicpuServerRole AicpuHcclProcess::GetVerifiedServerRole(const AicpuComContext &c
         HCCL_INFO("Skip server start check for non-multi server scene.");
         return AicpuServerRole::MASTER;
     }
-    if (MC2AicpuUtils::GetCurClusterId() != PREFER_CLUSTER_ID) {
-        usleep(DELAY_TIME_IN_US);
-    }
-    std::lock_guard<std::mutex> lock(g_mtxForCpuCheck);
     uint64_t taskId = UINT64_MAX;
     uint32_t streamId;
     if (aicpu::GetTaskAndStreamId == nullptr ||
@@ -3252,6 +3249,17 @@ AicpuServerRole AicpuHcclProcess::GetVerifiedServerRole(const AicpuComContext &c
         HCCL_ERROR("Failed to get task ID.");
         return AicpuServerRole::INVALID;
     }
+
+    if (MC2AicpuUtils::GetCurClusterId() != PREFER_CLUSTER_ID) {
+        u64 startTimestamp = GetCurCpuTimestamp();
+        while(GetCurCpuTimestamp() - startTimestamp < DELAY_TIME_IN_NS) {
+            if (g_sharedCtx.workTaskId.load(std::memory_order_relaxed) == taskId) {
+                return AicpuServerRole::INVALID;
+            }
+            usleep(1);
+        }
+    }
+    std::lock_guard<std::mutex> lock(g_mtxForCpuCheck);
     int32_t cpuId = MC2AicpuUtils::GetCpuId();
     const auto it = std::find(g_curTaskIdsOnCpu.begin(), g_curTaskIdsOnCpu.end(), (s64)taskId);
     if (it == g_curTaskIdsOnCpu.end()) {
@@ -3283,6 +3291,7 @@ void AicpuHcclProcess::InitMultiThreadSharedCtx(int32_t cpuId, uint64_t taskId)
     g_sharedCtx.startedThreadNum = 1;
     g_hcclMsgQueue.Clear();
     g_sharedCtx.taskFinishFlag = false;
+    g_sharedCtx.workTaskId.store(taskId, std::memory_order_relaxed);
     g_sharedCtx.curThreadIdsOnCpu[cpuId] = 0;
     g_sharedCtx.sendWqeNum[0] = 0;
     for (s32 i = 0; i < AICPU_CNT; ++i) {

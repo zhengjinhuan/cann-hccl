@@ -158,6 +158,7 @@ void hcclImpl::SetTopoAttr(HcclTopoAttr &topoAttr)
     pairLinkCounter_ = topoAttr.pairLinkCounter;
     pairLinkInfo_ = topoAttr.pairLinkInfo;
     isSupportRdmaLite_ = topoAttr.isSupportRdmaLite;
+    isSupportHccsAndSio_ = topoAttr_.isSupportHccsAndSio;
     localNicPort_ = topoAttr.localNicPort;
     isNeedInitNic_ = topoAttr.isNeedInitNic;
     return;
@@ -587,7 +588,7 @@ HcclResult hcclImpl::CreateComm(const std::string &tag, DeviceMem &inputMem, Dev
 
     DeviceMem inputMemComm(inputMem);
     DeviceMem outputMemComm(outputMem);
-    DeviceMem expMemComm = cclBufferManager_.GetCommExpBuffer();
+    DeviceMem expMemComm = cclBufferManager_.GetCommCCLBuffer();
     if (!isHaveCpuRank_) {
         inputMemComm = cclBufferManager_.GetCommRegMem(inputMem, MemAttr::IN_CCL_BUFFER, aivMode);
         outputMemComm = cclBufferManager_.GetCommRegMem(outputMem, MemAttr::OUT_CCL_BUFFER, aivMode);

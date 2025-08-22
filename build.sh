@@ -20,6 +20,7 @@ ASAN="false"
 COV="false"
 CUSTOM_OPTION="-DCMAKE_INSTALL_PREFIX=${OUTPUT_DIR}"
 KERNEL="false"  # 新增变量，用于控制是否只编译 ccl_kernel.so
+DOWNLOAD_MOCKCPP="false"  # 新增变量，控制是否下载和编译 mockcpp
 
 if [ "${USER_ID}" != "0" ]; then
     DEFAULT_TOOLKIT_INSTALL_DIR="${HOME}/Ascend/ascend-toolkit/latest"
@@ -52,6 +53,41 @@ function clean()
     fi
 
     mkdir -p ${BUILD_DIR}
+}
+
+function download_mockcpp() {
+ 
+    if [ -d "${MOCKCPP_DIR}/mockcpp" ];then
+        rm -rf ${MOCKCPP_DIR}/mockcpp
+        log "Info: delete ${MOCKCPP_DIR}/mockcpp"
+    fi
+ 
+    if [ -d "${MOCKCPP_BUILD_DIR}" ]; then
+        log "Info: mockcpp already built, skipping download and compilation."
+        return
+    fi
+ 
+    # 下载mockcpp
+    log "Info: Downloading mockcpp..."
+ 
+    cd ${MOCKCPP_DIR}
+ 
+    git clone https://gitee.com/sinojelly/mockcpp.git || {
+        log "ERROR: Failed to download mockcpp."
+        log "ERROR: Please execute separately [git clone https://gitee.com/sinojelly/mockcpp.git]"
+        exit 1
+    }
+}
+ 
+function build_mockcpp() {
+    
+    cd ${MOCKCPP_BUILD_DIR}
+    log "Info compiler mockcpp"
+ 
+    cmake_config "-DCMAKE_CXX_FLAGS=-D_GLIBCXX_USE_CXX11_ABI=0"
+    build mockcpp
+ 
+    chmod 775 src/libmockcpp.a
 }
 
 function cmake_config()
@@ -124,6 +160,12 @@ function build_test() {
         && ${BUILD_DIR}/test/executor_pipeline_hccl_test
     fi
 
+    if [ "${TEST_TASK_NAME}" == "device_testcase" ] || [ "$TEST" = "all" ];then
+        build device_testcase
+        export LD_LIBRARY_PATH=${LIBRARY_DIR}${LD_LIBRARY_PATH} && export LD_PRELOAD=${PRELOAD} && export ASAN_OPTIONS=${ASAN_OPT} \
+        && ${BUILD_DIR}/test/device_testcase
+    fi
+
 }
 
 function build_kernel() {
@@ -148,26 +190,37 @@ while [[ $# -gt 0 ]]; do
         ;;
     -t|--test)
         TEST="all"
+        DOWNLOAD_MOCKCPP="true"
         shift
         ;;
     --open_hccl_test)
         TEST="partial"
+        DOWNLOAD_MOCKCPP="true"
         TEST_TASK_NAME="open_hccl_test"
         shift
         ;;
     --executor_hccl_test)
         TEST="partial"
+        DOWNLOAD_MOCKCPP="true"
         TEST_TASK_NAME="executor_hccl_test"
         shift
         ;;
     --executor_reduce_hccl_test)
         TEST="partial"
+        DOWNLOAD_MOCKCPP="true"
         TEST_TASK_NAME="executor_reduce_hccl_test"
         shift
         ;;
     --executor_pipeline_hccl_test)
         TEST="partial"
+        DOWNLOAD_MOCKCPP="true"
         TEST_TASK_NAME="executor_pipeline_hccl_test"
+        shift
+        ;;
+    --device_testcase)
+        TEST="partial"
+        DOWNLOAD_MOCKCPP="true"
+        TEST_TASK_NAME="device_testcase"
         shift
         ;;
     --aicpu)  # 新增选项，用于只编译 ccl_kernel.so
@@ -228,6 +281,26 @@ CUSTOM_OPTION="${CUSTOM_OPTION} -DCUSTOM_ASCEND_CANN_PACKAGE_PATH=${ASCEND_CANN_
 set_env
 
 clean
+
+if [ "${DOWNLOAD_MOCKCPP}" == "true" ]; then
+    MOCKCPP_DIR="${CURRENT_DIR}/third_party"
+    MOCKCPP_BUILD_DIR="${MOCKCPP_DIR}/mockcpp/build"
+    # mockcpp编译过了之后就不编译了
+    if [ -f "${MOCKCPP_BUILD_DIR}/src/libmockcpp.a" ];then
+        log "Info: mockcpp is not compiler"
+    else
+        log "Info: begin compiler mockcpp"
+        mkdir -p ${MOCKCPP_DIR}
+        download_mockcpp
+ 
+        if [ -d "${MOCKCPP_DIR}/mockcpp" ]; then
+            mkdir -p ${MOCKCPP_BUILD_DIR}
+            build_mockcpp
+        else
+            log "ERROR: The compilation directory does not exist."
+        fi
+    fi
+fi
 
 cd ${BUILD_DIR}
 

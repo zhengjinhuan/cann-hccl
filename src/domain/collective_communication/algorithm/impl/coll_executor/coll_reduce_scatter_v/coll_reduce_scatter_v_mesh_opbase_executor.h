@@ -31,9 +31,17 @@ private:
     HcclResult CalcTransportMemType(TransportMemType &inputType, TransportMemType &outputType);
 
     /* *************** 算法编排 *************** */
+    HcclResult CalReduceScatterVSliceData(const OpParam &param, u32 level0RankSize, u32 level1RankSize, std::vector<Slice> &dataSlices);
+    HcclResult CalcCurCountsAndCurDisplsSingleModule(const u64 maxTotalCount, std::vector<u64> &countsLeft,
+        std::vector<u64> &displs, std::vector<u64> &curCounts, std::vector<u64> &curDispls, bool &finished);
+    HcclResult CalcCurCountsAndCurDisplsMultiModule(const u64 maxTotalCount, std::vector<u64> &countsLeft,
+        std::vector<u64> &displs, std::vector<u64> &curCounts, std::vector<u64> &curDispls, bool &finished);
     HcclResult CalcCurCountsAndCurDispls(const u64 maxTotalCount, std::vector<u64> &countsLeft,
         std::vector<u64> &displs, std::vector<u64> &curCounts, std::vector<u64> &curDispls, bool &finished) override;
-    bool IsHugeData(const u64 curSize) override;
+    bool IsHugeData(const u64 curSize, const OpParam &param) override;
+    HcclResult RunReduceScattervLevel0SingleModule(const OpParam &param, ExecMem &execMem,SubCommInfo &level0CommInfo);
+    HcclResult RunReduceScattervLevel0(const OpParam &param, ExecMem &execMem, SubCommInfo &level0CommInfo);
+    HcclResult RunReduceScattervLevel1(const OpParam &param, ExecMem &execMem, SubCommInfo &level0CommInfo);
     HcclResult KernelRun(const OpParam &param, ExecMem &execMem) override;
 };
 

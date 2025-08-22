@@ -24,7 +24,7 @@ using HcclOpInfoCtx = struct HcclInfoTag {
     HcclCommPtr pComm;
     hccl::HcclCommParams params;
     hccl::RankTable_t rankTable;
-    bool cloudFlag;  // cloudFlag为0即实验室场景,cloudFlag为1则为云场景
+    bool cloudFlag = false;  // cloudFlag为0即实验室场景,cloudFlag为1则为云场景
     bool isUsed;
     std::mutex opGroupMapMutex;
     std::unordered_map<std::string, std::shared_ptr<hccl::hcclComm>> opGroup2CommMap;
@@ -39,6 +39,8 @@ using HcclOpInfoCtx = struct HcclInfoTag {
         hcclCommTopoInfoDetectAgent.clear();
     }
 };
+
+constexpr uint32_t MAX_HCOM_NUM = 3U;
 
 HcclOpInfoCtx &GetHcclExistDeviceOpInfoCtx(void);
 
@@ -57,9 +59,6 @@ HcclResult HcclGetOpBasedMemSize(const HcclCMDType &opType, u64 &size,
 
 HcclResult ReduceLoop(const std::string &tag, void *inputPtr, void *outputPtr, const u64 count,
     HcclDataType dataType, HcclReduceOp op, const u32 root, hccl::hcclComm *hcclComm, rtStream_t stream);
-
-HcclResult HcclAlltoAllVC(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType,
-    const void *recvBuf, HcclDataType recvType, HcclComm comm, rtStream_t stream);
 
 HcclResult HcclGatherAlltoAllV(HcomGatherAllToAllVParams params, HcclComm comm, aclrtStream stream);
 
@@ -83,7 +82,7 @@ HcclResult CheckScatterInputPara(HcclComm comm, void *recvBuf);
 HcclResult HcclMc2ComResourceByTiling(HcclComm comm, uint32_t *pVersion, void *mc2Tiling, rtStream_t &aicpuStream);
 
 HcclResult HcclCreateComResourceByComm(HcclComm comm, u32 streamMode, bool isOpbaseMode,
-    void** commContext, bool isMC2 = false);
+    void** commContext, bool isMC2 = false, void* mc2Tiling = nullptr);
 
 HcclResult HcclDeviceRefresh(void);
 
@@ -96,6 +95,8 @@ void PrintCountsAndDispls(const u32 length, const void *counts, const void *disp
 void CheckCountsAndDispls(const u32 length, const void *counts, const void *displs, const std::string &tag);
 
 HcclResult GetCaptureInfo(aclrtStream stream, rtStreamCaptureStatus& captureStatus, uint32_t& modelId, bool& isCapture);
+
+HcclResult HcclGetInitTilingList(const void *mc2Tiling, const void *p[], uint32_t &cnt);
 
 #ifdef __cplusplus
 extern "C" {

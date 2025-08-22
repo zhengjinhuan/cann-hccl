@@ -29,22 +29,23 @@ public:
 __aicore__ inline void AivBroadcastBig910B::WaitRecordSync(int32_t tag, uint32_t root)
 {
     int32_t targetRank = (block_idx < root) ? block_idx : (block_idx + 1);
+    bool ifPingpong = (tag % 2 == 0);
     if ((rank_ < root && block_idx == rank_) || (rank_ > root && block_idx == rank_ - 1)){
-        Record(tag, root, AivNotifyType::ACK);  // 告诉root数据拿过来了
+        Record(tag, root, AivNotifyType::DataSignal, 0, ifPingpong);  // 告诉root数据拿过来了
         PipeBarrier<PIPE_ALL>();
         for (uint32_t remoteRank = 0; remoteRank < rankSize_; remoteRank += 1) {
             if (remoteRank == root || remoteRank == rank_) {
                 continue;
             } else {
-                Wait(tag, remoteRank, AivNotifyType::ACK);
+                Wait(tag, remoteRank, AivNotifyType::DataSignal, 0, ifPingpong);
             }
         }
         PipeBarrier<PIPE_ALL>();
     } else if(rank_ != root){
-        Record(tag, targetRank, AivNotifyType::ACK);
+        Record(tag, targetRank, AivNotifyType::DataSignal, 0, ifPingpong);
         PipeBarrier<PIPE_ALL>();
     } else {
-        Wait(tag, targetRank, AivNotifyType::ACK);  // 等待对应卡的数据拿走
+        Wait(tag, targetRank, AivNotifyType::DataSignal, 0, ifPingpong);  // 等待对应卡的数据拿走
         PipeBarrier<PIPE_ALL>();
     }
 }
@@ -136,12 +137,21 @@ __aicore__ inline void AivBroadcastBig910B::Process2Rank(
             CpGM2GM(outputGM + dataOffset, cclGMRoot + dataOffset, curCount);
         }
     }
+    bool ifPingpong = (tag % 2 == 0);
     if (rank_ == root) {
         int32_t anotherRank = (root == 0) ? 1 : 0;
-        Wait(tag, anotherRank, AivNotifyType::ACK);
+        if(block_idx == 0) {
+            Wait(tag, anotherRank, AivNotifyType::ACK, 0, ifPingpong);
+        } else {
+            Wait(tag, anotherRank, AivNotifyType::DataSignal, 0, ifPingpong);
+        }
         PipeBarrier<PIPE_ALL>();
     } else {
-        Record(tag, root, AivNotifyType::ACK);
+        if(block_idx == 0) {
+            Record(tag, root, AivNotifyType::ACK, 0, ifPingpong);
+        } else {
+            Record(tag, root, AivNotifyType::DataSignal, 0, ifPingpong);
+        }
         PipeBarrier<PIPE_ALL>();
     }
 }

@@ -285,11 +285,11 @@ HcclResult AllGatherOperator::SelectAlgfor91093(const OpParam& param, std::strin
         CHK_RET(SelectAlgforAHC(dataSize, AHCOpType::AHC_OP_TYPE_ALLGATHER));
     }
 
-    bool isHccsPlusSio = userRankSize_ == 2 && pairLinkCounter_[static_cast<u32>(LinkTypeInServer::SIO_TYPE)] == 1;
-    isHccsPlusSio = false;  //rts未适配，不启用
-
-    if (isHccsPlusSio && param.supportZeroCopy) {
-        algName = "AllGatherSioHccsExecutor";
+    bool isHccsPlusSio = userRankSize_ == 2 && pairLinkCounter_[static_cast<u32>(LinkTypeInServer::SIO_TYPE)] == 2 &&
+                         pairLinkCounter_[static_cast<u32>(LinkTypeInServer::HCCS_TYPE)] == 0;
+    isHccsPlusSio = false; //待1520出版本
+    if (isHccsPlusSio && isSupportHccsAndSio_) {
+        algName = "AllGatherHccsSioExecutor";
     } else if (multiModuleDiffDeviceNumMode_) {
         algName = "AllGatherComm";
     } else if (smallCountOptimMultiServer || smallCountOptimSingleServer) {

@@ -45,6 +45,8 @@ HcclResult CollReceiveExecutor::Orchestrate(OpParam& param, AlgResourceResponse&
 
 HcclResult CollReceiveExecutor::GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo)
 {
+    (void) algRes;
+    (void) adjInfo;
     return HCCL_SUCCESS;
 }
 

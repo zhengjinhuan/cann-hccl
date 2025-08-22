@@ -189,13 +189,13 @@ HcclResult ReduceScatterOperator::SelectAlgfor910B(const OpParam& param, std::st
     
     bool isSupportAivDeter = isSingleMeshAggregation_ && isOpbase &&
                             (topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_ENABLE); // 单机确定性场景
-    isSupportAivDeter = isSupportAivDeter && (dataSize * userRankSize_ < HCCL_SMALL_COUNT_8_MB);
+    isSupportAivDeter = isSupportAivDeter && (dataSize * userRankSize_ <= HCCL_SMALL_COUNT_8_MB);
     bool isAivMode = topoMatcher_->GetAivModeConfig() && IsSupportAIVReduce(param.DataDes.dataType, param.reduceType) &&
         (topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_DISABLE || isSupportAivDeter )  &&
         ((isSingleMeshAggregation_ && dataSize <= AIV_BIG_SIZE) || isSupportAivRdmaCount);
     if (isAivMode) {
         if (isSupportAivDeter) {
-            if (dataSize * userRankSize_ < HCCL_SMALL_COUNT_8_MB){
+            if (dataSize * userRankSize_ <= HCCL_SMALL_COUNT_8_MB){
                 algName = "ReduceScatterAivDeterSmallExecutor"; 
             }else{
                 algName = "ReduceScatterAivDeterExecutor"; 
@@ -311,15 +311,28 @@ HcclResult ReduceScatterOperator::SelectAlgfor91093(const OpParam& param, std::s
                 (userRankSize_ <= ONE_EIGHTH_MAX_BLOCK_DIM && dataSize <= AIV_REDUCE_SCATTER_A3_SMALL_RANKSIZE_ENTRY_SIZE) ||
                 (userRankSize_ <= ONE_THIRD_MAX_BLOCK_DIM && dataSize <= AIV_REDUCE_SCATTER_A3_MID_RANKSIZE_ENTRY_SIZE) ||
                 (dataSize <= AIV_REDUCE_SCATTER_A3_LARGE_RANKSIZE_ENTRY_SIZE));
+
+    // A3 AIV 确定性 超节点内(单机与跨机) 支持单算子与图模式 限制单卡数据量8MB
+    bool isSupportAivDeter = (superPodNum_ == 1) &&  topoMatcher_->GetAivModeConfig() &&
+                        IsSupportAIVReduce(param.DataDes.dataType, param.reduceType) &&
+                        (topoMatcher_->GetDeterministicConfig() != DETERMINISTIC_DISABLE) &&
+                        (dataSize * userRankSize_ < HCCL_SMALL_COUNT_8_MB);
+
     bool isAivMode = topoMatcher_->GetAivModeConfig() && IsSupportAIVReduce(param.DataDes.dataType, param.reduceType) &&
         ((serverNum_ == 1 && ((isOpbase && dataSize <= AIV_REDUCE_SCATTER_A3_ENTRY_SIZE) ||
         (!isOpbase && dataSize <= AIV_REDUCE_SCATTER_A3_GRAPH_ENTRY_SIZE))) || isAivCrossnodeMode) &&
-        topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_DISABLE;
+        (topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_DISABLE);
+
+    if (isSupportAivDeter){
+        algName = "ReduceScatterMeshAivFor91093Executor";
+        HCCL_INFO("[SelectAlgfor91093] reduce_scatter SelectAlgfor91093 algName [%s]", algName.c_str());
+        return HCCL_SUCCESS;
+    }
+
     if (isAivMode) {
         if (isAivCrossnodeMode) {
             algName = "ReduceScatterMeshAivFor91093Executor"; 
-        }
-        else if ((isOpbase && dataSize <= AIV_REDUCE_SCATTER_MID_SIZE) 
+        }else if ((isOpbase && dataSize <= AIV_REDUCE_SCATTER_MID_SIZE) 
             || (!isOpbase && dataSize <= AIV_A3_REDUCE_SCATTER_GRAPH_GUIYI_SIZE
             && userRankSize_ <= MAX_BLOCK_DIM / BLOCK_DIM_FOUR_PER_RANK_A3)) {
             algName = "ReduceScatterMeshAivSmallCountExecutor"; 
@@ -357,15 +370,19 @@ HcclResult ReduceScatterOperator::SelectAlgfor91093(const OpParam& param, std::s
         isSupportInlineReduce &&
         (deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) && (serverNum_ != 1) && (superPodNum_ == 1) &&
         !dmaReduceLimit && !GetExternalInputInterHccsDisable();
-    bool isHccsPlusSio = userRankSize_ == 2 && pairLinkCounter_[static_cast<u32>(LinkTypeInServer::SIO_TYPE)] == 1;
-    isHccsPlusSio = false;  // rts未适配，不启用
-
-    if (isHccsPlusSio && param.supportZeroCopy) {
-        algName = "AllGatherSioHccsExecutor";
+    bool isHccsPlusSio = userRankSize_ == 2 && pairLinkCounter_[static_cast<u32>(LinkTypeInServer::SIO_TYPE)] == 2 &&
+                         pairLinkCounter_[static_cast<u32>(LinkTypeInServer::HCCS_TYPE)] == 0;    
+    bool useHostComm = !isSupportInlineReduce && ((serverNum_ != 1 && superPodNum_ == 1 && !GetExternalInputInterHccsDisable())
+        || ((superPodNum_ > 1 || GetExternalInputInterHccsDisable())
+        && ((isPowOfTwo && param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_4_MB)
+        || (!isPowOfTwo && param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_2_MB))));
+    isHccsPlusSio = false; //待1520出版本
+    if (isHccsPlusSio && isSupportHccsAndSio_) {
+        algName = "ReduceScatterHccsSioExecutor";
     } else if (multiModuleDiffDeviceNumMode_) {
         algName = "ReduceScatterComm";
-    } else if (smallCountOptimMultiServer && !isPowOfTwo &&
-        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_256_KB)) {
+    } else if (useHostComm || (smallCountOptimMultiServer && !isPowOfTwo &&
+        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_256_KB))) {
         algName = "ReduceScatterComm";
         algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_HD;
     } else if (smallCountOptimSingleServer ||

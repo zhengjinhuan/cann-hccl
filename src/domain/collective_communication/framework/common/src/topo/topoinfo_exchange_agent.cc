@@ -408,6 +408,7 @@ HcclResult TopoInfoExchangeAgent::ConstructRankTableMsg(RankTable_t &clusterInfo
     myRankInfo.deviceInfo.backupPort = localRankInfo_.backupDevicePort;
     myRankInfo.superPodId = localRankInfo_.superPodId;
     myRankInfo.superDeviceId = localRankInfo_.superDeviceId;
+    myRankInfo.tlsStatus = localRankInfo_.tlsStatus;
     ConstructRankTableServerId(myRankInfo.serverId);
 
     ServerInfo_t myServerInfo;
@@ -518,6 +519,9 @@ HcclResult TopoInfoExchangeAgent::VerifyClusterInfo(RankTable_t &clusterInfo)
 
     // 超节点校验
     CHK_RET(VerifyClusterSuperPodInfo(clusterInfo.rankList));
+
+    // TLS开关一致性校验
+    CHK_RET(VerifyClusterTlsConsistency(clusterInfo));
     return HCCL_SUCCESS;
 }
 
@@ -719,5 +723,91 @@ HcclResult TopoInfoExchangeAgent::VerifyClusterSuperPodInfo(const std::vector<Ra
     }
 
     return HCCL_SUCCESS;
+}
+
+HcclResult TopoInfoExchangeAgent::VerifyClusterTlsConsistency(const RankTable_t &clusterInfo)
+{
+    bool isSupportCheckTlsStatus = true; // 用于标识是否存在不支持查询Tls开关状态的情况
+    bool isTlsConsistent = true; // 用于标识TLS开关状态是否一致
+    std::unordered_map<std::string, std::vector<u32>> tlsEnableRank;
+    std::unordered_map<std::string, std::vector<u32>> tlsDisableRank;
+    std::unordered_map<std::string, std::vector<u32>> tlsUnknownRank;
+    for (u32 i = 0 ; i < clusterInfo.rankList.size(); i++) {
+        if (clusterInfo.rankList[i].tlsStatus == TlsStatus::ENABLE) {
+            AddRankInfoToTlsStatusMap(clusterInfo.rankList[i], tlsEnableRank);
+        } else if (clusterInfo.rankList[i].tlsStatus == TlsStatus::DISABLE) {
+            AddRankInfoToTlsStatusMap(clusterInfo.rankList[i], tlsDisableRank);
+        } else {
+            isSupportCheckTlsStatus = false;
+            AddRankInfoToTlsStatusMap(clusterInfo.rankList[i], tlsUnknownRank);
+        }
+    }
+    // 将不一致的卡信息汇总成一个string
+    std::string tlsInconsistentStr = "";
+    std::string tlsInconsistentTlsType = "";
+    if (!tlsEnableRank.empty() && !tlsDisableRank.empty()) {
+        isTlsConsistent = false;
+        const auto& target = (tlsEnableRank.size() >= tlsDisableRank.size()) ? tlsDisableRank : tlsEnableRank;
+        tlsInconsistentTlsType = (tlsEnableRank.size() >= tlsDisableRank.size()) ? "Disable" : "Enable";
+        GenerateTlsStatusStr(tlsInconsistentStr, target);
+    }
+    // 将不支持查询的卡的信息汇总成一个string
+    std::string tlsUnknownRankStr = "";
+    if (!isSupportCheckTlsStatus) {
+        GenerateTlsStatusStr(tlsUnknownRankStr, tlsUnknownRank);
+    }
+    // 四种不同情况
+    if (isTlsConsistent && isSupportCheckTlsStatus) {
+    // 1.通信域所有卡都支持查询TLS开关状态，并且TLS开关状态都是一致的。
+        HCCL_INFO("[Verify][TlsConsistency] All ranks tlsStatus are consistent");
+    } else if (!isTlsConsistent && isSupportCheckTlsStatus) {
+    // 2.通信域所有卡都支持查询TLS开关状态，但是TLS开关状态存在不一致，报错。
+        HCCL_ERROR("[Verify][TlsConsistency] Some ranks tlsStatus are inconsistent. " \
+            "The tlsStatus of inconsistent ranks are [%s]." \
+            "Inconsistent serverId/rankId: %s", tlsInconsistentTlsType.c_str(), tlsInconsistentStr.c_str());
+        return HCCL_E_PARA;
+    } else if (isTlsConsistent && !isSupportCheckTlsStatus) {
+    // 3.通信域内的部分卡不支持查询TLS开关状态，目前能查询到的卡的TLS开关状态是一致的，打印warning提醒
+        HCCL_RUN_WARNING("[Verify][TlsConsistency] Some ranks do not support to check tlsStatus, " \
+            "not suppport serverId/rankId: %s", tlsUnknownRankStr.c_str());
+    } else {
+    // 4.通信域内的部分卡不支持查询TLS开关状态，但是目前能查询到的卡的TLS开关状态已经不一致，报错
+        HCCL_ERROR("[Verify][TlsConsistency] Some rank tlsStatus are inconsistent, " \
+            "and some other ranks do not support to check tlsStatus. The tlsStatus of inconsistent ranks are [%s]." \
+            "Inconsistent serverId/rankId: %s. Not support serverId/rankId: %s", tlsInconsistentTlsType.c_str(),
+            tlsInconsistentStr.c_str(), tlsUnknownRankStr.c_str());
+        return HCCL_E_PARA;
+    }
+    return HCCL_SUCCESS;
+}
+
+void TopoInfoExchangeAgent::AddRankInfoToTlsStatusMap(const RankInfo_t &rankInfo,
+        std::unordered_map<std::string, std::vector<u32>> &tlsStatusRankMap)
+{
+    auto iter = tlsStatusRankMap.find(rankInfo.serverId);
+    if (iter == tlsStatusRankMap.end()) {
+        std::vector<u32> tlsStatusRankList;
+        tlsStatusRankList.push_back(rankInfo.rankId);
+        tlsStatusRankMap.insert({rankInfo.serverId, tlsStatusRankList});
+    } else {
+        iter->second.push_back(rankInfo.rankId); 
+    }
+    return;
+}
+
+void TopoInfoExchangeAgent::GenerateTlsStatusStr(std::string &tlsStatusStr,
+        const std::unordered_map<std::string, std::vector<u32>> &tlsStatusRankMap)
+{
+    for (const auto& rankIt : tlsStatusRankMap) {
+        tlsStatusStr += ("[" + rankIt.first + "/");
+        for (const auto& rank : rankIt.second) {
+            tlsStatusStr += std::to_string(rank) + ",";
+        }
+        if (!tlsStatusStr.empty() && tlsStatusStr.back() == ',') {
+            tlsStatusStr = tlsStatusStr.substr(0, tlsStatusStr.size() - 1); // 删除逗号
+        }
+        tlsStatusStr += "];";
+    }
+    return;
 }
 }

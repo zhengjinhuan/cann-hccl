@@ -49,6 +49,8 @@ protected:
 
     virtual HcclResult GetStepInfo(u32 step, u32 nSteps, u32 rank, u32 rankSize, InterServerAlgoStep &stepInfo);
 
+    HcclResult ExecuteBarrier(const std::shared_ptr<Transport> &preLink, const std::shared_ptr<Transport> &aftLink);
+
     std::vector<u32> sliceMap_;
 
     bool isNeedMerge = false;

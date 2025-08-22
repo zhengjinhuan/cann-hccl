@@ -13,10 +13,10 @@
 
 #include "log.h"
 
-#define HCCL_ALG    (0x1ULL << 0)
-#define HCCL_TASK   (0x1ULL << 1)
-
 namespace hccl {
+constexpr u64 HCCL_ALG = 0x1ULL << 0;
+constexpr u64 HCCL_TASK = 0x1ULL << 1;
+constexpr u64 HCCL_RES = 0x1ULL << 2;
 
 u64 GetDebugConfig();
 

@@ -452,12 +452,12 @@ HcclResult OpRetryConnection::WaitAcceptFinish()
 
     while (true) {
         if (backgroudThreadStop_) {
-            HCCL_ERROR("[OpRetryConnection][WaitAcceptFinish] backgroud thread stoped! may some error happened");
+            HCCL_ERROR("[OpRetryConnection][WaitAcceptFinish] background thread stopped! may some error happened");
             return HCCL_E_INTERNAL;
         }
 
         if (acceptFinished_) {
-            HCCL_INFO("[OpRetryConnection][WaitAcceptFinish] wait backgroud thread accept finished");
+            HCCL_INFO("[OpRetryConnection][WaitAcceptFinish] wait background thread accept finished");
             return HCCL_SUCCESS;
         }
 

@@ -346,7 +346,7 @@ HcclResult AicpuHcclReduceScatter::RunDoubleRingReduceScatter(HcclReduceOp opTyp
     }
     sndAddr[1] = sndAddr[0] + 2U * scatterSize + scatterSize; // 2 首轮需要同时输出到winIn和winOut
 
-    HCCL_INFO("DR reducescatter snd addr %p %p, rcv addr %p %p, size %lu", sndAddr[0], sndAddr[1], rcvAddr[0],
+    HCCL_INFO("DR ReduceScatter snd addr %p %p, rcv addr %p %p, size %lu", sndAddr[0], sndAddr[1], rcvAddr[0],
         rcvAddr[1], scatterSize);
     uint32_t mainStream = rankId_;
     uint32_t subStream = (rankId_ + 1U) % rankNum_;
@@ -362,7 +362,7 @@ HcclResult AicpuHcclReduceScatter::RunDoubleRingReduceScatter(HcclReduceOp opTyp
         u64 curCount = (countLeft > maxCountPerLoop) ? maxCountPerLoop : countLeft;
         u64 curSize = curCount * unitSize_; // 单位 byte
 
-        HCCL_DEBUG("DR reducescatter: loop %u, snd addr[%p %p], rcv addr[%p %p], curCount[%llu], curSize[%llu]",
+        HCCL_DEBUG("DR ReduceScatter: loop %u, snd addr[%p %p], rcv addr[%p %p], curCount[%llu], curSize[%llu]",
             loopIdx++, sndAddr[0], sndAddr[1], rcvAddr[0], rcvAddr[1], curCount, curSize);
 
         sndAddr[1] -= curSize; // 逆时针输入在执行前向上偏移
@@ -435,7 +435,7 @@ HcclResult AicpuHcclReduceScatter::RunSwitchReduceScatter(HcclReduceOp opType, u
         rcvAddr = recvBuffer;
     }
     uint32_t mainStream = rankId_;
-    HCCL_INFO("SW reducescatter snd addr %p, rcv addr %p, size %lu", sndAddr, rcvAddr, scatterSize);
+    HCCL_INFO("SW ReduceScatter snd addr %p, rcv addr %p, size %lu", sndAddr, rcvAddr, scatterSize);
 
     HcclResult ret = HCCL_SUCCESS;
     u64 maxCountPerLoop = ctx_->windowSize / unitSize_; // 中转内存单次最多能够接受的output count

@@ -78,7 +78,9 @@ namespace hccl
         {"AllReduce=level0:fullmesh", "AllReduceMeshOpbaseLoopExecutor"},
         {"AllReduce=level0:doublering", "AlignedAllReduceDoubleRingFor91093Executor"},
         {"AlltoAll=level0:fullmesh;level1:pairwise", "RunAlltoAllDirectFullmesh"},
-        {"BatchWrite=level0:fullmesh", "BatchWriteBySdma"}};
+        {"BatchWrite=level0:fullmesh", "BatchWriteBySdma"},
+        {"BatchWrite=level1:fullmesh", "DispatchCombineFullmesh"},
+        {"BatchWrite=level1:hierarchy", "DispatchCombineHierarchy"}};
 
     struct HcclCMDTypeHash
     {
@@ -498,7 +500,7 @@ namespace hccl
         return HCCL_SUCCESS;
     }
 
-    HcclResult HcclCommunicator::ClearAivSyncBuf(bool aivClearEnable)
+    HcclResult HcclCommunicator::SetClearAivSyncBuf(bool aivClearEnable)
     {
         aivClearEnable_ = aivClearEnable;
         return HCCL_SUCCESS;
@@ -897,18 +899,15 @@ namespace hccl
 
         auto inCCLbuffer = cclBufferManager_.GetInCCLbuffer();
         auto outCCLbuffer = cclBufferManager_.GetOutCCLbuffer();
-        if ((inCCLbuffer.ptr() == nullptr) || (outCCLbuffer.ptr() == nullptr))
+        auto expBuffer = cclBufferManager_.GetCommExpBuffer();
+        if ((inCCLbuffer.ptr() == nullptr) || (outCCLbuffer.ptr() == nullptr) || (expBuffer.ptr() == nullptr))
         {
             CHK_RET(CreateCommCCLbuffer());
             inCCLbuffer = cclBufferManager_.GetInCCLbuffer();
             outCCLbuffer = cclBufferManager_.GetOutCCLbuffer();
+            expBuffer = cclBufferManager_.GetCommExpBuffer();
         }
-        auto expBuffer = cclBufferManager_.GetCommExpBuffer();
-        if (expBuffer.ptr() == nullptr)
-        {
-            CHK_RET(CreateCommExpBuffer());
-        }
-
+ 
         CHK_RET(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE));
         CHK_RET(hcclStreamSynchronize(stream.ptr()));
         CHK_RET(hrtMemSyncCopy(inAlltoAllvParaBuffer.ptr(), preMetaInfo->inputSize, preMetaInfo->inputData.data(),
@@ -936,7 +935,7 @@ namespace hccl
     HcclResult HcclCommunicator::NslbDp_CollectOperTable(HcclCMDType opType, OpParam &opParam,
                                                          AlgType nslbAlgType, std::string &algName)
     {
-        HCCL_INFO("NSLBDP-HCCL try to cllect Table NSLBDP_TYPE_TBL_OPER.");
+        HCCL_INFO("NSLBDP-HCCL try to collect Table NSLBDP_TYPE_TBL_OPER.");
         u32 srcLocalRankId = userRank_;
         u32 rootRank = opParam.root;
         if (opParam.root == INVALID_VALUE_RANKID)
@@ -979,7 +978,7 @@ namespace hccl
     HcclResult HcclCommunicator::NslbDp_CollectSendAdjTable(HcclCMDType opType, OpParam &opParam,
                                                             AlgType nslbAlgType, AdjInfo &nslbAdjInfo)
     {
-        HCCL_INFO("NSLBDP-HCCL try to cllect Table NSLBDP_TYPE_TBL_ADJ.");
+        HCCL_INFO("NSLBDP-HCCL try to collect Table NSLBDP_TYPE_TBL_ADJ.");
         u32 srcLocalRankId = userRank_;
         u32 rootRank = opParam.root;
         if (opParam.root == INVALID_VALUE_RANKID)
@@ -1125,7 +1124,7 @@ namespace hccl
                 {
                     if ((std::chrono::steady_clock::now() - startTime) >= waitStopExecCmdTimeout)
                     {
-                        HCCL_ERROR("[NsRecovery]Wait suspend reponse status timeout[%u ms] and get the opExecState is [%u] and opId[%u].", waitStopExecCmdTimeoutMs,
+                        HCCL_ERROR("[NsRecovery]Wait suspend response status timeout[%u ms] and get the opExecState is [%u] and opId[%u].", waitStopExecCmdTimeoutMs,
                                    opInfo.execStatus.kfcStatus, opInfo.opId.index);
 
                         return HCCL_E_INTERNAL;
@@ -1185,7 +1184,7 @@ namespace hccl
                     {
                         if ((std::chrono::steady_clock::now() - startTime) >= waitStopExecCmdTimeout)
                         {
-                            HCCL_ERROR("[NsRecovery]Wait stopExec reponse status timeout[%u ms] and get the opExecState is [%u] and opId[%u].", waitStopExecCmdTimeoutMs,
+                            HCCL_ERROR("[NsRecovery]Wait stopExec response status timeout[%u ms] and get the opExecState is [%u] and opId[%u].", waitStopExecCmdTimeoutMs,
                                        opInfo.execStatus.kfcStatus, opInfo.opId.index);
                             return HCCL_E_INTERNAL;
                         }
@@ -1249,7 +1248,7 @@ namespace hccl
                     {
                         if ((std::chrono::steady_clock::now() - startTime) >= waitStopExecCmdTimeout)
                         {
-                            HCCL_ERROR("[NsRecovery]Wait clean reponse status timeout[%u ms] and get the opExecState is [%u] and opId[%u].", waitStopExecCmdTimeoutMs,
+                            HCCL_ERROR("[NsRecovery]Wait clean response status timeout[%u ms] and get the opExecState is [%u] and opId[%u].", waitStopExecCmdTimeoutMs,
                                        opInfo.execStatus.kfcStatus, opInfo.opId.index);
                             return HCCL_E_INTERNAL;
                         }
@@ -1387,7 +1386,7 @@ namespace hccl
         return HCCL_SUCCESS;
     }
 
-    HcclResult HcclCommunicator::UnRegisterDfxInfo(const OpParam &param, std::vector<Stream> slaveStreams)
+    HcclResult HcclCommunicator::UnRegisterDfxInfo(const OpParam &param, const std::vector<Stream> &slaveStreams)
     {
         HCCL_PROFILER_DEL_TAG(param.tag);
         HCCL_PROFILER_DEL_GROUPRANK(identifier_);
@@ -1560,7 +1559,7 @@ namespace hccl
             CHK_SAFETY_FUNC_RET(memcpy_s(sendRecvInfoPtr, hostCollectBuffer_.size(), hostCollectBuffer_.ptr(), hostCollectBuffer_.size()));
         }
 
-        HCCL_DEBUG("[SetDynamicTilingDataAlltoallv] set dynamic tiling data for alltoallv successs, alltoallvDataPtr[%p]", alltoallvDataPtr);
+        HCCL_DEBUG("[SetDynamicTilingDataAlltoallv] set dynamic tiling data for AllToAllV successs, alltoallvDataPtr[%p]", alltoallvDataPtr);
         return HCCL_SUCCESS;
     }
 
@@ -2301,11 +2300,11 @@ namespace hccl
         HcclResult ret = HCCL_SUCCESS;
 
         AlgResourceResponse &algResResponse = resMap_[newTag];
-        DeviceMem expMem = cclBufferManager_.GetCommExpBuffer();
+        DeviceMem expMem = cclBufferManager_.GetCommCCLBuffer();
 
         TransportIOMem transMem{algResResponse.cclInputMem, algResResponse.cclOutputMem,
                                 algResResponse.paramInputMem, algResResponse.paramOutputMem, algResResponse.scratchMem,
-                                algResResponse.aivInputMem, algResResponse.aivOutputMem, expMem};
+                                algResResponse.aivInputMem, algResResponse.aivOutputMem, expMem, DeviceMem()};
 
         {
             // Transport资源 重建链, 一定是AICPU展开，所以 isAicpuModeEn=true
@@ -2390,7 +2389,8 @@ namespace hccl
             CHK_RET(cclBufferManager_.ClearCommAIVbuffer());
             HCCL_INFO("[AIV][AivResumeClearSyncBuf] clear aiv buffer done");
 
-            aivTag_ = TAG_INIT_VALUE;
+            aivOpbaseTag_ = TAG_INIT_VALUE;
+            aivOffloadTag_ = TAG_INIT_VALUE;
             HCCL_INFO("[AIV][AivResume] clear aiv tag done");
         }
         return HCCL_SUCCESS;
@@ -2782,6 +2782,26 @@ namespace hccl
             aiRqHost_[rankid * aiRMAInfoHost_.qpNum + j] = aiQpInfo.rq;
             aiRcqHost_[rankid * aiRMAInfoHost_.qpNum + j] = aiQpInfo.rcq;
         }
+        return HCCL_SUCCESS;
+    }
+
+    HcclResult HcclCommunicator::SetAivCoreLimit(u32 aivCoreLimit)
+    {
+        CHK_PRT_RET(aivCoreLimit == 0,
+            HCCL_ERROR("[HcclCommunicator][SetAivCoreLimit] aivCoreLimit[%u] invalid", aivCoreLimit), HCCL_E_PARA);
+        blockDim_ = aivCoreLimit;
+        return HCCL_SUCCESS;
+    }
+
+    HcclResult HcclCommunicator::GetAlgInfo(const std::string &algConfig, const std::string &tag, std::string &algName)
+    {
+        CHK_PRT_RET((ALGCFG_TO_NAME.find(algConfig) == ALGCFG_TO_NAME.end()),
+            HCCL_ERROR("[%s] invalid algConfig=[%s]", __func__, algConfig.c_str()),
+            HCCL_E_PARA);
+    
+        algName = ALGCFG_TO_NAME[algConfig];
+        HCCL_INFO("[%s] tag=[%s], algName=[%s]",
+                __func__, tag.c_str(), algName.c_str());
         return HCCL_SUCCESS;
     }
 

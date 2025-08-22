@@ -60,6 +60,8 @@ using HcomInfo = struct HcomInfoTag {
     std::map<std::string, std::vector<u32>> backloggedGroup;     // 待创建的group
     std::map<std::string, std::shared_ptr<hccl::TopoInfoDetect>> hcclCommTopoInfoDetectServer;
     std::map<std::string, std::shared_ptr<hccl::TopoInfoDetect>> hcclCommTopoInfoDetectAgent;
+    std::mutex groupRankNumMapLock;
+    std::unordered_map<std::string, u32> groupRankNumMap; // 记录每个group的rank数量，用于topoInfo设置
     HcomInfoTag()
         :pComm(nullptr), devId(-1), cloudFlag(false), isHcomInit(false)
     {

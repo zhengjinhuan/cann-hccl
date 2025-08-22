@@ -11,6 +11,11 @@
 #include "aicpu_hccl_dmy_cal_allreduce.h"
 #include "common/aicpu_hccl_def.h"
 
+namespace {
+constexpr u64 ALL_REDUCE_THRESHOLD = 1024 * 1024; // allreduce确定性计算，小于该值选择AL算法，否则选择RLA算法
+constexpr u64 ALL_REDUCE_THRESHOLD_UT = 1024; // allreduce确定性计算ut测试值
+}
+
 HcclResult AicpuHcclDmyCalAllreduce::RunAlgorithm(HcclReduceOp opType, void *sendBuffer, void *recvBuffer,
     u64 dataCount, HcclDataType dataType, u64 strideLen, AivAicpuOpParam *)
 {

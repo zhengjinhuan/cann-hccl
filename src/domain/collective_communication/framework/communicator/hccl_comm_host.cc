@@ -38,7 +38,7 @@ namespace hccl
         CHK_PTR_NULL(inputPtr);
         CHK_PTR_NULL(outputPtr);
 
-        CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AllReduce]errNo[0x%016llx] all reduce tag length is 0", HCCL_ERROR_CODE(HCCL_E_PARA)), HCCL_E_PARA);
+        CHK_PRT_RET(tag.empty(), HCCL_ERROR("[HcclComm][AllReduce]errNo[0x%016llx] AllReduce tag length is 0", HCCL_ERROR_CODE(HCCL_E_PARA)), HCCL_E_PARA);
 
         CHK_RET(communicator_->CheckCount(count));
         CHK_RET(communicator_->CheckDataType(dataType, true));
@@ -120,6 +120,26 @@ namespace hccl
         HCCL_INFO("UnRegistTaskAbortHandler begin");
         CHK_RET(TaskAbortHandler::DeInit(communicator_.get()));
         return HCCL_SUCCESS;
+    }
+
+    HcclResult hcclComm::RegisterCommUserMem(void* addr, u64 size, void **handle)
+    {
+        CHK_SMART_PTR_NULL(communicator_);
+        CHK_RET(communicator_->RegisterCommUserMem(addr, size, handle));
+        return HCCL_SUCCESS;
+    }
+ 
+    HcclResult hcclComm::DeregisterCommUserMem(void* handle)
+    {
+        CHK_SMART_PTR_NULL(communicator_);
+        CHK_RET(communicator_->DeregisterCommUserMem(handle));
+        return HCCL_SUCCESS;
+    }
+ 
+    HcclResult hcclComm::ExchangeCommUserMem(void* handle, std::vector<u32>& peerRanks)
+    {
+        CHK_SMART_PTR_NULL(communicator_);
+        return communicator_->ExchangeCommUserMem(handle, peerRanks);
     }
 
 } // namespace hccl

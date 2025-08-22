@@ -62,6 +62,7 @@ enum TransportMemType {
     PARAM_OUTPUT,
     AIV_INPUT,
     AIV_OUTPUT,
+    USER_MEM,
     RESERVED
 };
 
@@ -172,6 +173,7 @@ struct OpParam {
             HcclDataType sendType;
             HcclDataType recvType;
             u64 sendCount;
+            u64 recvCount;
             void* sendCounts;
             void* recvCounts;
             void* sdispls;
@@ -196,6 +198,9 @@ struct OpParam {
     s32 aivTag = 0; // AIV场景使用的软同步标记位
     u32 index = 0;
     bool isInplaceError = false;
+    u32 rankSize = 0;
+    u32 aivCoreLimit = 0;
+    u8 deterministic = 0;
 
     inline HcclDataType GetDataType() const
     {
@@ -217,6 +222,44 @@ struct OpParam {
             return 0;
         }
         return DataDes.strideCount;
+    }
+    //重载<符号，用于map
+    bool operator<(const OpParam &other) const noexcept {
+        switch (opType) {
+            //比较数据类型、数据量、通信域、可用核数、确定性
+            case HcclCMDType::HCCL_CMD_ALLGATHER:
+                return std::tie(opType, DataDes.count, DataDes.dataType, tag, aivCoreLimit, deterministic) < 
+                    std::tie(other.opType, other.DataDes.count, other.DataDes.dataType, other.tag, other.aivCoreLimit, other.deterministic);
+            case HcclCMDType::HCCL_CMD_ALLTOALL:
+                return std::tie(opType, All2AllDataDes.sendCount, All2AllDataDes.sendType,
+                    All2AllDataDes.recvCount, All2AllDataDes.recvType, tag, aivCoreLimit, deterministic) <
+                    std::tie(other.opType, other.All2AllDataDes.sendCount, other.All2AllDataDes.sendType,
+                    other.All2AllDataDes.recvCount, other.All2AllDataDes.recvType, other.tag, other.aivCoreLimit, other.deterministic);
+            case HcclCMDType::HCCL_CMD_BROADCAST:
+                return std::tie(opType, DataDes.count, DataDes.dataType, root, tag, aivCoreLimit, deterministic) < 
+                    std::tie(other.opType, other.DataDes.count, other.DataDes.dataType, other.root, other.tag, other.aivCoreLimit, other.deterministic);
+            case HcclCMDType::HCCL_CMD_ALLREDUCE:
+            case HcclCMDType::HCCL_CMD_REDUCE_SCATTER:
+                return std::tie(opType, DataDes.count, DataDes.dataType, reduceType, tag, aivCoreLimit, deterministic) < 
+                    std::tie(other.opType, other.DataDes.count, other.DataDes.dataType, other.reduceType, other.tag, other.aivCoreLimit, other.deterministic);
+            case HcclCMDType::HCCL_CMD_ALLGATHER_V:
+                if (memcmp(VDataDes.counts, other.VDataDes.counts, rankSize * sizeof(u64)) <0) return false;
+                if (memcmp(VDataDes.counts, other.VDataDes.counts, rankSize * sizeof(u64)) >0) return true;
+                if (memcmp(VDataDes.displs, other.VDataDes.displs, rankSize * sizeof(u64)) <0) return false;
+                if (memcmp(VDataDes.displs, other.VDataDes.displs, rankSize * sizeof(u64)) >0) return true;
+                return std::tie(opType, inputSize, VDataDes.dataType, tag, aivCoreLimit, deterministic) < 
+                    std::tie(other.opType, other.inputSize, other.VDataDes.dataType, other.tag, other.aivCoreLimit, other.deterministic);
+            case HcclCMDType::HCCL_CMD_REDUCE_SCATTER_V:
+                if (memcmp(VDataDes.counts, other.VDataDes.counts, rankSize * sizeof(u64)) <0) return false;
+                if (memcmp(VDataDes.counts, other.VDataDes.counts, rankSize * sizeof(u64)) >0) return true;
+                if (memcmp(VDataDes.displs, other.VDataDes.displs, rankSize * sizeof(u64)) <0) return false;
+                if (memcmp(VDataDes.displs, other.VDataDes.displs, rankSize * sizeof(u64)) >0) return true;
+                return std::tie(opType, outputSize, VDataDes.dataType, reduceType, tag, aivCoreLimit, deterministic) < 
+                    std::tie(other.opType, other.outputSize, other.VDataDes.dataType, other.reduceType, other.tag, other.aivCoreLimit, other.deterministic);
+            default:
+                break;
+        }
+        return true;
     }
 };
 

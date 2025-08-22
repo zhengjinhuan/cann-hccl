@@ -63,6 +63,7 @@ bool CollReduceScatterVRingFor91093Executor::IsHugeData(const u64 curSize, OpPar
 
 bool CollReduceScatterVRingFor91093Executor::IsDataSplitForRdmaSdmaConcurrent(const u64 curSize)
 {
+    (void) curSize;
     return false;
 }
 

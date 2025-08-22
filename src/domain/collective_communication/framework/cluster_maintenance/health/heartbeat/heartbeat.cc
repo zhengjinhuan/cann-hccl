@@ -136,7 +136,7 @@ HcclResult Heartbeat::Init(const RankInfo& locRank, const bool useSuperPodMode, 
     lostThreshold_ = 30;  // 心跳丢失阈值为30s
     initialized_ = true;
     isDeInit_ = false;
-    HCCL_INFO("[Init] heartbeat Init end, stuckDetectTime[%d].", stuckDetectTime_);
+    HCCL_INFO("[Init] heartbeat Init end, stuckDetectTime[%d s].", stuckDetectTime_);
     return HCCL_SUCCESS;
 }
 
@@ -651,7 +651,7 @@ HcclResult Heartbeat::GetConnInfo(RankInfo &remRank, bool useSuperPodMode, HcclS
         port = GetPort(type, remRank.userRank, remoteDeviceId);
     }
 
-    HCCL_INFO("remote userRank[%u], connet port[%u].", remRank.userRank, port);
+    HCCL_INFO("remote userRank[%u], connect port[%u].", remRank.userRank, port);
 
     std::shared_ptr<HcclSocket> tempSocket;
     std::unique_lock<std::mutex> mapLock(ctxMapMutex_);
@@ -1473,8 +1473,8 @@ HcclResult Heartbeat::CheckErrorCqe(const std::string &identifier, HcclResult &r
     std::unique_lock<std::mutex> lock(remoteIpMutex_);
     auto search = remoteIpMap.find(identifier);
     if (search == remoteIpMap.end()) {
-        if (qpnDissociativeSet.size()!=0) { // 如果没有发生error cqe异常的通信域，则确认是否存在游离(被提前destory的)qpn
-            HCCL_ERROR("[Heartbeat]find cqe error [%d] num[%llu] dissociative. maybe its qp has already been destoryed",
+        if (qpnDissociativeSet.size()!=0) { // 如果没有发生error cqe异常的通信域，则确认是否存在游离(Destroy)qpn
+            HCCL_ERROR("[Heartbeat]find cqe error [%d] num[%llu] dissociative. maybe its qp has already been destroyed",
                 result, qpnDissociativeSet.size());
             qpnDissociativeSet.clear();
             return HCCL_E_REMOTE;

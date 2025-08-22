@@ -18,36 +18,26 @@ CollReduceScatterHccsSioExecutor::CollReduceScatterHccsSioExecutor(
     std::unique_ptr<TopoMatcher> &topoMatcher)
     : CollReduceScatterExecutor(dispatcher, topoMatcher)
 {
+    desc_.isZeroCopy = false;
+    DMAReduceFlag_ = true;
+    CCLMemSlice_ = false;
 }
 
-HcclResult CollReduceScatterHccsSioExecutor::Orchestrate(OpParam& param, AlgResourceResponse& algRes)
+u64 CollReduceScatterHccsSioExecutor::CalcLoopMaxCount(const u32 unitSize)
 {
-    HcclUs startut = TIME_NOW();
-    tag_ = param.tag;
-    algResResp_ = &algRes;
-
-    ExecMem execMem;
-    execMem.count = param.DataDes.count;
-    execMem.inputPtr = param.inputPtr;
-    execMem.outputPtr = param.outputPtr;
-    execMem.inputMem = algRes.paramInputMem;
-    execMem.outputMem = algRes.paramOutputMem;
-
-    HcclResult ret = KernelRun(param, execMem);
-    CHK_PRT_RET(ret != HCCL_SUCCESS,
-        HCCL_ERROR("[CollReduceScatterHccsSioExecutor]errNo[0x%016llx] tag[%s] excutor kernel run failed",
-            HCCL_ERROR_CODE(ret), param.tag.c_str()), ret);
-
-    HCCL_INFO("tag[%s], ReduceScatter executor orchestrate success, take time [%lld]us.",
-        param.tag.c_str(), DURATION_US(TIME_NOW() - startut));
-    return HCCL_SUCCESS;
+    // 中转内存单次最多能够接受的output count
+    u64 maxCountPerLoop = inCCLbufferSize_ / HCCL_MIN_SLICE_ALIGN
+        * HCCL_MIN_SLICE_ALIGN / unitSize;
+    HCCL_INFO("[CollReduceScatterHccsSioExecutor][CalcLoopMaxCount]" \
+        "using default maxCountPerLoop[%llu] as CCLBuffSize / (userRankSize * unitSize).", maxCountPerLoop);
+    return maxCountPerLoop;
 }
 
 HcclResult CollReduceScatterHccsSioExecutor::CalcStreamNum(u32& streamNum)
 {
     u32 totalStreamNum = topoAttr_.deviceNumPerAggregation + 1U;
     streamNum = totalStreamNum - 1U;
-    HCCL_INFO("[CollReduceScatterVMeshOpbaseExecutor][CalcStreamNum] tag[%s] streamNum[%u]",
+    HCCL_INFO("[CollReduceScatterHccsSioExecutor][CalcStreamNum] tag[%s] streamNum[%u]",
         tag_.c_str(), streamNum);
     return HCCL_SUCCESS;
 }
@@ -65,8 +55,13 @@ HcclResult CollReduceScatterHccsSioExecutor::CalcCommInfo(
 HcclResult CollReduceScatterHccsSioExecutor::CalcTransportMemType(TransportMemType &inputType,
     TransportMemType &outputType)
 {
-    inputType = TransportMemType::PARAM_INPUT;
-    outputType = TransportMemType::PARAM_OUTPUT;
+    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
+        inputType = TransportMemType::CCL_INPUT;
+        outputType = TransportMemType::CCL_OUTPUT;
+    } else {
+        inputType = TransportMemType::PARAM_INPUT;
+        outputType = TransportMemType::PARAM_OUTPUT;
+    }
     HCCL_INFO("[CollReduceScatterHccsSioExecutor][CalcTransportMemType] tag[%s] inputType[%d],"
         " outputType[%d]", tag_.c_str(), inputType, outputType);
     return HCCL_SUCCESS;
@@ -76,8 +71,17 @@ HcclResult CollReduceScatterHccsSioExecutor::CalcLevel0CommInfo(TransportMemType
     TransportMemType outputType,
     std::vector<LevelNSubCommTransport>& opTransport)
 {
-    CommParaInfo commParaLevel0(COMM_COMBINE_ORDER, CommType::COMM_TAG_HCCS_PLUS_SIO);
-    CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0, opTransport[COMM_COMBINE_ORDER], inputType, outputType));
+    CommParaInfo commParaLevel0(COMM_LEVEL0, CommType::COMM_TAG_HCCS_PLUS_SIO);
+    CHK_RET(CalcCommPlaneInfo(tag_, commParaLevel0, opTransport[COMM_LEVEL0], inputType, outputType));
+    LevelNSubCommTransport &commTransportLevel0 = opTransport[COMM_LEVEL0];
+    for (u32 subCommIndex = 0; subCommIndex < commTransportLevel0.size(); subCommIndex++) {
+        for (auto &transportRequest : commTransportLevel0[subCommIndex].transportRequests) {//两个transport分别设置ishccs为false、true
+            // 根据子通信索引设置isHccs的值
+            transportRequest.linkType = (subCommIndex == 0) ? TransportLinkType::SIO : TransportLinkType::HCCS;
+            HCCL_INFO("[CollReduceScatterHccsSioExecutor][CalcLevel0CommInfo] set extral notifyNum[%u]",
+                transportRequest.notifyNum);
+        }
+    }
     return HCCL_SUCCESS;
 }
 
@@ -85,10 +89,13 @@ HcclResult CollReduceScatterHccsSioExecutor::KernelRun(const OpParam &param, Exe
 {
     HCCL_CONFIG_INFO(HCCL_ALG, "[CollReduceScatterHccsSioExecutor][KernelRun] userRank[%u] starts.", topoAttr_.userRank);
     HcclDataType dataType = param.DataDes.dataType;
+    HcomCollOpInfo opInfo = {"", execMem.inputPtr, execMem.outputPtr, param.DataDes.count, param.DataDes.dataType, 
+        param.root, param.reduceType};
 
-    CHK_RET(CheckCommSize(COMM_COMBINE_ORDER, COMM_INDEX_0 + 1));
-    SubCommInfo subCommInfoHccs = GetSubCommInfo(COMM_COMBINE_ORDER, COMM_INDEX_0);
-    SubCommInfo subCommInfoSio = GetSubCommInfo(COMM_COMBINE_ORDER, COMM_INDEX_1);
+    CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0 + 1));
+    SubCommInfo subCommInfoHccs = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
+    CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_1 + 1));
+    SubCommInfo subCommInfoSio = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_1);
 
     u64 reduceAttr = GetReduceAttr(execMem.inputMem, execMem.outputMem, dataType, param.reduceType);
     std::unique_ptr<AlgTemplateBase> TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
@@ -98,7 +105,7 @@ HcclResult CollReduceScatterHccsSioExecutor::KernelRun(const OpParam &param, Exe
     CHK_RET(TempAlg->Prepare(execMem.inputMem, execMem.outputMem, execMem.scratchMem, execMem.count, dataType,
         param.stream, param.reduceType, LEVEL0_BRIDGE_RANK_ID, 0, reduceAttr,
         algResResp_->slaveStreams, algResResp_->notifiesMain, algResResp_->notifiesAux,
-        topoAttr_.userRank, subCommInfoHccs, subCommInfoSio));
+        topoAttr_.userRank, subCommInfoHccs, subCommInfoSio, &opInfo));
 
     CHK_RET(TempAlg->RegisterProfiler(
         (subCommInfoHccs.localRankSize << PROF_RANKSIZE_OFFSET_OF_PLANEID) + subCommInfoHccs.localRank,

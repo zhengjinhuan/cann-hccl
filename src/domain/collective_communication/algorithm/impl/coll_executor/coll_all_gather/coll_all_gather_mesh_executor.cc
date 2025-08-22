@@ -22,7 +22,7 @@ HcclResult CollAllGatherMeshExecutor::CalcStreamNum(u32& streamNum)
 {
     u32 totalStreamNum = topoAttr_.deviceNumPerAggregation > 1U ? topoAttr_.deviceNumPerAggregation - 1U : 1U;
     streamNum = totalStreamNum - 1U;
-    HCCL_INFO("[CollAllGatherMeshExecutor][CalcStreamNum] tag[%s] streamNum[%u]",
+    HCCL_INFO("[CollAllGatherMeshExecutor][CalcStreamNum] tag[%s] streamNum[%u].",
         tag_.c_str(), streamNum);
     return HCCL_SUCCESS;
 }
@@ -46,7 +46,7 @@ HcclResult CollAllGatherMeshExecutor::CalcTransportMemType(TransportMemType &inp
         inputType = TransportMemType::PARAM_INPUT;
         outputType = TransportMemType::PARAM_OUTPUT;
     }
-    HCCL_INFO("[CollAllGatherMeshExecutor][CalcTransportMemType] tag[%s] inputType[%d], outputType[%d]",
+    HCCL_INFO("[CollAllGatherMeshExecutor][CalcTransportMemType] tag[%s] inputType[%d], outputType[%d].",
         tag_.c_str(), inputType, outputType);
     return HCCL_SUCCESS;
 }
@@ -71,7 +71,7 @@ u64 CollAllGatherMeshExecutor::CalcLoopMaxCount(const u64 cclBuffSize, const u32
 
 HcclResult CollAllGatherMeshExecutor::KernelRun(const OpParam &param, ExecMem &execMem)
 {
-    HCCL_CONFIG_INFO(HCCL_ALG, "[CollAllGatherMeshExecutor][KernelRun]allgather mesh start");
+    HCCL_CONFIG_INFO(HCCL_ALG, "[CollAllGatherMeshExecutor][KernelRun]allgather mesh start.");
     u32 perDataSize = SIZE_TABLE[param.DataDes.dataType];
 
     // 获取子通信域信息
@@ -127,7 +127,7 @@ HcclResult CollAllGatherMeshExecutor::KernelRun(const OpParam &param, ExecMem &e
     CHK_RET(level0TempAlg->RegisterProfiler((rankSize << PROF_RANKSIZE_OFFSET_OF_PLANEID) + commIndex,
         PROF_STAGE_1, HCCL_EXEC_STEP_NOT_SET, param.stream));
     CHK_RET(RunTemplate(level0TempAlg, level0CommInfo));
-    HCCL_INFO("all gather mesh HD level0 run success");
+    HCCL_INFO("all gather mesh HD level0 run success.");
 
     //  第三步， AI server 间 recursive halving doubling all gather
     u64 hdSize = inputMemSize * level0RankSize;
@@ -142,6 +142,7 @@ HcclResult CollAllGatherMeshExecutor::KernelRun(const OpParam &param, ExecMem &e
     } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR) {
         level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
                 TemplateType::TEMPLATE_ALL_GATHER_NHR, dispatcher_);
+        level1TempAlg->CloseBarrier();
         HCCL_INFO("allgather mesh: using nhr algo inter-server.");
     } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR_V1) {
         level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
@@ -168,7 +169,7 @@ HcclResult CollAllGatherMeshExecutor::KernelRun(const OpParam &param, ExecMem &e
         PROF_STAGE_2, HCCL_EXEC_STEP_NOT_SET, param.stream));
 
     CHK_RET(RunTemplate(level1TempAlg, level1CommInfo));
-    HCCL_INFO("all gather mesh HD level1 run success");
+    HCCL_INFO("all gather mesh HD level1 run success.");
     return HCCL_SUCCESS;
 }
 HcclResult CollAllGatherMeshExecutor::Getlevel1CommRank(SubCommInfo& level1CommInfo)

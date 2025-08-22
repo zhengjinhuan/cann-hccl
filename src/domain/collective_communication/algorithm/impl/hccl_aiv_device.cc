@@ -12,10 +12,12 @@
 namespace hccl {
 void SetAivProfilingInfoBeginTime(AivProfilingInfo& aivProfilingInfo)
 {
+    (void) aivProfilingInfo;
     return;
 }
 
 void SetAivProfilingInfoBeginTime(uint64_t& oneTime){
+    (void) oneTime;
     return;
 }
 }

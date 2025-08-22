@@ -32,6 +32,7 @@ bool CollAlignedReduceScatterVDoubleRingFor91093Executor::IsEnableRdmaSdmaConcur
 
 bool CollAlignedReduceScatterVDoubleRingFor91093Executor::IsUnifiedMarch(const OpParam &param) const
 {
+    (void) param;
     return false;
 }
 
@@ -68,6 +69,7 @@ bool CollAlignedReduceScatterVDoubleRingFor91093Executor::IsHugeData(const u64 c
 
 bool CollAlignedReduceScatterVDoubleRingFor91093Executor::IsDataSplitForRdmaSdmaConcurrent(const u64 curSize)
 {
+    (void) curSize;
     return false;
 }
 

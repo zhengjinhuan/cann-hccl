@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include "hccl_common.h"
+#include "hccl/hccl_msg.h"
 #include "aicpu_operator_pub.h"
 #include "aicpu_hccl_sqcq.h"
 #include "aicpu_hccl_sqcqv1.h"
@@ -27,22 +28,17 @@ constexpr u64 HCCL_COPY_ALIGN = 16 * 1024;
 constexpr u64 HCCL_MIN_SLICE_ALIGN = 128;
 constexpr u32 AC_DEFAULT_ONE_SHOT_SIZE = 100 * 1024;  // 缺省小于100K使用oneshot算法
 constexpr s32 AC_ERROR_INVALID_PARAM = 0x011088;
-constexpr s32 KFC_ERROR_RES_INVALID = 0x011099;
-constexpr s32 KFC_ERROR_RTSQ_FULL = 0x011098;
 constexpr u32 AC_MAX_RANK_NUM = 32U;
 constexpr u32 AICPU_OP_NOTIFY_NUM = 2U;
 constexpr u32 AC_SQE_SIZE = 64U;
 constexpr u32 AC_MAX_PROF_LOOP = 30U;
 constexpr u32 AC_MAX_PROF_COMM_CNT = 1024U;
-constexpr u32 KFC_AIC_NUM = 32;  // 最多有32
 constexpr u32 AC_DEFAULT_WINDOW_DIM = 2;  // 小数据量时分2片做swap window使用，可以提前把下一次内容拷贝到window中
 constexpr u32 HCCL_COMM_DOMAIN_KEY_MAX_LEN = 128;
 constexpr u32 TILING_TURN_MAX = 32;
 constexpr u32 AC_DEFAULT_RANK_GROUP = 2;
 constexpr u32 HCCL_SMALL_COUNT_1_M = 1024 * 1024;
 constexpr u32 HCCL_SMALL_COUNT_256K = 256 * 1024; // 256KB: 256 * 1024
-constexpr u64 ALL_REDUCE_THRESHOLD = 1024 * 1024; // allreduce确定性计算，小于该值选择AL算法，否则选择RLA算法
-constexpr u64 ALL_REDUCE_THRESHOLD_UT = 1024; // allreduce确定性计算ut测试值
 constexpr uint8_t MC2_DEBUG_ONLY_CUBE = 1; // 只计算不通信
 constexpr uint8_t MC2_DEBUG_PRINT_MSG = 2;
 constexpr uint8_t MC2_DEBUG_PRINT_BUFF = 3;
@@ -54,30 +50,15 @@ constexpr uint8_t MC2_DEBUG_NOTIFY_WAIT_TIMEOUT = 252;
 constexpr uint8_t MC2_DEBUG_AICORE_WAIT_TIMEOUT = 253;
 constexpr uint8_t MC2_DEBUG_FINALIZE_TIMEOUT = 254;
 constexpr uint8_t MC2_DEBUG_SDMA_ERROR = 255;
-constexpr uint32_t AC_MSG_VALID_MASK = 0x5CDF123A;
-
-constexpr uint32_t AC_MSG_CNT = 64U;  // 可以创建64个消息
-constexpr int32_t MC2_API_NO_COMM_ALG = -1;
 constexpr uint64_t MC2_API_MSG_TIMEOUT = 20UL;
-constexpr uint32_t MC2_RES_CTX_MAX = 3;
-constexpr int8_t MC2_HCCL_MAX_HANDLE_ID = 63;
-constexpr uint32_t AC_MAX_RANK_NUM_V2 = 256;
-constexpr uint32_t MC2_API_XORCHECK_LEN = 15;
 constexpr uint32_t MC2_API_XORCHECK_PRINT_NUM = 10000;
-constexpr uint32_t MC2_API_TURNCNT_PRINT_NUM = 8;
-constexpr uint8_t MC2_MSG_VERSION_FOR_TILING_API = 1U;
-constexpr uint8_t MC2_MSG_VERSION_FOR_STATIC_GRAPH = 2U;
-constexpr u64 MC2_API_TurnCnt_VALID = 1'234'567'899'999'999'999;
-constexpr const uint32_t BYTE_PER_KB = 1024U;
-constexpr const uint32_t BYTE_PER_MB = BYTE_PER_KB * BYTE_PER_KB;
-constexpr uint32_t HCCL_MSG_EXT_CHECK_LEN = 8;
 const uint16_t TAIL_TASK = 1;
 const uint16_t HEAD_TASK = 0;
 constexpr int32_t MAX_COMM_CTX_NUM = 3;
 constexpr int32_t LOCAL = 0;
 constexpr int32_t REMOTE = 1;
 constexpr uint16_t TS_ERROR_RETRY_CONSTRAINT = 1000; // 重执行失败，约束是算子不一致或者inplace算子不支持
-constexpr uint16_t MAX_BATCH_WRITE_THREAD_NUM = 2;
+constexpr uint16_t MAX_BATCH_WRITE_THREAD_NUM = 1;
 
 using HcclHandle = int8_t;
 
@@ -92,34 +73,6 @@ enum AicpuCcOpExeMode {
 
 enum AicpuCcOpFinishMode {
     AICPUSUSPENDING_ERROR = 301U,
-};
-
-enum AicpuComType {
-    HCCL_CMD_INVALID = 0,
-    HCCL_CMD_BROADCAST = 1,
-    HCCL_CMD_ALLREDUCE,
-    HCCL_CMD_REDUCE,
-    HCCL_CMD_SEND,
-    HCCL_CMD_RECEIVE,
-    HCCL_CMD_ALLGATHER,
-    HCCL_CMD_REDUCE_SCATTER,
-    HCCL_CMD_ALLTOALLV,
-    HCCL_CMD_ALLTOALLVC,
-    HCCL_CMD_ALLTOALL,
-    HCCL_CMD_GATHER,
-    HCCL_CMD_SCATTER,
-    HCCL_CMD_BATCH_SEND_RECV,
-    HCCL_CMD_BATCH_PUT,
-    HCCL_CMD_BATCH_GET,
-    HCCL_CMD_ALLGATHER_V,
-    HCCL_CMD_REDUCE_SCATTER_V,
-    HCCL_CMD_BATCH_WRITE,
-    HCCL_CMD_ALL,
-    HCCL_CMD_FINALIZE = 100,
-    HCCL_CMD_INTER_GROUP_SYNC,
-    HCCL_CMD_INIT,
-    HCCL_CMD_BARRIER,
-    HCCL_CMD_MAX
 };
 
 enum CommAlgType {
@@ -178,12 +131,13 @@ enum AicpuTilingVer {
     TILING_DATA_VER_OLD_FOR_HOST = 0,
     TILING_DATA_VER_OLD_FOR_KERNEL,
     TILING_DATA_VER_OLD_FOR_KERNEL_V2,
-    TILING_DATA_VER_OLD_FOR_TILING_API = 100
+    TILING_DATA_VER_FOR_TILING_API = 100
 };
+
 // GE图模式，走RunCpuKernl时用此结构
 struct HcclAicpuOpParam {
     // TD后续改成AicpuCcExeParam
-    AicpuComType commType;
+    HcclCMDType commType;
     HcclReduceOp opType;
     u64 sendBuffer;
     u64 recvBuffer;
@@ -204,7 +158,7 @@ struct HcclAicpuOpParam {
 
 // 和AIC/AIV协同实现集合通信时HCCL传入此结构
 struct AicpuRpcServerModeLaunchOpAPI {
-    AicpuComType commType;  // 不同通信类型需要的资源可能不同，下面都是以最大需要数量定义
+    HcclCMDType commType;  // 不同通信类型需要的资源可能不同，下面都是以最大需要数量定义
     HcclReduceOp opType;
     u32 rankId;
     u32 rankNum;
@@ -293,7 +247,7 @@ struct KFCTaskV2 {
     u64 outputC;     // 输出C矩阵地址
     u64 commOut;     // 双输出时，通信输出地址
     u64 ctxNum;
-    u64 context[MC2_RES_CTX_MAX];     // HCCL通信context
+    u64 context[MAX_COMM_CTX_NUM];     // HCCL通信context
     u64 workSpace;   // 通信结果不直接输出时，放到workspace中
     u64 tilingData;  // 通信
 };
@@ -322,7 +276,7 @@ struct AicpuComContext {
     u32 rankId;   // self rank id
     u32 rankNum;  // total rank, include self
 
-    AicpuComType commType;    // AllReduce, scatter..
+    HcclCMDType commType;    // AllReduce, scatter..
     HcclReduceOp reducekind;  // ADD,MAX,MIN,EQUAL
 
     AicpuCCExecOp commOpType;  // twoshot.onshot...
@@ -398,148 +352,8 @@ struct AicpuComContext {
     int64_t chipId;
 };
 
-struct Mc2InitTilingInner {        // 这个必须放到mc2tiling的最前面
-    uint32_t version;           // tiling结构体版本号,外部不可配置, 100开始
-    uint32_t mc2HcommCnt;       // 通信的次数
-    uint32_t offset[8];         // 每个通信的偏移
-    uint8_t debugMode;          // 调测模式, 0表示关闭,1表示开启,外部可配置
-    uint8_t preparePosition;    // prepare消息发送的位置，0表示device，1表示host,外部可配置
-    uint16_t queueNum;
-    uint16_t commBlockNum;
-};
-
-struct Mc2CcTilingInner {
-    uint8_t skipLocalRankCopy;    // 跳过本卡拷贝，在通信结果只需要给MC2内部计算使用或者本卡拷贝由aicore完成时,
-    uint8_t skipBufferWindowCopy; // 跳过hbm到window间搬运 0不跳过，1跳过snd-window, 2跳过window-rcv
-    uint8_t stepSize;             // 通信步长，粗粒度融合时填0,
-    uint8_t version;              // 版本号
-    char reserved[12];            // 保留字段
-    char groupName[128];          // groupName
-    char algConfig[128];          // 算法配置
-    int32_t opType;               // tiling结构体版本号
-    int32_t reduceType;           // reduce类型
-};
-
-struct HcclMsgV1 {
-    AicpuComType commType;      // 通信原语类型，AllReduce/AllGather.../Finalize/InterHcclGroupSync
-    HcclReduceOp opType;        // reduce操作类型，sum/prod/max/min
-    uint64_t sendBuffer;        // 源数据buffer地址。
-    uint64_t recvBuffer;        // 目的数据buffer地址
-    uint64_t dataCnt;           // 参与操作的数据个数
-    uint64_t strideCount;       // 完整的数据结果一般是连续的，切分多轮后会导致需要加上stride，例如AllGather的stride是每个卡上的完整数据量
-    uint64_t ccOpTilingData;    // 消息的tiling信息
-    uint32_t valid;             // 检查消息有效性
-    HcclDataType hcclDataType;  // 参与操作的数据类型
-    uint8_t repeatCnt;          // 本消息需要重复的次数，默认是1
-    HcclHandle selfHandleID;    // 通信消息对应的handleId值
-    uint8_t seqNum;             // 消息序号
-    uint8_t version;            // 消息的版本信息，version=1使用hcclMsgV1
-    uint32_t xorCheck;          // xor checksum
-    void PrintMsg(const std::string &desc, bool isEventLog = false) {
-        const s32 modelId = (isEventLog ? (HCCL | RUN_LOG_MASK) : HCCL);
-        LOG_FUNC(modelId, HCCL_LOG_INFO,
-                 "[%s:%d] [%u]%s: Msg[commType %u, opType %u, sendBuffer %p, recvBuffer %p, dataCnt %lu, "
-                 "strideCount %lu, ccOpTilingData %#llx, valid %u, hcclDataType %u, repeatCnt %u, selfHandleID %d, "
-                 "seqNum %u, version %u, xorCheck %u]", __FILE__, __LINE__, syscall(SYS_gettid), desc.c_str(),
-                 static_cast<uint32_t>(commType), static_cast<uint32_t>(opType), sendBuffer, recvBuffer, dataCnt,
-                 strideCount, ccOpTilingData, valid, static_cast<uint32_t>(hcclDataType), repeatCnt,
-                 static_cast<int32_t>(selfHandleID), seqNum, version, xorCheck);
-        if (ccOpTilingData != 0UL && version == MC2_MSG_VERSION_FOR_TILING_API) {
-            Mc2CcTilingInner *tilingData = reinterpret_cast<Mc2CcTilingInner *>(ccOpTilingData);
-            LOG_FUNC(modelId, HCCL_LOG_INFO,
-                     "[%s:%d] [%u]%s: Mc2CcTilingInner[skipLocalRankCopy %u, skipBufferWindowCopy %u, stepSize %u, "
-                     "version %u, groupName %s, algConfig %s, opType %d, reduceType %d]", __FILE__, __LINE__,
-                     syscall(SYS_gettid), desc.c_str(), tilingData->skipLocalRankCopy, tilingData->skipBufferWindowCopy,
-                     tilingData->stepSize, tilingData->version, std::string(tilingData->groupName).c_str(),
-                     std::string(tilingData->algConfig).c_str(), tilingData->opType, tilingData->reduceType);
-        }
-    }
-
-    std::string MsgToStr() {
-        std::stringstream ss;
-        ss << std::to_string(static_cast<u32>(commType)) << ",";
-        ss << std::to_string(static_cast<u32>(opType)) << ",";
-        ss << "0x" << std::hex << sendBuffer << ",";
-        ss << "0x" << std::hex << recvBuffer << ",";
-        ss << std::to_string(dataCnt) << ",";
-        ss << std::to_string(strideCount) << ",";
-        ss << "0x" << std::hex << ccOpTilingData << ",";
-        ss << "0x" << std::hex << valid << ",";
-        ss << std::to_string(static_cast<u32>(hcclDataType)) << ",";
-        ss << std::to_string(repeatCnt) << ",";
-        ss << std::to_string(static_cast<s32>(selfHandleID)) << ",";
-        ss << std::to_string(static_cast<u32>(seqNum)) << ",";
-        ss << std::to_string(static_cast<u32>(version)) << ",";
-        ss << "0x" << std::hex << xorCheck << ".";
-        return ss.str();
-    }
-};
-
-struct HcclMsg {
-    AicpuComType commType;          // 通信原语类型，AllReduce/AllGather.../Finalize/InterHcclGroupSync
-    HcclReduceOp opType;            // reduce操作类型，sum/prod/max/min
-    uint64_t sendBuffer;            // 源数据buffer地址。
-    uint64_t recvBuffer;            // 目的数据buffer地址
-    uint64_t dataCnt;               // 参与操作的数据个数
-    uint64_t strideCount;           // 完整的数据结果一般是连续的，切分多轮后会导致需要加上stride，例如AllGather的stride是每个卡上的完整数据量
-    HcclDataType hcclDataType;      // 参与操作的数据类型
-    uint32_t p2pSrcDestRankId;      // 点对点通信send/recv对端的rankId，send中的destRank, recv中的srcRank
-
-    uint32_t valid;                 // 检查消息有效性
-    uint8_t repeatCnt;              // 本消息需要重复的次数，默认是1
-    uint8_t everyTurnRsp;           // 每轮都需要等待执行结束发送响应，再执行下一轮
-    uint8_t everyTurnWait;          // 每轮都需要等待work消息再执行
-    HcclHandle commDepGroupID;      // 本消息执行需要等待的通信域组id，默认是-1，表示不需要等待，用于设置notify监听的通信域组id
-    HcclHandle commDepHandleID;     // 本消息执行需要等待的通信域轮次，默认是-1，表示不需要等待，用于设置notify监听的地址
-    HcclHandle selfHandleID;        // 通信消息对应的handleId值
-    uint8_t seqNum;                 // 消息序号
-    uint8_t version;                // 消息的版本信息，version=0使用hcclMsg
-    uint32_t xorCheck;              // xor checksum
-    void PrintMsg(const std::string &desc, bool isEventLog = false) {
-        if (version >= MC2_MSG_VERSION_FOR_TILING_API) {
-            // 当前存在两个结构体，通过version来区分具体是哪一种
-            reinterpret_cast<HcclMsgV1 *>(this)->PrintMsg(desc, isEventLog);
-        } else {
-            LOG_FUNC((isEventLog ? (HCCL | RUN_LOG_MASK) : HCCL), HCCL_LOG_INFO,
-                     "[%s:%d] [%u]%s: Msg[commType %u, opType %u, sendBuffer %p, recvBuffer %p, dataCnt %lu, "
-                     "strideCount %lu, hcclDataType %u, p2pSrcDestRankId %u, valid %u, repeatCnt %u, everyTurnRsp %u, "
-                     "everyTurnWait %u, commDepGroupID %d, commDepHandleID %d, selfHandleID %d, seqNum %u, version %u, "
-                     "xorCheck %u]", __FILE__, __LINE__, syscall(SYS_gettid), desc.c_str(),
-                     static_cast<uint32_t>(commType), static_cast<uint32_t>(opType), sendBuffer, recvBuffer, dataCnt,
-                     strideCount, static_cast<uint32_t>(hcclDataType), p2pSrcDestRankId, valid, repeatCnt, everyTurnRsp,
-                     everyTurnWait, commDepGroupID, commDepHandleID, selfHandleID, seqNum, version, xorCheck);
-        }
-    }
-    std::string MsgToStr()
-    {
-        if (version >= MC2_MSG_VERSION_FOR_TILING_API) {
-            return reinterpret_cast<HcclMsgV1 *>(this)->MsgToStr();
-        }
-        std::stringstream ss;
-        ss << std::to_string(static_cast<u32>(commType)) << ",";
-        ss << std::to_string(static_cast<u32>(opType)) << ",";
-        ss << "0x" << std::hex << sendBuffer << ",";
-        ss << "0x" << std::hex << recvBuffer << ",";
-        ss << std::to_string(dataCnt) << ",";
-        ss << std::to_string(strideCount) << ",";
-        ss << std::to_string(static_cast<u32>(hcclDataType)) << ",";
-        ss << std::to_string(p2pSrcDestRankId) << ",";
-        ss << "0x" << std::hex << valid << ",";
-        ss << std::to_string(static_cast<u32>(repeatCnt)) << ",";
-        ss << std::to_string(static_cast<u32>(everyTurnRsp)) << ",";
-        ss << std::to_string(static_cast<u32>(everyTurnWait)) << ",";
-        ss << std::to_string(static_cast<s32>(commDepGroupID)) << ",";
-        ss << std::to_string(static_cast<s32>(commDepHandleID)) << ",";
-        ss << std::to_string(static_cast<s32>(selfHandleID)) << ",";
-        ss << std::to_string(static_cast<u32>(seqNum)) << ",";
-        ss << std::to_string(static_cast<u32>(version)) << ",";
-        ss << "0x" << std::hex << xorCheck << ",";
-        return ss.str();
-    }
-};
-
 struct CommonHcclMsg {
-    AicpuComType commType;          // 通信原语类型，AllReduce/AllGather.../Finalize/InterHcclGroupSync
+    HcclCMDType commType;          // 通信原语类型，AllReduce/AllGather.../Finalize/InterHcclGroupSync
     HcclReduceOp opType;            // reduce操作类型，sum/prod/max/min
     uint64_t sendBuffer;            // 源数据buffer地址。
     uint64_t recvBuffer;            // 目的数据buffer地址
@@ -555,7 +369,7 @@ struct CommonHcclMsg {
     HcclHandle commDepHandleID;     // 本消息执行需要等待的通信域轮次，默认是-1，表示不需要等待，用于设置notify监听的地址
     HcclHandle selfHandleID;        // 通信消息对应的handleId值
     uint8_t seqNum;                 // 消息序号
-    uint8_t version;                // 消息的版本信息，version=0使用hcclMsg
+    HcclApi::HcclTilingVersion version;                // 消息的版本信息，version=0使用hcclMsg
     uint32_t xorCheck;              // xor checksum
     uint64_t ccOpTilingData;        // 消息的tiling信息
     void PrintMsg(const std::string &desc) {
@@ -576,81 +390,18 @@ struct WqeSendSharedContect {
     volatile bool taskFinishFlag = false;
     volatile u32 curThreadIdsOnCpu[AICPU_CNT];
     volatile u32 sendWqeNum[MAX_BATCH_WRITE_THREAD_NUM];
+    std::atomic<u64> workTaskId{UINT64_MAX};
 };
 
 struct DataBlock {
 	uint32_t data[16];
 };
 
-struct HcclMsgExt {
-    uint64_t sendCounts[AC_MAX_RANK_NUM_V2];  // sendCounts[i]表示本rank发给rank i的数据量。以sendType为基本单位。
-    uint64_t sendOffset[AC_MAX_RANK_NUM_V2];  // sendOffset[i]表示本rank发给rank i的数据相对起始位置的偏移量
-    uint64_t recvCounts[AC_MAX_RANK_NUM_V2];  // recvCounts[i]表示本rank从rank i收到的数据量为n
-    uint64_t recvOffset[AC_MAX_RANK_NUM_V2];  // recvOffset[i]表示本rank从rank i收到的数据相对起始位置的偏移量
-    uint64_t reserved[6];
-    uint64_t valid;
-    uint64_t xorCheck;
-    std::string MsgToStr(u32 rankSize)
-    {
-        std::stringstream ss;
-        ss << "sendCounts:";
-        for (uint32_t i = 0; i < rankSize; ++i) {
-            ss << sendCounts[i] << ",";
-        }
-        ss << " sendOffset:";
-        for (uint32_t i = 0; i < rankSize; ++i) {
-            ss << sendOffset[i] << ",";
-        }
-        ss << " recvCounts:";
-        for (uint32_t i = 0; i < rankSize; ++i) {
-            ss << recvCounts[i] << ",";
-        }
-        ss << " recvOffset:";
-        for (uint32_t i = 0; i < rankSize; ++i) {
-            ss << recvOffset[i] << ",";
-        }
-        return ss.str();
-    }
-};
-
-struct TurnCnt {
-    uint64_t valid; //客户端写一个魔鬼数字，服务端不做修改
-    uint64_t cnt;
-    uint64_t reserved[6];
-};
-
-struct ControlHcclMsg {
-    uint8_t restart;
-    uint8_t restarting;
-    uint8_t restartCnt;
-    uint8_t reserved[61];
-};
-
-struct HcclMsgArea {
-    HcclMsg sendMsgList[AC_MSG_CNT];  // 发送消息队列
-    HcclMsg recvMsgList[AC_MSG_CNT];  // 接收消息队列，为了避免服务端和客户端同时写
-    uint8_t reserved0[8 * BYTE_PER_KB];    // for abi compatibility
-    TurnCnt commitTurnCnt[AC_MSG_CNT];
-    TurnCnt finishedTurnCnt[AC_MSG_CNT];
-    uint8_t reserved1[BYTE_PER_MB];
-    HcclMsgExt paramExtMsgList[AC_MSG_CNT];
-    ControlHcclMsg controlMsg;
-};
-
-constexpr uint32_t MAX_QUE_NUM = 48U;
 constexpr uint32_t MAX_AICPU_BLOCK_DIM = 6U;
-constexpr uint32_t PADDING_SIZE = 0xF7000;
-struct HcclMsgAreaForMultiQue {
-    HcclMsg sendMsgList[MAX_QUE_NUM][AC_MSG_CNT];
-    TurnCnt commitTurnCnt[MAX_QUE_NUM][AC_MSG_CNT];
-    TurnCnt finishedTurnCnt[MAX_QUE_NUM][AC_MSG_CNT];
-    uint8_t pad[PADDING_SIZE];
-    ControlHcclMsg controlMsg;
-};
 
 // HCCL 代码直调时直接传此结构：
 struct AivAicpuOpParam {
-    AicpuComType commType;  // 32b
+    HcclCMDType commType;  // 32b
     HcclReduceOp opType;    // 32b
     u64 sendBuffer;
     u64 recvBuffer;

@@ -395,48 +395,22 @@ HcclResult CollRunAlltoAllVStaged::KernelRun(const OpParam &param, ExecMem &exec
     CHK_RET(CheckCommSize(COMM_MESH_L0, COMM_INDEX_0 + 1));
     SubCommInfo level0CommInfo = GetSubCommInfo(COMM_MESH_L0, COMM_INDEX_0);
 
-    if (alltoallMeshReadOnly) {
-        HCCL_INFO("[AlltoAllOperator][RunAlltoAllVStaged] staged 1 read only algo");
-        if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB) {
-            CHK_RET(ActiveSlaveStreams(param.stream));
-        }
-        std::unique_ptr<AlgTemplateBase> alltoallReadOnly = AlgTemplateRegistry::Instance().GetAlgTemplate(
-            TemplateType::TEMPLATE_ALL_2_ALL_V_MESH_READ_ONLY, dispatcher_);
-        CHK_SMART_PTR_NULL(alltoallReadOnly);
-        // FFTS 与 STARS 场景 合并逻辑
-        if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
-            CHK_RET(alltoallReadOnly->Prepare(algResResp_->paramInputMem, (topoAttr_.isSingleMeshAggregation ?
-                algResResp_->paramOutputMem : execMem.scratchMem), execMem.inputMem, execMem.outputMem,
-                sendAddrInfosIntra, recvAddrInfosIntra, workflowMode_,
-                const_cast<Stream&>(param.stream), algResResp_->slaveStreams, algResResp_->notifiesMain,
-                algResResp_->notifiesAux, topoAttr_.userRank, topoAttr_.meshAggregationRankSize,
-                level0CommInfo.links, allMeshAggregationSendRecvInfo_));
-        } else {
-            CHK_RET(alltoallReadOnly->Prepare(algResResp_->paramInputMem, (topoAttr_.isSingleMeshAggregation ?
-                algResResp_->paramOutputMem : execMem.scratchMem), algResResp_->paramInputMem,
-                algResResp_->paramOutputMem, sendAddrInfosIntra, recvAddrInfosIntra, workflowMode_,
-                const_cast<Stream&>(param.stream), algResResp_->slaveStreams, algResResp_->notifiesMain,
-                algResResp_->notifiesAux, topoAttr_.userRank, topoAttr_.meshAggregationRankSize,
-                level0CommInfo.links, allMeshAggregationSendRecvInfo_));
-        }
-        CHK_RET(alltoallReadOnly->RunAsync());
+    std::unique_ptr<AlgTemplateBase> alltoallLevel0 = nullptr;
+    CHK_RET(PrepareAlltoAllVStaged1(algResResp_->paramInputMem, algResResp_->paramOutputMem, execMem.scratchMem,
+        sendAddrInfosIntra, recvAddrInfosIntra, const_cast<Stream&>(param.stream), tag_, alltoallLevel0, execMem));
+    if ((algResResp_->slaveStreams.size() != 0) &&
+        (!GetExternalInputHcclEnableFfts()) && isAlltoAllZCopyMode_) {
+        HCCL_INFO("[AlltoAllOperator][RunAlltoAllVStaged] staged 0 use parallel multi-thread delivery of tasks");
+        CHK_RET(RunTemplateWithVirtualLink(alltoallLevel0, level0CommInfo));
+        // 多流场景下，并行多线程下发task处理
+        CHK_RET(ParallelTaskLoaderProcess(tag_, const_cast<Stream&>(param.stream), level0CommInfo,
+            algResResp_->slaveStreams));
     } else {
-        std::unique_ptr<AlgTemplateBase> alltoallLevel0 = nullptr;
-        CHK_RET(PrepareAlltoAllVStaged1(algResResp_->paramInputMem, algResResp_->paramOutputMem, execMem.scratchMem,
-            sendAddrInfosIntra, recvAddrInfosIntra, const_cast<Stream&>(param.stream), tag_, alltoallLevel0, execMem));
-        if ((algResResp_->slaveStreams.size() != 0) &&
-            (!GetExternalInputHcclEnableFfts()) && isAlltoAllZCopyMode_) {
-            HCCL_INFO("[AlltoAllOperator][RunAlltoAllVStaged] staged 0 use parallel multi-thread delivery of tasks");
-            CHK_RET(RunTemplateWithVirtualLink(alltoallLevel0, level0CommInfo));
-            // 多流场景下，并行多线程下发task处理
-            CHK_RET(ParallelTaskLoaderProcess(tag_, const_cast<Stream&>(param.stream), level0CommInfo,
-                algResResp_->slaveStreams));
-        } else {
-            CHK_RET(RunAlltoAllVTemplateStaged(alltoallLevel0, level0CommInfo));
-        }
-
-        HCCL_INFO("[hcclImpl][RunAlltoAllVStaged] stage0 run success!");
+        CHK_RET(RunAlltoAllVTemplateStaged(alltoallLevel0, level0CommInfo));
     }
+
+    HCCL_INFO("[hcclImpl][RunAlltoAllVStaged] stage0 run success!");
+        
     std::map<u32, std::list<OneSendRecvAddrInfo>> sendAddrInfosInter;
     std::map<u32, std::list<OneSendRecvAddrInfo>> recvAddrInfosInter;
     CalcInterMeshAggregationAlltoAllMemInfo(userRankInfo, allMeshAggregationSendRecvInfo_,sendAddrInfosInter,

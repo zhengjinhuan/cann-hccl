@@ -70,10 +70,17 @@ HcclResult CollAllReduceMeshAivExecutor::CalBlockDim(u32& blockDim, u32 rankSize
     }
 
     u32 bestBlockDim = blockDim;
-    if (isOpBase) {
+    if (isOpBase || topoAttr_.deviceType == DevType::DEV_TYPE_910B) {
         CHK_PRT_RET(blockDim_ < blockDim,
             HCCL_ERROR("[CollAllReduceMeshAivExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
             blockDim_, blockDim), HCCL_E_PARA);
+    } else if (!isOpBase && topoAttr_.deviceType == DevType::DEV_TYPE_910_93) {
+        CHK_PRT_RET(blockDim_ < rankSize,
+            HCCL_ERROR("[CollAllReduceMeshAivExecutor][CalBlockDim]aivCore[%u] is invalid, at lest need [%u].",
+            blockDim_, rankSize), HCCL_E_PARA);
+        if (blockDim_ < blockDim) {
+            blockDim = blockDim_ / rankSize * rankSize;
+        }
     }
 
     HCCL_INFO("[CollAllReduceMeshAivExecutor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u]",
@@ -194,7 +201,7 @@ HcclResult CollAllReduceMeshAivExecutor::KernelRun(const OpParam &param, ExecMem
             buffersOut[i] = execMem.outputMem.ptr();
         }
     }
-
+ 
     bool isOpbase = (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
     AivOpArgs opArgs {
         HcclCMDType::HCCL_CMD_ALLREDUCE, execMem.inputPtr, execMem.outputPtr, execMem.count,
@@ -214,8 +221,13 @@ HcclResult CollAllReduceMeshAivExecutor::KernelRun(const OpParam &param, ExecMem
     if (aivClearEnable_) {
         ClearAivSyncBuf(buffersOut, param.stream.ptr(), topoArgs);
     }
-
+ 
     HcclResult ret = ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo);
+
+    //设置ExecuteKernelLaunch入参缓存，第二次调用的时候会调用到缓存上去
+    ExtraArgs extraArgs;
+    CHK_RET(SetOpCache(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo, false));
+
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollAllReduceMeshAivExecutor][KernelRun]allreduce aiv failed, return[%d]", ret), ret);
 

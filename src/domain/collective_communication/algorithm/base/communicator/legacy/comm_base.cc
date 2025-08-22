@@ -1127,7 +1127,7 @@ HcclResult CommBase::GetIntraRankIPInfo(std::map<u32, HcclSocketRole> &rankRole,
             useSuperPodMode_ ? (DeviceIdType::DEVICE_ID_TYPE_SDID) : (DeviceIdType::DEVICE_ID_TYPE_PHY_ID);
         // rank个数小于等于1时，没有初始化ra资源，无法调用device侧hccp接口
         if (userRankSize > 1) {
-            if(IsSupportMC2(tag_)) {
+            if(IsSupportMC2(tag_) >= MC2_PLANE_MODE_COMBINE) {
                 ipAddress = paraVector_[dstRank].nicIp.front();
                 CHK_PRT_RET(ipAddress.IsInvalid(),
                     HCCL_ERROR("[Get][IntraRankIPInfo] ipAddress is invalid when NIC, check the ip configuration for "
@@ -1278,15 +1278,17 @@ HcclResult CommBase::CheckExchangeInfo(const std::shared_ptr<Transport> &link, c
     return HCCL_SUCCESS;
 }
 
-bool CommBase::IsSupportMC2(const std::string &tag)
+u32 CommBase::IsSupportMC2(const std::string &tag)
 {
-    //配置HCCL_INTRA_PICE_ENABLE/HCCL_INTRA_ROCE_ENABLE环境变量进入分层方案
     const std::string &suffix = HCCL_MC2_MULTISERVER_SUFFIX;
-    bool isMC2MultiServer = false;
+    u32 mc2MultiServerType = MC2_PLANE_MODE_HOST; // 非直驱场景
     if (tag.size() > suffix.size() &&
         tag.compare(tag.size() - suffix.size(), suffix.size(), suffix) == 0) {
-            isMC2MultiServer = true;
+            mc2MultiServerType = MC2_PLANE_MODE_COMBINE; // 非分层建链场景
+        if(tag.find("_HIE") != std::string::npos) {
+            mc2MultiServerType = MC2_PLANE_MODE_HIERARCHY; // 分层建链场景
         }
-    return isMC2MultiServer;
+    }
+    return mc2MultiServerType;
 }
 } // namespace hccl

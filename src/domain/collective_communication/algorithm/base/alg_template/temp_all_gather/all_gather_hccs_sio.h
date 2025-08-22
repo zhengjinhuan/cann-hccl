@@ -8,12 +8,12 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
  
-#ifndef ALL_GATHER_SIO_HCCS_H
-#define ALL_GATHER_SIO_HCCS_H
+#ifndef ALL_GATHER_HCCS_SIO_H
+#define ALL_GATHER_HCCS_SIO_H
  
-#include "all_gather_sio_hccs_pub.h"
+#include "all_gather_hccs_sio_pub.h"
  
 namespace hccl {
 }  // namespace hccl
  
-#endif /* * ALL_GATHER_SIO_HCCS_H */
+#endif /* * ALL_GATHER_HCCS_SIO_H */

@@ -44,7 +44,7 @@ bool ZeroCopyAclGraph::SetAclGraphZeroCopyMode(
     bool isCapture = false;
 
     if (deviceType != DevType::DEV_TYPE_910_93) {
-        HCCL_INFO("[ZeroCopyAclGraph][SetAclGraphZeroCopyMode] Hccl doen't support graph zero copy mode. current "
+        HCCL_INFO("[ZeroCopyAclGraph][SetAclGraphZeroCopyMode] Hccl doesn't support graph zero copy mode. current "
                   "device is %d not DEV_TYPE_910_93",
             deviceType);
         return false;
@@ -92,7 +92,7 @@ bool ZeroCopyAclGraph::AlgoCheck(OpParam &opParam, std::unique_ptr<CollAlgOperat
     }
     HcclResult res = algo->SelectAlg(opParam.tag, opParam, algName, newTag);
     if (res != HCCL_SUCCESS) {
-        HCCL_INFO("[ZeroCopyAclGraph][AlgoCheck] Select algo failed. result =%x", res);
+        HCCL_INFO("[ZeroCopyAclGraph][AlgoCheck] could not select algo. result =%x", res);
         return false;
     }
 
@@ -104,9 +104,9 @@ bool ZeroCopyAclGraph::AlgoCheck(OpParam &opParam, std::unique_ptr<CollAlgOperat
             HCCL_INFO("[ZeroCopyAclGraph][AlgoCheck] scratch support.");
             return true;
         }
-        HCCL_INFO("[ZeroCopyAclGraph][AlgoCheck] scratch support failed.");
+        HCCL_INFO("[ZeroCopyAclGraph][AlgoCheck] could not scratch support.");
     } else {
-        HCCL_INFO("[ZeroCopyAclGraph][AlgoCheck] op %d calcResRequest failed.", opParam.opType);
+        HCCL_INFO("[ZeroCopyAclGraph][AlgoCheck] op %d could not calcResRequest.", opParam.opType);
     }
     return false;
 }
@@ -119,13 +119,13 @@ bool ZeroCopyAclGraph::IsAlgoSupportAclGraphZeroCopyMode(
         SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB);
         std::unique_ptr<CollAlgOperator> algo = impl->GetAlgOperator(opType);
         if (algo == nullptr) {
-            HCCL_INFO("[ZeroCopyAclGraph][IsAlgoSupportAclGraphZeroCopyMode] GetAlgo failed.");
+            HCCL_INFO("[ZeroCopyAclGraph][IsAlgoSupportAclGraphZeroCopyMode] could not getAlgo.");
             return false;
         }
         if (AlgoCheck(opParam, algo, bufferSize)) {
             return true;
         }
-        HCCL_INFO("[ZeroCopyAclGraph][IsAlgoSupportAclGraphZeroCopyMode] algo check failed.");
+        HCCL_INFO("[ZeroCopyAclGraph][IsAlgoSupportAclGraphZeroCopyMode] could not check algo.");
         SetWorkflowMode(oldMode);
     }
 

@@ -79,6 +79,7 @@ if(BUILD_OPEN_PROJECT)
         ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/slog/toolchain/
         ${ASCEND_CANN_PACKAGE_PATH}/include/experiment/mmpa
         ${ASCEND_CANN_PACKAGE_PATH}/include/ascendc/highlevel_api/
+        ${ASCEND_CANN_PACKAGE_PATH}/include/ascendc/highlevel_api/impl
         ${THIRD_PARTY_NLOHMANN_PATH}
         ${HCCL_BASE_DIR}/common/debug/profiling/inc
         ${HCCL_BASE_DIR}/common/debug/profiling/inc/host
@@ -247,7 +248,7 @@ if(NOT BUILD_OPEN_PROJECT OR (BUILD_OPEN_PROJECT AND KERNEL_MODE))
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_gather/all_gather_ahc.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_gather/all_gather_ahc_broke.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_gather/all_gather_hd_stage.cc
-        ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_gather/all_gather_sio_hccs.cc
+        ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_gather/all_gather_hccs_sio.cc
 
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_reduce/all_reduce_recursive_hd.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_all_reduce/all_reduce_ring.cc
@@ -278,11 +279,9 @@ if(NOT BUILD_OPEN_PROJECT OR (BUILD_OPEN_PROJECT AND KERNEL_MODE))
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_alltoallv/alltoallv_staged_pairwise.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_alltoallv/alltoallv_staged_mesh.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_alltoallv/alltoallv_staged_calculator.cc
-        ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_alltoallv/alltoallv_mesh_read_only.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_alltoallv/alltoallv_for_310p.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_alltoallv/alltoallv_direct_fullmesh.cc
 
-        ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_broadcast/bcast_halvingdoubling.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_broadcast/bcast_recursive_halvingdoubling.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_broadcast/broadcast_ring.cc
         ${HCCL_BASE_DIR}/algorithm/base/alg_template/temp_broadcast/broadcast_star.cc
@@ -376,7 +375,7 @@ if(NOT BUILD_OPEN_PROJECT OR (BUILD_OPEN_PROJECT AND KERNEL_MODE))
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather/coll_all_gather_small_count_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather/coll_all_gather_semi_ring_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather/coll_all_gather_mix_executor.cc
-        ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather/coll_all_gather_sio_hccs_executor.cc
+        ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather/coll_all_gather_hccs_sio_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather/coll_all_gather_ring_zerocopy_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_all_gather/coll_all_gather_ring_zerocopy_exchange_executor.cc
 
@@ -415,6 +414,7 @@ if(NOT BUILD_OPEN_PROJECT OR (BUILD_OPEN_PROJECT AND KERNEL_MODE))
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_reduce_scatter/coll_reduce_scatter_double_ring_concurrent_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_reduce_scatter/coll_reduce_scatter_semi_ring_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_reduce_scatter/coll_reduce_scatter_mix_executor.cc
+        ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_reduce_scatter/coll_reduce_scatter_hccs_sio_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_reduce_scatter/coll_reduce_scatter_ring_zerocopy_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_reduce_scatter/coll_reduce_scatter_ring_zerocopy_exchange_executor.cc
         ${HCCL_BASE_DIR}/algorithm/impl/coll_executor/coll_reduce_scatter/coll_reduce_scatter_order_preserved_executor.cc
@@ -584,6 +584,8 @@ if(NOT BUILD_OPEN_PROJECT)
         ${TOP_DIR}/open_source/json/include
         ${TOP_DIR}/inc/aicpu/
         ${TOP_DIR}/ace/comop/hccl/whole/orion
+        ${TOP_DIR}/atc/opcompiler/ascendc_compiler/api
+        ${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/impl
         ${HCCL_BASE_DIR}/platform/
         ${HCCL_BASE_DIR}/platform/inc/
         ${HCCL_BASE_DIR}/platform/inc/adapter

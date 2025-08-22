@@ -69,14 +69,11 @@ HcclResult CollAlltoAllMeshAivFor91093Executor::CalBlockDim(u32& blockDim, u32 r
     blockDim = (rankSize < MAX_BLOCK_DIM ? rankSize + rankSize % BLOCK_DIM_FACTOR_TWO : MAX_BLOCK_DIM);
     u32 bestBlockDim = blockDim;
 
-    bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    if (isOpbase) {
-        CHK_PRT_RET(blockDim_ < BLOCK_DIM_FACTOR_TWO,
-            HCCL_ERROR("[CollAlltoAllMeshAivFor91093Executor][CalBlockDim]aivCore[%u] is invalid, at lest need 2.",
-            blockDim_), HCCL_E_PARA);
-        if (blockDim_ < blockDim) {
-            blockDim = blockDim_ / BLOCK_DIM_FACTOR_TWO * BLOCK_DIM_FACTOR_TWO;
-        }
+    CHK_PRT_RET(blockDim_ < BLOCK_DIM_FACTOR_TWO,
+        HCCL_ERROR("[CollAlltoAllMeshAivFor91093Executor][CalBlockDim]aivCore[%u] is invalid, at lest need 2.",
+        blockDim_), HCCL_E_PARA);
+    if (blockDim_ < blockDim) {
+        blockDim = blockDim_ / BLOCK_DIM_FACTOR_TWO * BLOCK_DIM_FACTOR_TWO;
     }
 
     HCCL_INFO("[CollAlltoAllMeshAivFor91093Executor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u]",
@@ -148,11 +145,12 @@ HcclResult CollAlltoAllMeshAivFor91093Executor::KernelRun(const OpParam &param, 
     AivAlgArgs algArgs {};
     AivProfilingInfo aivProfilingInfo;
     aivProfilingInfo.counter = opCounter_;
+    AivOpArgs opArgs {
+        HcclCMDType::HCCL_CMD_ALLTOALL, execMem.inputPtr, execMem.outputPtr, param.All2AllDataDes.sendCount,
+        param.All2AllDataDes.sendType, HCCL_REDUCE_RESERVED, 0, isOpbase
+    };
+
     if (param.opType == HcclCMDType::HCCL_CMD_ALLTOALL) {
-        AivOpArgs opArgs {
-            HcclCMDType::HCCL_CMD_ALLTOALL, execMem.inputPtr, execMem.outputPtr, param.All2AllDataDes.sendCount,
-            param.All2AllDataDes.sendType, HCCL_REDUCE_RESERVED, 0, isOpbase
-        };
         ret = ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo);       
     } else {
         ExtraArgsV2 extraArgs;
@@ -178,15 +176,17 @@ HcclResult CollAlltoAllMeshAivFor91093Executor::KernelRun(const OpParam &param, 
                 extraArgs.recvDispls[i] = *(static_cast<const u64 *>(param.All2AllDataDes.rdispls) + i);
             }
         }
-
-        AivOpArgs opArgs {
-            HcclCMDType::HCCL_CMD_ALLTOALLV, execMem.inputPtr, execMem.outputPtr, 0,
-            param.All2AllDataDes.sendType, HCCL_REDUCE_RESERVED, 0, isOpbase
-        };
+        opArgs.cmdType = HcclCMDType::HCCL_CMD_ALLTOALLV;
+        opArgs.dataType = param.All2AllDataDes.sendType;
         ret = ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo);
     }
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollAlltoAllMeshAivFor91093Executor][KernelRun]alltoall aiv failed, return[%d]", ret), ret);
+
+    if (param.opType == HcclCMDType::HCCL_CMD_ALLTOALL) {
+        ExtraArgs extraArgs;
+        CHK_RET(SetOpCache(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo, true));
+    }
 
     HCCL_INFO("[CollAlltoAllMeshAivFor91093Executor][KernelRun]alltoall aiv run success.");
     return HCCL_SUCCESS;

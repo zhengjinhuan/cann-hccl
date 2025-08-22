@@ -29,7 +29,8 @@ u32 AicpuShareDataManager::GetOpRingBufferIdx()
     return aicpuCustomParam_->taskExceptionParam.opRingBufferIdx;
 }
 
-HcclResult AicpuShareDataManager::RecordOpInfo(const std::string &newTag, OpParam &opParam, u32 userRank)
+HcclResult AicpuShareDataManager::RecordOpInfo(const std::string &newTag, OpParam &opParam, u32 opExecIndex,
+    u32 userRank, bool isCustom)
 {
     CHK_PRT_RET(aicpuCustomParam_ == nullptr, HCCL_ERROR("%s fail, aicpuCustomParam is nullptr", __func__), HCCL_E_PTR);
     auto &aicpuOpInfo = aicpuCustomParam_->taskExceptionParam.opInfo;
@@ -38,6 +39,7 @@ HcclResult AicpuShareDataManager::RecordOpInfo(const std::string &newTag, OpPara
 
     CHK_SAFETY_FUNC_RET(strcpy_s(aicpuOpInfo[opRingBufferIdx].tagBuff, HCCL_TAG_SIZE, newTag.c_str()));
     aicpuOpInfo[opRingBufferIdx].opIndex = opParam.index;
+    aicpuOpInfo[opRingBufferIdx].opExecIndex = opExecIndex;
     HCCL_DEBUG("%s tag[%s] opRingBufferIdx[%u] opIndex[%u] rootId[%u] opType[%u] srcAddr[0x%x]  dstAddr[0x%x]",
         __func__, aicpuOpInfo[opRingBufferIdx].tagBuff, opRingBufferIdx,
         aicpuOpInfo[opRingBufferIdx].opIndex, opParam.root, opParam.opType, opParam.inputPtr, opParam.outputPtr);
@@ -66,6 +68,7 @@ HcclResult AicpuShareDataManager::RecordOpInfo(const std::string &newTag, OpPara
     aicpuOpInfo[opRingBufferIdx].dstAddr = reinterpret_cast<uint64_t>(opParam.inputPtr);
     aicpuOpInfo[opRingBufferIdx].srcAddr = reinterpret_cast<uint64_t>(opParam.outputPtr);
     aicpuOpInfo[opRingBufferIdx].reduceType = opParam.reduceType;
+    aicpuOpInfo[opRingBufferIdx].isCustom = isCustom;
     opRingBufferIdx++; // +1后为下一个算子的index
     opRingBufferIdx = opRingBufferIdx % OPINFO_RING_BUFFER_MAX;
     return HCCL_SUCCESS;

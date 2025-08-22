@@ -19,6 +19,7 @@ static std::mutex g_algEnvConfigMutex;
 
 HcclResult ResetAlgEnvConfigInitState()
 {
+    std::lock_guard<std::mutex> lock(g_algEnvConfigMutex);
     g_algEnvConfig.SetDefaultParams();
     return HCCL_SUCCESS;
 }
@@ -31,6 +32,7 @@ const std::vector<HcclAlgoType> GetExternalInputHcclAlgoConfig(HcclCMDType opTyp
 
 HcclResult SetCommonAlgType(std::vector<std::string> &algos)
 {
+    std::lock_guard<std::mutex> lock(g_algEnvConfigMutex);
     std::vector<HcclAlgoType> algType;
     CHK_RET(ParseAlgoString("all op type", algos[0], algType));
     for (u32 opType = 0; opType < static_cast<u32>(HcclCMDType::HCCL_CMD_MAX); opType++) {
@@ -41,6 +43,7 @@ HcclResult SetCommonAlgType(std::vector<std::string> &algos)
 
 HcclResult SetSpecificAlgType(std::vector<std::string> &algos)
 {
+    std::lock_guard<std::mutex> lock(g_algEnvConfigMutex);
     for (std::string& algConfig : algos) {
         std::size_t found = algConfig.find("=");
         std::string opStringName = algConfig.substr(0, found);

@@ -414,7 +414,10 @@ HcclResult HcclSocketManager::CreateSockets(const std::string &commTag,
         ret = WaitLinksEstablishCompleted(HcclSocketRole::SOCKET_ROLE_CLIENT, clientSocketsMap);
         if (ret != HCCL_SUCCESS) {
             HCCL_ERROR("[Create][Sockets]Wait links establish completed failed, local role is client. ret[%d]", ret);
-            PrintErrorConnection(HcclSocketRole::SOCKET_ROLE_CLIENT, clientSocketsMap, clientDstRankToUserRank);
+            TlsStatus tlsStatus = TlsStatus::UNKNOWN;
+            CHK_PRT_CONT(HcclNetDevGetTlsStatus(netDevCtx, &tlsStatus), 
+                HCCL_WARNING("[HcclNetDevGetTlsStatus] Can not get TlsStatus"));
+            PrintErrorConnection(HcclSocketRole::SOCKET_ROLE_CLIENT, clientSocketsMap, clientDstRankToUserRank, tlsStatus);
             return ret;
         }
 
@@ -422,7 +425,10 @@ HcclResult HcclSocketManager::CreateSockets(const std::string &commTag,
         ret = WaitLinksEstablishCompleted(HcclSocketRole::SOCKET_ROLE_SERVER, serverSocketsMap);
         if (ret != HCCL_SUCCESS) {
             HCCL_ERROR("[Create][Sockets]Wait links establish completed failed, local role is server. ret[%d]", ret);
-            PrintErrorConnection(HcclSocketRole::SOCKET_ROLE_SERVER, serverSocketsMap, serverDstRankToUserRank);
+            TlsStatus tlsStatus = TlsStatus::UNKNOWN;
+            CHK_PRT_CONT(HcclNetDevGetTlsStatus(netDevCtx, &tlsStatus), 
+                HCCL_WARNING("[HcclNetDevGetTlsStatus] Can not get TlsStatus"));
+            PrintErrorConnection(HcclSocketRole::SOCKET_ROLE_SERVER, serverSocketsMap, serverDstRankToUserRank, tlsStatus);
             return ret;
         }
     }
@@ -502,7 +508,10 @@ HcclResult HcclSocketManager::CreateSingleLinkSocket(const std::string &commTag,
         ret = WaitLinksEstablishCompleted(role, socketsMap);
         if (ret != HCCL_SUCCESS) {
             HCCL_ERROR("[Create][Sockets]Wait links establish completed failed, local role is client. ret[%d]", ret);
-            PrintErrorConnection(role, socketsMap, remoteRankToUserRank);
+            TlsStatus tlsStatus = TlsStatus::UNKNOWN;
+            CHK_PRT_CONT(HcclNetDevGetTlsStatus(netDevCtx, &tlsStatus), 
+                HCCL_WARNING("[HcclNetDevGetTlsStatus] Can not get TlsStatus"));
+            PrintErrorConnection(role, socketsMap, remoteRankToUserRank, tlsStatus);
             return ret;
         }
     }
@@ -560,18 +569,18 @@ void HcclSocketManager::TransformSocketStatus(HcclSocketStatus status, std::stri
 
 // private
 void HcclSocketManager::PrintSocketsInfo(const std::string &localRole,
-    u32 rank, std::vector<std::shared_ptr<HcclSocket> > ipSockets) const
+    u32 rank, std::vector<std::shared_ptr<HcclSocket> > ipSockets, std::string &sTlsStatus) const
 {
     for (u32 j = 0; j < ipSockets.size(); j++) {
         std::shared_ptr<HcclSocket> tempSocket = ipSockets[j];
         if (tempSocket->GetStatus() != HcclSocketStatus::SOCKET_OK) {
             std::string connectStatus;
             TransformSocketStatus(tempSocket->GetStatus(), connectStatus);
-            HCCL_ERROR("   |  %s(%u)   |  %u  |   %s(%u)   |  %u  | %s | %s |  ",
+            HCCL_ERROR("   |  %s(%u)   |  %u  |   %s(%u)   |  %u  | %s | %s |   %s  |",
                 tempSocket->GetRemoteIp().GetReadableAddress(),
                 rank, tempSocket->GetRemotePort(),
                 tempSocket->GetLocalIp().GetReadableAddress(), userRank_, tempSocket->GetLocalPort(),
-                localRole.c_str(), connectStatus.c_str());
+                localRole.c_str(), connectStatus.c_str(), sTlsStatus.c_str());
         }
     }
 }
@@ -579,7 +588,7 @@ void HcclSocketManager::PrintSocketsInfo(const std::string &localRole,
 // private
 void HcclSocketManager::PrintErrorConnectionInfo(HcclSocketRole localRole,
     std::map <u32, std::vector<std::shared_ptr<HcclSocket> > > &rankSocketsMap,
-    std::map<u32, u32> &dstRankToUserRank) const
+    std::map<u32, u32> &dstRankToUserRank, TlsStatus &tlsStatus) const
 {
     std::string sRole;
     switch (localRole) {
@@ -593,17 +602,22 @@ void HcclSocketManager::PrintErrorConnectionInfo(HcclSocketRole localRole,
             sRole = "   NA   ";
             break;
     }
-
+    const std::map<TlsStatus, std::string> tlsStatusMap = {
+        {TlsStatus::ENABLE, "ENABLE"}, 
+        {TlsStatus::DISABLE, "DISABLE"}, 
+        {TlsStatus::UNKNOWN, "UNKNOWN"}
+    };
+    std::string sTlsStatus = tlsStatusMap.at(tlsStatus);
     for (auto iter = rankSocketsMap.begin(); iter != rankSocketsMap.end(); iter++) {
         auto rankSockets = iter->second;
-        PrintSocketsInfo(sRole, dstRankToUserRank[iter->first], rankSockets);
+        PrintSocketsInfo(sRole, dstRankToUserRank[iter->first], rankSockets, sTlsStatus);
     }
 }
 
 // private
 void HcclSocketManager::PrintErrorConnection(HcclSocketRole localRole,
     std::map <u32, std::vector<std::shared_ptr<HcclSocket> > > &rankSocketsMap,
-    std::map<u32, u32> &dstRankToUserRank) const
+    std::map<u32, u32> &dstRankToUserRank, TlsStatus &tlsStatus) const
 {
     RPT_INPUT_ERR(true, "EI0006", std::vector<std::string>({"reason"}), \
         std::vector<std::string>({GET_SOCKET_TIMEOUT_REASON}));
@@ -612,11 +626,11 @@ void HcclSocketManager::PrintErrorConnection(HcclSocketRole localRole,
     HCCL_ERROR("   _________________________LINK_ERROR_INFO___________________________");
     HCCL_ERROR("   |  comm error, device[%d] ", deviceLogicId_);
     HCCL_ERROR("   |  dest_ip(user_rank)  |   dest_port   |  src_ip(user_rank)   |   src_port   |   MyRole   "
-        "|   Status   |");
-    HCCL_ERROR("   |--------------------|--------------------|----------|------------|-----------------"
-        "|-----------------|");
+        "|   Status   |    TlsStatus   |");
+    HCCL_ERROR("   |----------------------|---------------|----------------------|--------------|------------"
+        "|------------|----------------|");
 
-    PrintErrorConnectionInfo(localRole, rankSocketsMap, dstRankToUserRank);
+    PrintErrorConnectionInfo(localRole, rankSocketsMap, dstRankToUserRank, tlsStatus);
     return;
 }
 
@@ -819,7 +833,8 @@ HcclResult HcclSocketManager::WaitLinksEstablishCompleted(HcclSocketRole localRo
 {
     HcclResult ret = WaitLinksEstablishCompleted(localRole, socketsMap);
     if (ret != HCCL_SUCCESS) {
-        PrintErrorConnection(localRole, socketsMap, dstRankToUserRank);
+        TlsStatus tlsStatus = TlsStatus::UNKNOWN;
+        PrintErrorConnection(localRole, socketsMap, dstRankToUserRank, tlsStatus);
         // 只有多qp场景才会出现同一个src + dst出现多个socket，但是socket链路类型一致
         // vnic多server场景下，需要添加nic白名单，loaclRankInfo，remoteRankInfo保存的ip为nicIp
         NicType nicType = socketsMap[remoteRankInfo.userRank][0]->GetSocketType();

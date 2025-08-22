@@ -84,19 +84,19 @@ HcclResult CollAlltoAllMeshAivExecutor::CalBlockDim(u32& blockDim, u32 rankSize,
     }
 
     u32 bestBlockDim = blockDim;
-    if (isOpBase) {
-        if (cmdType == HcclCMDType::HCCL_CMD_ALLTOALLV) {
-            CHK_PRT_RET(blockDim_ < rankSize,
-                HCCL_ERROR("[CollAlltoAllMeshAivExecutor][CalBlockDim]aivCore[%u] is less than rankSize[%u].",
-                blockDim_, rankSize), HCCL_E_PARA);
-            if (blockDim_ < blockDim) {
-                blockDim = blockDim_ / rankSize * rankSize;
-            }
-        }
-        else {
-            CHK_PRT_RET(blockDim_ < blockDim,
-                HCCL_ERROR("[CollAlltoAllMeshAivExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
-                blockDim_, blockDim), HCCL_E_PARA);
+    if (topoAttr_.deviceType == DevType::DEV_TYPE_910B || 
+        (isOpBase && topoAttr_.deviceType == DevType::DEV_TYPE_910_93 && cmdType != HcclCMDType::HCCL_CMD_ALLTOALLV)
+        || (!isOpBase && topoAttr_.deviceType == DevType::DEV_TYPE_910_93 && cmdType == HcclCMDType::HCCL_CMD_ALLTOALLV)) {
+        CHK_PRT_RET(blockDim_ < blockDim,
+            HCCL_ERROR("[CollAlltoAllMeshAivExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
+            blockDim_, blockDim), HCCL_E_PARA);
+    } else if ((isOpBase && topoAttr_.deviceType == DevType::DEV_TYPE_910_93 && cmdType == HcclCMDType::HCCL_CMD_ALLTOALLV)
+        || (!isOpBase && topoAttr_.deviceType == DevType::DEV_TYPE_910_93 && cmdType != HcclCMDType::HCCL_CMD_ALLTOALLV)) {
+        CHK_PRT_RET(blockDim_ < rankSize,
+            HCCL_ERROR("[CollAlltoAllMeshAivExecutor][CalBlockDim]aivCore[%u] is invalid, at lest need [%u].",
+            blockDim_, rankSize), HCCL_E_PARA);
+        if (blockDim_ < blockDim) {
+            blockDim = blockDim_ / rankSize * rankSize;
         }
     }
 
@@ -177,6 +177,7 @@ HcclResult CollAlltoAllMeshAivExecutor::GetAivExecParam(const OpParam& param, Al
     args.rankSize = localRankSize;
     args.len = execMem.count;
     args.dataType = param.All2AllDataDes.sendType;
+    args.unitSize = SIZE_TABLE[param.All2AllDataDes.sendType];
 
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollAlltoAllMeshAivExecutor][Orchestrate]errNo[0x%016llx] tag[%s] excutor kernel "
@@ -278,6 +279,10 @@ HcclResult CollAlltoAllMeshAivExecutor::KernelRun(const OpParam &param, ExecMem 
     }
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollAlltoAllMeshAivExecutor][KernelRun]alltoall aiv failed, return[%d]", ret), ret);
+
+    if (param.opType == HcclCMDType::HCCL_CMD_ALLTOALL && (isOpbase && dataSize < AIV_ALL_TO_ALL_BIG_SIZE)) {
+        CHK_RET(SetOpCache(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo, false));
+    }
 
     HCCL_INFO("[CollAlltoAllMeshAivExecutor][KernelRun]alltoall aiv run success");
     return HCCL_SUCCESS;

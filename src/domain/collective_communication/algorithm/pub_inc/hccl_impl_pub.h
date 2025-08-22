@@ -113,6 +113,7 @@ struct HcclTopoAttr {
     std::unordered_map<u32, u32> pairLinkCounter; // server内所有device间的链路类型计数
     std::unordered_map<u32, std::unordered_map<int, std::vector<int>>> pairLinkInfo; // server内所有device间的链路类型
     bool isSupportRdmaLite;           // 是否支持rdma lite
+    bool isSupportHccsAndSio;         //是否支持hccs sio并发
     u32 localNicPort;
     bool isNeedInitNic;      // 是否需要初始化Nic，心跳使用
 
@@ -146,6 +147,7 @@ struct HcclTopoAttr {
         pairLinkCounter(0),
         pairLinkInfo(0),
         isSupportRdmaLite(false),
+        isSupportHccsAndSio(false),
         localNicPort(0),
         isNeedInitNic(false)
     {}

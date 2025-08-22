@@ -39,6 +39,7 @@ bool CollReduceScatterVSemiRingExecutor::IsHugeData(const u64 curSize, OpParam *
 
 bool CollReduceScatterVSemiRingExecutor::IsDataSplitForRdmaSdmaConcurrent(const u64 curSize)
 {
+    (void) curSize;
     return false;
 }
 

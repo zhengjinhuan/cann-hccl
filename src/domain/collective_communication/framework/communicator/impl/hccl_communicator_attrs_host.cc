@@ -98,7 +98,7 @@ namespace hccl
     {
         if ((deviceType >= DevType::DEV_TYPE_COUNT) || (deviceType < DevType::DEV_TYPE_910))
         {
-            HCCL_ERROR("[Check][DeviceType]errNo[0x%016llx] deivce Type[%d] out of range[%d, %d]",
+            HCCL_ERROR("[Check][DeviceType]errNo[0x%016llx] device Type[%d] out of range[%d, %d]",
                        HCCL_ERROR_CODE(HCCL_E_PARA), deviceType, DevType::DEV_TYPE_910, DevType::DEV_TYPE_NOSOC);
             return HCCL_E_PARA;
         }
@@ -1061,6 +1061,7 @@ namespace hccl
         topoAttr.pairLinkInfo = pairLinkInfo_;
         topoAttr.rankInfoList = rankInfoList_;
         topoAttr.isSupportRdmaLite = isSupportRdmaLite_;
+        topoAttr.isSupportHccsAndSio = isSupportHccsAndSio_;
         topoAttr.localNicPort = GetLocalNicPort(NicType::DEVICE_NIC_TYPE);
         topoAttr.isNeedInitNic = isNeedInitNic_;
     }

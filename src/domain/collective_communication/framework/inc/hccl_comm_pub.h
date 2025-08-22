@@ -266,7 +266,7 @@ public:
         u64 &memSize) const;
     // 目前支持按tag对资源释放、解绑定
     HcclResult ClearOpResource(const std::string &tag);
-    HcclResult ClearAivSyncBuf(bool aivClearEnable);
+    HcclResult SetClearAivSyncBuf(bool aivClearEnable);
     HcclResult Isend(void *buffer, s32 count, HcclDataType dataType, u32 peerRank, s32 tag, HcclRequest &request,
         HcclUserRequire &userRequire) const;
     HcclResult Improbe(u32 peerRank, s32 tag, s32 &flag, HcclMessage &msgHandle, HcclStatus &status) const;
@@ -299,7 +299,7 @@ public:
     HcclResult SaveTraceInfo(std::string &logInfo);
     HcclResult AllocComResourceByTiling(const std::string &algConfig, void *param);
     HcclResult CreateCommResource(const std::string &tag, rtStream_t aiCpuStream, bool isOpbaseMode,
-        void **commContext);
+        void **commContext, const std::string &algConfig = "");
     bool GetCommResource(const std::string &tag, void **commContext);
     bool GetCommResource(void *&commContext);
     HcclResult SetStopFlag(bool value);
@@ -335,9 +335,17 @@ public:
     HcclResult ActivateCommMemory(void *virPtr, size_t size, size_t offset, void* handle, uint64_t flags);
     HcclResult DeactivateCommMemory(void *virPtr);
     HcclResult GetBlockDim(u32& blockDim);
+    HcclResult SetAivCoreLimit(u32 aivCoreLimit);
     HcclResult SwitchNic(uint32_t nRanks, uint32_t *ranks, bool *useBackup);
     HcclResult InitHccp();
+    HcclResult RegisterCommUserMem(void* addr, u64 size, void **handle);
+    HcclResult DeregisterCommUserMem(void* handle);
+    HcclResult ExchangeCommUserMem(void* handle, std::vector<u32>& peerRanks);
 
+    //Decouple for MC2
+    HcclResult GetLocalCCLBuf(void **addr, uint32_t *size);
+    HcclResult GetRemoteCCLBuf(uint32_t remoteRank, void **addr, uint32_t *size);
+    HcclResult GetKFCWorkSpace(void **addr, uint32_t *size);
 protected:
     /* * 禁止用户对API类的实体做拷贝构造或拷贝赋值的操作，内部有指针成员变量 */
     hcclComm(const hcclComm &) = delete;

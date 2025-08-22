@@ -285,6 +285,23 @@ extern HcclResult HcclRecv(void* recvBuf, uint64_t count, HcclDataType dataType,
                            HcclComm comm, aclrtStream stream);
 
 /**
+ * @brief AlltoAllVC operator.
+ *
+ * @param sendBuff A pointer identifying the input data address of the operator.
+ * @param sendCountMatrix A two-dimensional array representing the data volume directly sent by all ranks.
+ * @param sendType Datatype of send buffer elements, must be one of the following types: int8, int16, int32, int64,
+uint8, uint16, uint32, uint64, float16, float32, float64, bfloat16.
+ * @param recvBuf A pointer identifying the output data address of the operator.
+ * @param recvType Datatype of receive buffer elements, must be one of the following types: int8, int16, int32, int64,
+uint8, uint16, uint32, uint64, float16, float32, float64, bfloat16.
+ * @param comm A pointer identifying the communication resource based on.
+ * @param stream A pointer identifying the stream information.
+ * @return HcclResult
+ */
+extern HcclResult HcclAlltoAllVC(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType, 
+                                 const void *recvBuf, HcclDataType recvType, HcclComm comm, aclrtStream stream);
+
+/**
  * @brief AlltoAllV operator.
  *
  * @param sendBuff A pointer identifying the input data address of the operator.
@@ -298,7 +315,7 @@ uint8, uint16, uint32, uint64, float16, float32, float64, bfloat16.
  * @param rdispls Integer array, where entry j specifies the displacement (offset from recvbuf, in units of recvtype)
  to which data from rank j should be written.
  * @param recvType Datatype of receive buffer elements, must be one of the following types: int8, int16, int32, int64,
-uint8, uint16, uint32, uint64, float16, float32, float64.
+uint8, uint16, uint32, uint64, float16, float32, float64, bfloat16.
  * @param comm A pointer identifying the communication resource based on.
  * @param stream A pointer identifying the stream information.
  * @return HcclResult
@@ -317,7 +334,7 @@ uint8, uint16, uint32, uint64, float16, float32, float64, bfloat16.
  * @param recvBuf A pointer identifying the output data address of the operator.
  * @param recvCount Integer, number of elements received from any process.
  * @param recvType Datatype of receive buffer elements, must be one of the following types: int8, int16, int32, int64,
-uint8, uint16, uint32, uint64, float16, float32, float64.
+uint8, uint16, uint32, uint64, float16, float32, float64, bfloat16.
  * @param comm A pointer identifying the communication resource based on.
  * @param stream A pointer identifying the stream information.
  * @return HcclResult
@@ -480,6 +497,18 @@ extern HcclResult HcclCommDeactivateCommMemory(HcclComm comm, void *virPtr);
  * @param nRanks A integer identifying the rank size of the ranks need switch.
  */
 extern HcclResult HcclCommWorkingDevNicSet(HcclComm comm, uint32_t *ranks, bool *useBackup, uint32_t nRanks);
+
+#ifndef OPEN_BUILD_PROJECT
+/**
+ * @brief Comm accelerator set/get
+ * @param comm A pointer identifying the communication resource based on.
+ * @param config A struct identifying the Config
+ * @param configValue An interger identifying the identify for the config.
+ */
+extern HcclResult HcclSetCommConfig(HcclComm comm, HcclConfig config, HcclConfigValue configValue);
+extern HcclResult HcclGetCommConfig(HcclComm comm, HcclConfig config, HcclConfigValue *configValue);
+#endif
+
 #ifdef __cplusplus
 }
 #endif // __cplusplus

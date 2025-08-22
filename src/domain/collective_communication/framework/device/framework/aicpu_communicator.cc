@@ -30,6 +30,8 @@
 #include "env_config.h"
 #include "config_log.h"
 
+using HcclApi::HcclMsgArea;
+using HcclApi::HCCL_MSG_CNT;
 namespace hccl {
 constexpr u32 IPC_SIGNAL_MODULUS = 2;
 constexpr u32 RDMA_SIGNAL_MODULUS = 3;
@@ -330,7 +332,7 @@ std::string HcclCommAicpu::GetExcuteOp()
     std::stringstream ss;
     ss << "tag: " << excuteOpId_.tag << ", ";
     ss << "newTag: " << excuteOpId_.newTag << ", ";
-    ss << "index: " << excuteOpId_.index << ".";
+    ss << "index: " << excuteOpId_.index;
     return ss.str();
 }
 
@@ -669,14 +671,14 @@ HcclResult HcclCommAicpu::ParseTlvToVector(
         CommonTlv *commonTlv = reinterpret_cast<CommonTlv *>(srcTlvptr + parseLength);
         if (unPareseLength <= (sizeof(LENGTH_TYPE) + sizeof(TAG_TYPE))) {
             HCCL_ERROR("[HcclCommAicpu][ParseTlvToVector] Tlv length is error, tag[%s], totalLength[%lu], "
-                       "unParseLength[%lu], allready parsed Length[%lu]", identifier_.c_str(), srcTlvTotalLength,
+                       "unParseLength[%lu], already parsed Length[%lu]", identifier_.c_str(), srcTlvTotalLength,
                 unPareseLength, parseLength);
             return HCCL_E_PARA;
         }
         if (commonTlv->length > unPareseLength || commonTlv->length % sizeof(RANK_TYPE) != 0) {
             HCCL_ERROR(
                 "[HcclCommAicpu][ParseTlvToVector] parse Tlv error, group[%s], total Length[%lu], tlvLength[%lu], "
-                "unParsed Length[%lu], allready parsed Length[%lu]", identifier_.c_str(), srcTlvTotalLength,
+                "unParsed Length[%lu], already parsed Length[%lu]", identifier_.c_str(), srcTlvTotalLength,
                 commonTlv->length, unPareseLength, parseLength);
             return HCCL_E_PARA;
         }
@@ -694,7 +696,7 @@ HcclResult HcclCommAicpu::ParseTlvToVector(
         parseLength += commonTlv->length;
         unPareseLength -= commonTlv->length;
         HCCL_DEBUG("[HcclCommAicpu][ParseTlvToVector] parse Tlv group[%s], level0[%u], level1[%u], total Length[%lu], "
-                   "tlvLength[%lu], unParsed Length[%lu], allready parsed Length[%lu]", identifier_.c_str(),
+                   "tlvLength[%lu], unParsed Length[%lu], already parsed Length[%lu]", identifier_.c_str(),
             level0, level1, srcTlvTotalLength, commonTlv->length, unPareseLength, parseLength);
     }
     for (u32 idx = 0; idx < vectorInfo.size(); idx++) {
@@ -721,14 +723,14 @@ HcclResult HcclCommAicpu::ParseTlvToSubGroupVector(
         CommonTlv *commonTlv = reinterpret_cast<CommonTlv *>(srcTlvptr + parseLength);
         if (unPareseLength <= (sizeof(LENGTH_TYPE) + sizeof(TAG_TYPE))) {
             HCCL_ERROR("[HcclCommAicpu][ParseTlvToSubGroupVector] Tlv length is error, tag[%s], totalLength[%lu], "
-                       "unParseLength[%lu], allready parsed Length[%lu]", identifier_.c_str(), srcTlvTotalLength,
+                       "unParseLength[%lu], already parsed Length[%lu]", identifier_.c_str(), srcTlvTotalLength,
                 unPareseLength, parseLength);
             return HCCL_E_PARA;
         }
         if (commonTlv->length > unPareseLength || commonTlv->length % sizeof(RANK_TYPE) != 0) {
             HCCL_ERROR(
                 "[HcclCommAicpu][ParseTlvToSubGroupVector] parse Tlv error, group[%s], total Length[%lu], tlvLength[%lu], "
-                "unParsed Length[%lu], allready parsed Length[%lu]", identifier_.c_str(), srcTlvTotalLength,
+                "unParsed Length[%lu], already parsed Length[%lu]", identifier_.c_str(), srcTlvTotalLength,
                 commonTlv->length, unPareseLength, parseLength);
             return HCCL_E_PARA;
         }
@@ -750,7 +752,7 @@ HcclResult HcclCommAicpu::ParseTlvToSubGroupVector(
         parseLength += commonTlv->length;
         unPareseLength -= commonTlv->length;
         HCCL_DEBUG("[HcclCommAicpu][ParseTlvToSubGroupVector] parse Tlv group[%s], level0[%u], level1[%u], total Length[%lu], "
-                   "tlvLength[%lu], unParsed Length[%lu], allready parsed Length[%lu]", identifier_.c_str(),
+                   "tlvLength[%lu], unParsed Length[%lu], already parsed Length[%lu]", identifier_.c_str(),
             level0, level1, srcTlvTotalLength, commonTlv->length, unPareseLength, parseLength);
     }
     for (u32 level0Idx = 0; level0Idx < vectorInfo.size(); level0Idx++) {
@@ -823,14 +825,6 @@ HcclResult HcclCommAicpu::InitTopoInfo(const HcclOpResParam *commParam)
     }
     std::vector<u32> niclist{nicListPtr, nicListPtr + commParam->topoInfo.nicNum};
     topoInfo_.nicList = std::move(niclist);
-
-    u32 *hierarchicalAlgOptionVecPtr = reinterpret_cast<u32 *>(commParam->hierarchicalAlgInfo.hierarchicalAlgOptionVec);
-    if (hierarchicalAlgOptionVecPtr == nullptr) {
-        HCCL_ERROR("[HcclCommAicpu][InitTopoInfo]hierarchicalAlgOption vec ptr is null.");
-        return HCCL_E_PARA;
-    }
-    std::vector<u32> hierarchicalAlgOptionVec{hierarchicalAlgOptionVecPtr, hierarchicalAlgOptionVecPtr + commParam->hierarchicalAlgInfo.hierarchicalAlgOptionNum};
-    ParseHierarchicalAlgOption(hierarchicalAlgOptionVec, topoInfo_.ahcAlgOption);
 
     bool *bridgeRankPtr = reinterpret_cast<bool *>(commParam->topoInfo.bridgeRank);
     if (bridgeRankPtr != nullptr) {
@@ -968,7 +962,7 @@ HcclResult HcclCommAicpu::InitLocalTagRes(const ListCommon &head)
             std::unordered_set<u64> tmpTagRes;
             tmpTagRes.insert(tagRes->Scratchmem);
             localTagResToObj_[tag] = tmpTagRes;
-            HCCL_DEBUG("[HcclCommAicpu][InitLocalTagRes] parese remote resource, tag[%s],  Scratchmem[%p], "
+            HCCL_DEBUG("[HcclCommAicpu][InitLocalTagRes] parse remote resource, tag[%s],  Scratchmem[%p], "
                        "ScratchmemSize[%lu]",
                 tag.c_str(),
                 tagRes->Scratchmem,
@@ -1233,7 +1227,7 @@ HcclResult HcclCommAicpu::InitLinkRoce(HccltagRemoteResV2 *tagRes, HcclLinkRoceV
 {
     // 优先校验notify去判定link是否有效
     if (linkRoce->localNotifyList == 0) {
-        HCCL_INFO("[%s]the link is invalid, no need to create transport, rankId[%u], newTag[%s], isBackupp[%d]",
+        HCCL_INFO("[%s]the link is invalid, no need to create transport, rankId[%u], newTag[%s], isBackup[%d]",
             __func__,
             rankId,
             newTag.c_str(),
@@ -1243,7 +1237,7 @@ HcclResult HcclCommAicpu::InitLinkRoce(HccltagRemoteResV2 *tagRes, HcclLinkRoceV
     HcclSignalInfo *localNotifyList = reinterpret_cast<HcclSignalInfo *>(linkRoce->localNotifyList);
     if (localNotifyList[0].resId == INVALID_U64) {
         HCCL_INFO("[%s]the link notify resource is invalid, no need to create transport, rankId[%u], newTag[%s], resId[%llu], "
-                    "isBackupp[%d]",
+                    "isBackup[%d]",
             __func__,
             rankId,
             newTag.c_str(),
@@ -1292,11 +1286,11 @@ HcclResult HcclCommAicpu::InitLinkRoce(HccltagRemoteResV2 *tagRes, HcclLinkRoceV
     CHK_RET(link->Init());
     if (isBackup) {
         linkRdmaResBackUp_[rankId][newTag].push_back(link);
-        HCCL_INFO("[%s]linkRdmaResBackUp_, rankId[%u], newTag[%s], isBackupp[%d], isSecond[%d], qpNum[%u], notifyNum[%u]",
+        HCCL_INFO("[%s]linkRdmaResBackUp_, rankId[%u], newTag[%s], isBackup[%d], isSecond[%d], qpNum[%u], notifyNum[%u]",
             __func__, rankId, newTag.c_str(), isBackup, isSecond, roceQpNum, roceNotifyNum);
     } else {
         linkRdmaRes_[rankId][newTag].push_back(link);
-        HCCL_INFO("[%s]linkRdmaRes_, rankId[%u], newTag[%s], isBackupp[%d], isSecond[%d], qpNum[%u], notifyNum[%u]",
+        HCCL_INFO("[%s]linkRdmaRes_, rankId[%u], newTag[%s], isBackup[%d], isSecond[%d], qpNum[%u], notifyNum[%u]",
             __func__, rankId, newTag.c_str(), isBackup, isSecond, roceQpNum, roceNotifyNum);
     }
     return HCCL_SUCCESS;
@@ -1430,7 +1424,7 @@ HcclResult HcclCommAicpu::GetRdmaLinksByRankAndTag(const HcclOpResParam *commPar
     auto *linkRes = isBackup ? &linkRdmaResBackUp_ : &linkRdmaRes_;
     auto iterRankLinks = linkRes->find(rankId);
     if (iterRankLinks == linkRes->end() || iterRankLinks->second.find(newTag) == iterRankLinks->second.end()) {
-        HCCL_INFO("[%s] try to find link resource failed, rankId[%u], group[%s], newTag[%s]", __func__, rankId,
+        HCCL_INFO("[%s] could not find link resource, rankId[%u], group[%s], newTag[%s]", __func__, rankId,
             identifier_.c_str(), newTag.c_str());
         CHK_RET(RefreshTransportsResForRank(commParam, rankId, newTag, notifyNum, TransportLinkType::RDMA));
         iterRankLinks = linkRes->find(rankId);
@@ -1474,7 +1468,7 @@ HcclResult HcclCommAicpu::GetSdmaLinksByRankAndTag(const HcclOpResParam *commPar
     }
     auto iterRankLinks = linkRes->find(rankId);
     if (iterRankLinks == linkRes->end() || iterRankLinks->second.find(newTag) == iterRankLinks->second.end()) {
-        HCCL_INFO("[%s] try to find link resource failed, rankId[%u], group[%s], newTag[%s]", __func__, rankId,
+        HCCL_INFO("[%s] could not find link resource, rankId[%u], group[%s], newTag[%s]", __func__, rankId,
             identifier_.c_str(), newTag.c_str());
         CHK_RET(RefreshTransportsResForRank(commParam, rankId, newTag, notifyNum, linkType));
         iterRankLinks = linkRes->find(rankId);
@@ -1541,7 +1535,7 @@ HcclResult HcclCommAicpu::ReAllocTransportResource(const std::string &newTag, Al
                 singleSubCommTransport.links.push_back(nullptr);
                 if (transportRequest.isValid) {
                     HCCL_INFO("[%s] alloc transport, newTag[%s], rankId[%u], "
-                               "input memery type[%u], output memery type[%u], ", __func__, newTag.c_str(),
+                               "input memory type[%u], output memory type[%u], ", __func__, newTag.c_str(),
                         transportRequest.remoteUserRank, transportRequest.inputMemType, transportRequest.outputMemType);
                     receivedAcks_[transportRequest.remoteUserRank] = singleSubCommTransport.supportDataReceivedAck;
                     bool isBackup = remoteRankPortMap.find(transportRequest.remoteUserRank) != remoteRankPortMap.end() &&
@@ -1580,8 +1574,8 @@ HcclResult HcclCommAicpu::AllocTransportResource(const std::string &newTag, cons
                 if (transportRequest.isValid) {
                     localUserRank_ = transportRequest.localUserRank;
                     receivedAcks_[transportRequest.remoteUserRank] = singleSubCommTransport.supportDataReceivedAck;
-                    HCCL_DEBUG("[%s] alloc transport, newTag[%s], rankId[%u], input memery type[%u], "
-                        "output memery type[%u], ", __func__, newTag.c_str(), transportRequest.remoteUserRank,
+                    HCCL_DEBUG("[%s] alloc transport, newTag[%s], rankId[%u], input memory type[%u], "
+                        "output memory type[%u], ", __func__, newTag.c_str(), transportRequest.remoteUserRank,
                         transportRequest.inputMemType, transportRequest.outputMemType);
 
                     bool isSecondBuild = false;
@@ -1628,7 +1622,7 @@ HcclResult HcclCommAicpu::IncreAllocTransportResource(const std::string &newTag,
                     receivedAcks_[transportRequest.remoteUserRank] = reqSingleSubComm.supportDataReceivedAck;
                     respSingleSubComm.transportRequests[rankIndex] = transportRequest;
                     HCCL_DEBUG("[HcclCommAicpu][IncreAllocTransportResource] alloc transport, newTag[%s], rankId[%u], "
-                               "input memery type[%u], output memery type[%u], ", newTag.c_str(),
+                               "input memory type[%u], output memory type[%u], ", newTag.c_str(),
                         transportRequest.remoteUserRank, transportRequest.inputMemType, transportRequest.outputMemType);
                     bool isSecondBuild = false;
                     if (transportRequest.isUsedRdma &&
@@ -1756,7 +1750,7 @@ HcclResult HcclCommAicpu::AllocScratchMemResource(
         }
 
         if (tagScratchMem_.find(newTag) == tagScratchMem_.end()) {
-            HCCL_ERROR("[HcclCommAicpu][AllocScratchMemResource]alloc scratch memery failed. requesting for [%u] bytes,"
+            HCCL_ERROR("[HcclCommAicpu][AllocScratchMemResource]alloc scratch memory failed. requesting for [%u] bytes,"
                        " tag[%s].",
                 scratchMemSize,
                 newTag.c_str());
@@ -1767,7 +1761,7 @@ HcclResult HcclCommAicpu::AllocScratchMemResource(
         // 但是两者的差值应该不能超过2个CCE_REDUCE_ALIGN_SIZE，否则应该是不对的
         if (scratchMemSize - tagScratchMem_[newTag]->size() > (CCE_REDUCE_ALIGN_SIZE + CCE_REDUCE_ALIGN_SIZE)) {
             HCCL_ERROR(
-                "[HcclCommAicpu][AllocScratchMemResource]alloc tag[%s] scratch memery failed."
+                "[HcclCommAicpu][AllocScratchMemResource]alloc tag[%s] scratch memory failed."
                 "requesting [%u] bytes actual [%u] bytes", newTag.c_str(), scratchMemSize, tagScratchMem_[newTag]->size());
             return HCCL_E_PARA;
         }
@@ -1826,6 +1820,34 @@ HcclResult HcclCommAicpu::CalcResRequest(const std::string &algName, const OpPar
     return executor->CalcResRequest(param, resourceRequest);
 }
 
+u32 HcclCommAicpu::CalculateOpExecIndex(const OpParam &opParam, u32 userRank)
+{
+    u32 opIndex = 0;
+    u32 commIndex = 0;
+    // 用于重执行和taskException打印的算子计数，bsr/sendrecv/其他算子分别计数
+    if (opParam.opType == HcclCMDType::HCCL_CMD_BATCH_SEND_RECV) {
+        commIndex = -1; // batchSendRecv使用 key = -1
+    } else if (opParam.opType == HcclCMDType::HCCL_CMD_SEND) {
+        commIndex = opParam.dstRank;
+    } else if (opParam.opType == HcclCMDType::HCCL_CMD_RECEIVE) {
+        commIndex = opParam.srcRank;
+    } else {
+        commIndex = userRank;
+    }
+
+    auto it = opExecIndexMap_.find(commIndex);
+    if (it != opExecIndexMap_.end()) {
+        opIndex = ++(it->second);
+    } else {
+        opExecIndexMap_.insert({commIndex, 1});
+        opIndex = 1;
+    }
+
+    HCCL_DEBUG("%s tag:%s opType:%u commIndex:%u opIndex:%u",
+                __func__, opParam.tag.c_str(), opParam.opType, commIndex, opIndex);
+    return opIndex;
+}
+
 HcclResult HcclCommAicpu::ExecOp(const std::string &newTag, const std::string &algName,
                                             OpParam &opParam, const HcclOpResParam *commParam)
 {
@@ -1851,7 +1873,9 @@ HcclResult HcclCommAicpu::ExecOp(const std::string &newTag, const std::string &a
     }
 
     UpdateOpRingBufferIdx();
-    CHK_RET(aicpuShareData_.RecordOpInfo(newTag, opParam, localUserRank_)); // 算子下发信息记录在共享内存区
+    hcclOpExecIndex_ = CalculateOpExecIndex(opParam, localUserRank_);
+    // 算子下发信息记录在共享内存区
+    CHK_RET(aicpuShareData_.RecordOpInfo(newTag, opParam, hcclOpExecIndex_, localUserRank_, isCustom_));
     HcclResult ret = Orchestrate(newTag, algName, opParam, executor, *algResResponse, commParam);
     if (ret != HCCL_SUCCESS) {
         HCCL_ERROR("[HcclCommAicpu][ExecOp] executor op fail, tag[%s], algName[%s], identifier[%s]",
@@ -1861,6 +1885,7 @@ HcclResult HcclCommAicpu::ExecOp(const std::string &newTag, const std::string &a
             "log/run/device directory, search keyword [ErrToWarn]"));
         if (printTaskExceptionForErr_) {
             PrintTaskExceptionAllComm();
+            PrintAicpuCommExecStatus();
             printTaskExceptionForErr_ = false;
         }
         return ret;
@@ -1923,7 +1948,7 @@ HcclResult HcclCommAicpu::GetAlgResponseRes(const std::string &newTag, const std
             CHK_RET(AllocAlgResource(newTag, opParam, commParam, resRequest, resMap_[newTag]));
             iter = resMap_.find(newTag);
         } else {
-            HCCL_INFO("[%s] Repeatly inited for alg [%s] is not allowed.", __func__, algName.c_str());
+            HCCL_INFO("[%s] Repeatedly inited for alg [%s] is not allowed.", __func__, algName.c_str());
         }
     } else if (algName == "BatchSendRecv" || algName == "BatchSendRecvRetry") {
         AlgResourceRequest resRequest;
@@ -1988,7 +2013,7 @@ HcclResult HcclCommAicpu::SetAlltoAllInputAndOutPutMem(OpParam &param, AlgResour
         tinySendRecvMem_ : DeviceMem::create(param.inputPtr, inputSize);
     algResource.paramOutputMem = outputSize == 0 ?
         tinySendRecvMem_ : DeviceMem::create(param.outputPtr, outputSize);
-    HCCL_DEBUG("[HcclCommAicpu][SetAlltoAllInputAndOutPutMem] Set memory for alltoall, inputSize[%llu], inputPtr[%p],"
+    HCCL_DEBUG("[HcclCommAicpu][SetAlltoAllInputAndOutPutMem] Set memory for AllToAll, inputSize[%llu], inputPtr[%p],"
         "outputPtr[%p]!", inputSize, param.inputPtr, param.outputPtr);
     return HCCL_SUCCESS;
 }
@@ -2397,7 +2422,7 @@ HcclResult HcclCommAicpu::InitBsrSendRecvOpIdAndExcuteOpId(OpParam &param, AlgRe
 HcclResult HcclCommAicpu::HcclOpExecFsmInitProcess(const std::string &newTag, OpParam &param,
     AlgResourceResponse &algResource, HcclOpExecFSM &fsmState, KfcError &errorCode)
 {
-    excuteOpId_.index = isDeviceMode_ ? (++mc2OpIndex_) : param.index;
+    excuteOpId_.index = isDeviceMode_ ? (++mc2OpIndex_) : hcclOpExecIndex_;
     CHK_SAFETY_FUNC_RET(memset_s(excuteOpId_.tag, sizeof(excuteOpId_.tag), 0, sizeof(excuteOpId_.tag)));
     CHK_SAFETY_FUNC_RET(memcpy_s(excuteOpId_.tag, sizeof(excuteOpId_.tag), param.tag.c_str(), param.tag.size()));
     CHK_SAFETY_FUNC_RET(memset_s(excuteOpId_.newTag, sizeof(excuteOpId_.newTag), 0, sizeof(excuteOpId_.newTag)));
@@ -2622,7 +2647,7 @@ HcclResult HcclCommAicpu::BSRStopedProcess(HcclOpExecFSM &fsmState, KfcError &er
         bsrRecvOpEndSqePos_),
         KfcError::kExec, HcclOpExecFSM::HCCL_OP_EXEC_FSM_ERROR);
 
-    HCCL_RUN_INFO("[OpRetry][AICPU]hccl aicpu op is runing, can retry. params: send sq head "
+    HCCL_RUN_INFO("[OpRetry][AICPU]hccl aicpu op is running, can retry. params: send sq head "
         "%u, recv sq head %u, send sq begin %u, send sq end %u, recv sq begin %u, recv sq end %u",
         bsrSendSqHead, bsrRecvSqHead, bsrSendOpBeginSqePos_, bsrSendOpEndSqePos_, bsrRecvOpBeginSqePos_,
         bsrRecvOpEndSqePos_);
@@ -2697,7 +2722,7 @@ HcclResult HcclCommAicpu::HcclOpExecFsmStoppedProcess(HcclOpExecFSM &fsmState, K
     } else if ((param.opType == HcclCMDType::HCCL_CMD_BATCH_SEND_RECV) && retryEnable_) {
         CHK_RET(BSRStopedProcess(fsmState, errorCode));
     } else {
-        HCCL_RUN_INFO("[OpRetry][AICPU]hccl aicpu op is runing, can retry. params: sqHead %u, beginSqePos %u "
+        HCCL_RUN_INFO("[OpRetry][AICPU]hccl aicpu op is running, can retry. params: sqHead %u, beginSqePos %u "
             "endSqePos %u", sqHead, beginSqePos, endSqePos);
         if (IsTaskExceptionForHccs()) {
             HCCL_RUN_INFO("[OpRetry][AICPU]hccl aicpu stop by sdma/write task exception, can retry.");
@@ -2720,8 +2745,8 @@ void HcclCommAicpu::NsCommStop()
     if (isDeviceMode_) {
         HcclMsgArea *hcclMsgArea = rpc_->GetHcclMsgArea();
         if (hcclMsgArea != nullptr) {
-            for (uint32_t i = 0; i < AC_MSG_CNT; i++) {
-                hcclMsgArea->commitTurnCnt[i].cnt = 0xFF;
+            for (uint32_t i = 0; i < HCCL_MSG_CNT; i++) {
+                hcclMsgArea->commMsg.singleMsg.commitTurnCnt[i].cnt = 0xFF;
             }
         }
     }
@@ -3089,6 +3114,9 @@ HcclResult HcclCommAicpu::HcclOpExecFsmEndProcess(uint32_t retryCnt)
 
 void HcclCommAicpu::PrintTaskExceptionAllComm()
 {
+    std::mutex &commAicpuMapMutex = AicpuHcclProcess::AicpuGetCommMutex();
+    std::unique_lock<std::mutex> lock(commAicpuMapMutex);
+
     // 先打印本通信域的taskException
     (void)PrintTaskExceptionAllStreams();
 
@@ -3102,6 +3130,40 @@ void HcclCommAicpu::PrintTaskExceptionAllComm()
             continue;
         }
         (void)hcclAicpu->PrintTaskExceptionAllStreams();
+    }
+}
+
+void HcclCommAicpu::PrintAicpuCommExecStatus()
+{
+    std::mutex &commAicpuMapMutex = AicpuHcclProcess::AicpuGetCommMutex();
+    std::unique_lock<std::mutex> lock(commAicpuMapMutex);
+
+    // 记录通信域占核情况
+    int64_t inExecGroupNum = 0;
+    int64_t aicpuCoreNum = 0;
+    (void)hrtHalGetDeviceInfo(devId_, MODULE_TYPE_AICPU, INFO_TYPE_CORE_NUM, &aicpuCoreNum);
+
+    std::vector<std::pair<std::string, hccl::HcclCommAicpu *>> aicpuCommInfo;
+    (void)AicpuHcclProcess::AicpuGetCommAll(aicpuCommInfo);
+    for (auto &commInfo : aicpuCommInfo) {
+        hccl::HcclCommAicpu *hcclAicpu = commInfo.second;
+        if (hcclAicpu == nullptr || !hcclAicpu->GetCommInfoStatus()) {
+            continue;
+        }
+
+        // 获取并打印通信域是否在执行中，以及最后一次下发的算子
+        bool isInExec = AicpuHcclProcess::GetCommExecStatus(hcclAicpu->identifier_);
+        inExecGroupNum += isInExec ? 1 : 0;
+        std::string execStatus = isInExec ? "inExec" : "unExec";
+        HCCL_RUN_INFO("AicpuComm: group[%s], status[%s], op[%s], aicpuCoreNum[%lld]",
+            hcclAicpu->identifier_.c_str(), execStatus.c_str(), hcclAicpu->GetExcuteOp().c_str(), aicpuCoreNum);
+    }
+
+    // AICPU核被占满，部分通信域得不到调度，可能导致通信阻塞，打印维测信息
+    if (inExecGroupNum >= aicpuCoreNum && static_cast<int64_t>(aicpuCommInfo.size()) > aicpuCoreNum) {
+        HCCL_RUN_WARNING("In Execution group num[%lld], total group num[%u], bigger than Aicpu cores num[%lld]. "
+            "Aicpu core being fully utilized may cause tasks to get stuck, and it is necessary to reduce the num of comm.",
+            inExecGroupNum, aicpuCommInfo.size(), aicpuCoreNum);
     }
 }
 
@@ -3238,7 +3300,7 @@ HcclResult HcclCommAicpu::OrchestrateSdmaSqe(const OpParam &param)
     __asm__ __volatile__("dsb st" : : : "memory");
 #endif
     if (UNLIKELY(HcclCheckLogLevel(DLOG_DEBUG))) {
-        rtStarsMemcpyAsyncSqe_t *tmp = reinterpret_cast<rtStarsMemcpyAsyncSqe_t *>(sqAddr) + head;
+        rtStarsMemcpyAsyncSqe_t *tmp = reinterpret_cast<rtStarsMemcpyAsyncSqe_t *>(sqAddr) + tail;
         for (u32 i = tail; i < newTail; ++i) {
             HCCL_DEBUG("[Sdma-BatchWrite]Orchestrated sq %u, idx %u, stream %u, task %u, data length %u, "
                        "src addr %#llx, dst addr %#llx.", streamInfo.sqId(), i, tmp->header.rtStreamId,
@@ -3367,7 +3429,7 @@ HcclResult HcclCommAicpu::RetryOrchestrateHcclOp(const std::string &algName, OpP
         CHK_RET(QueryBatchSendRecvPairEndPos());
     }
 
-    HCCL_RUN_INFO("[OpRetry][AICPU]hccl aicpu retry launch hccl op task success. stream sqid:%u bigen:%u end:%u",
+    HCCL_RUN_INFO("[OpRetry][AICPU]hccl aicpu retry launch hccl op task success. stream sqid:%u begin:%u end:%u",
         mainStream_.sqId(), beginSqePos, endSqePos);
     return HCCL_SUCCESS;
 }
@@ -3922,7 +3984,9 @@ std::string HcclCommAicpu::GetTaskExceptionOpInfo(u32 idx, SqeRingBuffer *sqeCon
     std::stringstream ss;
     ss << "tag:" << opInfo->tagBuff << ", ";
     ss << "group:" << identifier_ << ", ";
-    ss << "opIndex:" << opInfo->opIndex << ", ";
+    ss << "isCustom:" << opInfo->isCustom << ", ";
+    ss << "opLaunchIdx:" << opInfo->opIndex << ", ";
+    ss << "opExecIdx:" << opInfo->opExecIndex << ", ";
     ss << "count:" << opInfo->count << ", ";
     ss << "dataType:" << static_cast<u16>(opInfo->dataType) << ", ";
     ss << "opType:" << static_cast<u16>(opInfo->opType) << ", ";
@@ -3944,6 +4008,7 @@ std::string HcclCommAicpu::GetTaskExceptionTaskInfo(u32 sqHead, SqeRingBuffer *s
     ss << "remoteRank:" << sqeContextBuffer->rtsDfxInfo[sqHead].remoteRank << ", ";
     ss << "taskId:" << sqeInfo.taskId << ", ";
     ss << "notifyId:" << sqeInfo.notifyId << ", ";
+    ss << "length:" << sqeInfo.length << ", ";
     ss << "addr1High:0x" << std::hex << sqeInfo.addr1High << ", ";
     ss << "addr1Low:0x" << std::hex << sqeInfo.addr1Low << ", ";
     ss << "addr2High:0x" << std::hex << sqeInfo.addr2High << ", ";
@@ -4494,29 +4559,28 @@ HcclResult HcclCommAicpu::InitExecLoop(OpParam &param, std::unique_ptr<CollExecu
     return HCCL_SUCCESS;
 }
 
-HcclResult HcclCommAicpu::ParseHierarchicalAlgOption(std::vector<u32> &hierarchicalAlgOptionVec, 
-    std::map<AHCConcOpType, TemplateType> &hierarchicalAlgOption)
+HcclResult HcclCommAicpu::ParseHierarchicalAlgOption(u32 *ahcConfInfo)
 {
-    u32  segMentLen = sizeof(u32);
-    u32  segMentSize = hierarchicalAlgOptionVec.size()/segMentLen;
-
-    CHK_PRT_RET(hierarchicalAlgOptionVec.size() % segMentLen != 0,
-        HCCL_ERROR("hierarchicalAlgOptionVec length error, u32 length is[%u]", hierarchicalAlgOptionVec.size()),
-        HCCL_E_INTERNAL);
-
-    for (u32 i = 0 ; i < segMentSize; i++) {
-        AHCConcOpType ahcConcOpType;
-        ahcConcOpType.ahcLevel = static_cast<AHCLevel>(hierarchicalAlgOptionVec[i*segMentLen + 0]);
-        ahcConcOpType.concType = static_cast<ConcType>(hierarchicalAlgOptionVec[i*segMentLen + 1]);
-        ahcConcOpType.ahcOpType = static_cast<AHCOpType>(hierarchicalAlgOptionVec[i*segMentLen + 2]);
-        TemplateType  templateType = static_cast<TemplateType>(hierarchicalAlgOptionVec[i*segMentLen + 3]);
-
-        hierarchicalAlgOption[ahcConcOpType] = templateType;
-
-        HCCL_DEBUG("[HcclCommAicpu][ParseHierarchicalAlgOption]: index[%u] ahcLevel[%u] concType[%u] ahcOpType[%u], templateType[%u]",
-            i, ahcConcOpType.ahcLevel, ahcConcOpType.concType, ahcConcOpType.ahcOpType, templateType);
+    u32  algOptionSize= ahcConfInfo[TOP_HIERARCHICAL_CONF_lENGTH_INDEX];
+    if (algOptionSize >= (TOP_HIERARCHICAL_CONF_SIZE-1)) {
+        HCCL_ERROR("[HcclCommAicpu][ParseHierarchicalAlgOption] hierarchicalAlgOption size[%lu]  exceed maxsize[%lu]", 
+            algOptionSize, (TOP_HIERARCHICAL_CONF_SIZE-1));
+        return HCCL_E_INTERNAL;
     }
 
+    std::map<AHCConcOpType, TemplateType> hierarchicalAlgOption;
+    for (u32 i = TOP_HIERARCHICAL_CONF_INFO_INDEX ; i < (TOP_HIERARCHICAL_CONF_INFO_INDEX + algOptionSize); i++) {
+        AHCConcOpType ahcConcOpType;
+        ahcConcOpType.ahcLevel = static_cast<AHCLevel>((ahcConfInfo[i] & TOP_HIERARCHICAL_CONF_LEVEL_LOCATION) >> TOP_HIERARCHICAL_CONF_LEVEL_SHIFT);
+        ahcConcOpType.concType = static_cast<ConcType>((ahcConfInfo[i] & TOP_HIERARCHICAL_CONF_CONC_TYPE_LOCATION) >> TOP_HIERARCHICAL_CONF_CONC_TYPE_SHIFT);
+        ahcConcOpType.ahcOpType = static_cast<AHCOpType>((ahcConfInfo[i] & TOP_HIERARCHICAL_CONF_OP_TYPE_LOCATION) >> TOP_HIERARCHICAL_CONF_OP_TYPE_SHIFT);
+        TemplateType  templateType = static_cast<TemplateType>((ahcConfInfo[i] & TOP_HIERARCHICAL_CONF_TEMPLATE_TYPE_LOCATION) >> TOP_HIERARCHICAL_CONF_TEMPLATE_TYPE_SHIFT);
+
+        hierarchicalAlgOption[ahcConcOpType] = templateType;
+        HCCL_DEBUG("[HcclCommAicpu][ParseHierarchicalAlgOption]: index[%u] ahcLevel[%u] concType[%u] ahcOpType[%u], templateType[%u]",
+        i, ahcConcOpType.ahcLevel, ahcConcOpType.concType, ahcConcOpType.ahcOpType, templateType);
+    }
+    topoMatcher_->SetAHCAlgOption(hierarchicalAlgOption);
     return HCCL_SUCCESS;
 }
 
@@ -4649,6 +4713,7 @@ void HcclCommAicpu::ReportErrCqe(hccl::Stream &stream, ErrCqeContext &cqeCtx)
     if (cqeStatus == dfx::CqeStatus::kCqeException) {
         if (IsNoNeedWait() && cqeCtx.sqeType == RT_STARS_SQE_TYPE_PLACE_HOLDER) {
             PrintTaskExceptionAllComm(); // 超时场景打印所有通信域的taskException
+            PrintAicpuCommExecStatus();
         } else if (IsNoNeedWait()) {
             ErrCqeContext cqeCtx;
             stream.GetCqeContext(cqeCtx);
@@ -4683,8 +4748,8 @@ HcclResult HcclCommAicpu::RefreshLinkForSwitchNic(const std::string &newTag, con
     auto iterRemoteRank = remoteRankPortMap.find(remoteRankId);
     bool needSwitch = iterRemoteRank != remoteRankPortMap.end();
     bool isBackup = needSwitch && !(iterRemoteRank->second);
-    HCCL_INFO("[HcclCommAicpu][%s] newTag[%s], localRank[%u], remoteRank[%u], input memery type[%u], "
-        "output memery type[%u], isRdma[%u], isSecondBuild[%u], needSwitch[%u], isBackup[%u].",
+    HCCL_INFO("[HcclCommAicpu][%s] newTag[%s], localRank[%u], remoteRank[%u], input memory type[%u], "
+        "output memory type[%u], isRdma[%u], isSecondBuild[%u], needSwitch[%u], isBackup[%u].",
         __func__, newTag.c_str(), localUserRank_, remoteRankId, transportRequest.inputMemType,
         transportRequest.outputMemType, transportRequest.isUsedRdma, isSecondBuild, needSwitch, isBackup);
 
@@ -4756,7 +4821,7 @@ HcclResult HcclCommAicpu::
     HcclResult ret = LoadChangeLinkInfo(changeLinkInfo);
 
     CHK_PRT_RET(changeLinkInfo.isChangeLinkFlag == false,
-        HCCL_ERROR("[HcclCommAicpu][%s] some error happend on host, switch nic has failed on rank[%u]. "
+        HCCL_ERROR("[HcclCommAicpu][%s] some error happened on host, switch nic has failed on rank[%u]. "
         "The error message will be broadcast to other ranks in comm[%s].",
         __func__, localUserRank_,identifier_.c_str()), HCCL_E_PARA);
 

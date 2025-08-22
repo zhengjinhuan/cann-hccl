@@ -18,6 +18,7 @@
 #include "sal_pub.h"
 #include "mmpa_api.h"
 #include "config_log.h"
+#include "adapter_rts_common.h"
 
 using namespace hccl;
 
@@ -30,7 +31,7 @@ constexpr u32 MAX_PORT_NUMBER = 65535; // 合法端口号的上限
 constexpr u32 HCCL_SOCKET_PORT_RANGE_AUTO = 0; // 需要保留的
 const std::string CLUSTER_HEART_CONFIG = "cluster_heartbeat:";
 const std::string STUCK_DETECTION_CONFIG = "stuck_detection:";
-const std::string CONNECTION_FAULT_DETCTION_TIME = "connection_fault_detction_time:";
+const std::string CONNECTION_FAULT_DETECTION_TIME = "connection_fault_detection_time:";
 constexpr static const s32 HCCL_MAX_LINK_TIME_OUT_S  = (120 * 60); // HCCL 最大探测超时时间设置为120*60s
 HcclResult InitEnvConfig()
 {
@@ -80,9 +81,9 @@ const std::vector<HcclSocketPortRange> &GetExternalInputNpuSocketPortRange()
     return g_envConfig.npuSocketPortRange;
 }
 
-s32& GetExternalInputDfsConnectionFaultDetctionTime()
+s32& GetExternalInputDfsConnectionFaultDetectionTime()
 {
-    return g_envConfig.dfsConnectionFaultDetctionTime;
+    return g_envConfig.dfsConnectionFaultDetectionTime;
 }
 
 HcclResult ResetEnvConfigInitState()
@@ -339,6 +340,17 @@ HcclResult SetSocketPortRange(const std::string &envName, const std::string &soc
 
 HcclResult ParseHostSocketPortRange()
 {
+    DevType deviceType = DevType::DEV_TYPE_COUNT;
+    CHK_RET(hrtGetDeviceType(deviceType));
+    if (deviceType != DevType::DEV_TYPE_910
+        && deviceType != DevType::DEV_TYPE_910B
+        && deviceType != DevType::DEV_TYPE_910_93) {
+        g_envConfig.hostSocketPortSwitch = false;
+        g_envConfig.hostSocketPortRange.clear();
+        HCCL_RUN_INFO("HCCL_HOST_SOCKET_PORT_RANGE is not supported on devType[%u], nothing is loaded.", deviceType);
+        return HCCL_SUCCESS;
+    }
+
     char* mmSysGetEnvValue = nullptr;
     MM_SYS_GET_ENV(MM_ENV_HCCL_HOST_SOCKET_PORT_RANGE, mmSysGetEnvValue);
     std::string hostSocketPortRangeEnv = (mmSysGetEnvValue != nullptr) ? mmSysGetEnvValue : "EmptyString";
@@ -349,6 +361,16 @@ HcclResult ParseHostSocketPortRange()
 
 HcclResult ParseNpuSocketPortRange()
 {
+    DevType deviceType = DevType::DEV_TYPE_COUNT;
+    CHK_RET(hrtGetDeviceType(deviceType));
+    if (deviceType != DevType::DEV_TYPE_910
+        && deviceType != DevType::DEV_TYPE_910B
+        && deviceType != DevType::DEV_TYPE_910_93) {
+        g_envConfig.npuSocketPortSwitch = false;
+        g_envConfig.npuSocketPortRange.clear();
+        HCCL_RUN_INFO("HCCL_NPU_SOCKET_PORT_RANGE is not supported on devType[%u], nothing is loaded.", deviceType);
+        return HCCL_SUCCESS;
+    }
     char* mmSysGetEnvValue = nullptr;
     MM_SYS_GET_ENV(MM_ENV_HCCL_NPU_SOCKET_PORT_RANGE, mmSysGetEnvValue);
     std::string npuSocketPortRangeEnv = (mmSysGetEnvValue != nullptr) ? mmSysGetEnvValue : "EmptyString";
@@ -477,33 +499,33 @@ HcclResult ParseDFSConfig()
     }
 
     // 解析连接故障检测时间
-    std::string connectionDefaultDetctionTime = "";
-    CHK_RET(ParseSingleDFSConfigItem(dfsConfigEnv, CONNECTION_FAULT_DETCTION_TIME, connectionDefaultDetctionTime));
-    if (connectionDefaultDetctionTime.empty()) {
-        g_envConfig.dfsConnectionFaultDetctionTime = HCCL_MIN_CONNECT_FAULT_DETCTION_TIME;
+    std::string connectionDefaultDetectionTime = "";
+    CHK_RET(ParseSingleDFSConfigItem(dfsConfigEnv, CONNECTION_FAULT_DETECTION_TIME, connectionDefaultDetectionTime));
+    if (connectionDefaultDetectionTime.empty()) {
+        g_envConfig.dfsConnectionFaultDetectionTime = HCCL_MIN_CONNECT_FAULT_DETECTION_TIME;
         HCCL_RUN_INFO("[Parse] HCCL_DFS_CONFIG cluster_heartbeat set by environment to [%d], "
-            "stuck_detection set by environment to [%d], connection_fault_detction_time[%d]s",
-            g_envConfig.enableClusterHeartBeat, g_envConfig.opCounterEnable, g_envConfig.dfsConnectionFaultDetctionTime);
+            "stuck_detection set by environment to [%d], connection_fault_detection_time[%d]s",
+            g_envConfig.enableClusterHeartBeat, g_envConfig.opCounterEnable, g_envConfig.dfsConnectionFaultDetectionTime);
         return HCCL_SUCCESS;
     }
     s32 detctTime = 0;
-    HcclResult ret = SalStrToInt(connectionDefaultDetctionTime, HCCL_BASE_DECIMAL, detctTime);
-    CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[ParseDFSConfig] HCCL_DFS_CONFIG-connection_fault_detction_time[%s]"
-        "is invalid, errorno[%d]", connectionDefaultDetctionTime.c_str(), ret), ret);
+    HcclResult ret = SalStrToInt(connectionDefaultDetectionTime, HCCL_BASE_DECIMAL, detctTime);
+    CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[ParseDFSConfig] HCCL_DFS_CONFIG-connection_fault_detection_time[%s]"
+        "is invalid, errorno[%d]", connectionDefaultDetectionTime.c_str(), ret), ret);
 
     if (detctTime == 0) {
-        g_envConfig.dfsConnectionFaultDetctionTime = 0;
-    } else if (detctTime >= HCCL_MIN_CONNECT_FAULT_DETCTION_TIME && detctTime <= HCCL_MAX_LINK_TIME_OUT_S) {
-        g_envConfig.dfsConnectionFaultDetctionTime = detctTime;
+        g_envConfig.dfsConnectionFaultDetectionTime = 0;
+    } else if (detctTime >= HCCL_MIN_CONNECT_FAULT_DETECTION_TIME && detctTime <= HCCL_MAX_LINK_TIME_OUT_S) {
+        g_envConfig.dfsConnectionFaultDetectionTime = detctTime;
     }  else { // 不在允许范围内报错
-        HCCL_ERROR("[ParseDFSConfig] HCCL_DFS_CONFIG-connection_fault_detction_time[%d] is invalid, except: [%d, %d]",
-            detctTime, HCCL_MIN_CONNECT_FAULT_DETCTION_TIME, HCCL_MAX_LINK_TIME_OUT_S);
+        HCCL_ERROR("[ParseDFSConfig] HCCL_DFS_CONFIG-connection_fault_detection_time[%d] is invalid, except: [%d, %d]",
+            detctTime, HCCL_MIN_CONNECT_FAULT_DETECTION_TIME, HCCL_MAX_LINK_TIME_OUT_S);
         return HCCL_E_PARA;
     }
 
     HCCL_RUN_INFO("[Parse] HCCL_DFS_CONFIG cluster_heartbeat set by environment to [%d], "
-        "stuck_detection set by environment to [%d], connection_fault_detction_time[%d]s", 
-        g_envConfig.enableClusterHeartBeat, g_envConfig.opCounterEnable, g_envConfig.dfsConnectionFaultDetctionTime);
+        "stuck_detection set by environment to [%d], connection_fault_detection_time[%d]s", 
+        g_envConfig.enableClusterHeartBeat, g_envConfig.opCounterEnable, g_envConfig.dfsConnectionFaultDetectionTime);
     return HCCL_SUCCESS;
 }
 

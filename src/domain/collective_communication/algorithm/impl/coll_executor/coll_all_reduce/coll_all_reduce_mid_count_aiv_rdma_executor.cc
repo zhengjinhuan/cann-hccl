@@ -71,12 +71,9 @@ HcclResult CollAllReduceMidCountAivRdmaExecutor::CalBlockDim(u32& blockDim, u32 
     blockDim = rankSize; // 默认情况使用rankSize个AIV
     u32 bestBlockDim = blockDim;
 
-    bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    if (isOpbase) {
-        CHK_PRT_RET(blockDim_ < blockDim,
-            HCCL_ERROR("[CollAllReduceMidCountAivRdmaExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
-            blockDim_, blockDim), HCCL_E_PARA);
-    }
+    CHK_PRT_RET(blockDim_ < blockDim,
+        HCCL_ERROR("[CollAllReduceMidCountAivRdmaExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
+        blockDim_, blockDim), HCCL_E_PARA);
 
     HCCL_INFO("[CollAllReduceMidCountAivRdmaExecutor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u]",
         blockDim, blockDim_, bestBlockDim);
@@ -150,7 +147,7 @@ HcclResult CollAllReduceMidCountAivRdmaExecutor::KernelRun(const OpParam &param,
     CHK_RET(PrepareAivBuffers(intraRankSize, intraRankId, 0, execMem.inputMem, execMem.inputMem, intraLinks,
         dataBuffers, flagBuffers, UserMemType::INPUT_MEM, UserMemType::INPUT_MEM, 0, HCCL_MID_COUNT_32_MB));
     // 先做本地拷贝到AIVIN再跨片拷贝；output统一为allreduceInput的位置，即buffer中原位
-
+ 
     AivOpArgs opArgs {
         HcclCMDType::HCCL_CMD_ALLREDUCE, execMem.inputPtr, nullptr, execMem.count,
         param.DataDes.dataType, param.reduceType, 0, isOpbase
@@ -169,22 +166,22 @@ HcclResult CollAllReduceMidCountAivRdmaExecutor::KernelRun(const OpParam &param,
     if (aivClearEnable_) {
         ClearAivSyncBuf(flagBuffers, param.stream.ptr(), topoArgs);
     }
-
+ 
     CHK_RET(ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo));
-
+ 
     // allreduce 阶段
     std::unique_ptr<AlgTemplateBase> level1TempAlg;
     DeviceMem allreduceInput = execMem.inputMem.range(dataSegsSlice[commIndex].offset, dataSegsSlice[commIndex].size);
     CHK_SMART_PTR_NULL(allreduceInput);
     DeviceMem allreduceOutput = execMem.outputMem.range(dataSegsSlice[commIndex].offset, dataSegsSlice[commIndex].size);
     CHK_SMART_PTR_NULL(allreduceOutput);
-
+ 
     u64 reduceAttr = GetReduceAttr(execMem.inputMem, execMem.outputMem, param.DataDes.dataType, param.reduceType);
     auto autoSelectedAlgTypeLevel1 = static_cast<u32>(algType_.algoLevel1);
     auto opMeta = HcclOpMetaInfo::GetOneForAllReduce(autoSelectedAlgTypeLevel1, param.DataDes.dataType,
         ReduceType::INLINE_REDUCE, IsAllReduceSmallData(totalSize), 1, false, hccl::CopyPattern::BCOPY, 1, true);
     CHK_RET(InitTask(dispatcher_, const_cast<Stream&>(param.stream), opMeta.isEnableCache, opMeta.GetCacheKey()));
-
+ 
     if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING) {
         level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(TemplateType::TEMPLATE_ALL_REDUCE_RING, 
             dispatcher_);
@@ -204,6 +201,7 @@ HcclResult CollAllReduceMidCountAivRdmaExecutor::KernelRun(const OpParam &param,
         HCCL_INFO("allreduce mesh: using nhr algo inter-server.");
         CHK_SMART_PTR_NULL(level1TempAlg);
         CHK_RET(level1TempAlg->Prepare(reduceAttr));
+        level1TempAlg->CloseBarrier();
     } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR_V1) {
         level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(TemplateType::TEMPLATE_ALL_REDUCE_NHR_V1, dispatcher_);
         HCCL_INFO("allreduce mesh: using nhr_v1 algo inter-server.");
@@ -223,24 +221,24 @@ HcclResult CollAllReduceMidCountAivRdmaExecutor::KernelRun(const OpParam &param,
         CHK_RET(level1TempAlg->Prepare(reduceAttr));
     }
     CHK_SMART_PTR_NULL(level1TempAlg);
-
+ 
     u32 rankSize = level1CommInfo.localRankSize;
     u64 hdCount = dataSegsSlice[commIndex].size / perDataSize;
     CHK_RET(level1TempAlg->Prepare(allreduceInput, allreduceOutput, allreduceOutput, hdCount,
         param.DataDes.dataType, param.stream, param.reduceType,
         LEVEL0_BRIDGE_RANK_ID, std::vector<Slice>(0), dataSegsSlice[commIndex].offset));
-
+ 
     CHK_RET(level1TempAlg->RegisterProfiler((rankSize << PROF_RANKSIZE_OFFSET_OF_PLANEID) +
         level1CommInfo.localRank, PROF_STAGE_1, HCCL_EXEC_STEP_NOT_SET, param.stream));
     CHK_RET(RunTemplate(level1TempAlg, level1CommInfo));
     HCCL_INFO("[CollAllReduceMidCountAivRdmaExecutor] rdma stage run success.");
     CHK_RET(LaunchTask(dispatcher_, const_cast<Stream&>(param.stream)));
-
+ 
     // allgather阶段，outputMem做数据区，32M开始后的1M做标记区
     CHK_RET(PrepareAivBuffers(intraRankSize, intraRankId, 0, execMem.outputMem, execMem.inputMem, intraLinks,
         dataBuffers, flagBuffers, UserMemType::OUTPUT_MEM, UserMemType::INPUT_MEM, 0, HCCL_MID_COUNT_32_MB));
     // 输入统一为allreduceOutput的位置，各卡不同；单算子模式需要outputAddr，先做本地拷贝再跨片拷贝；图模式结果直接放在CCL Out中
-
+ 
     opArgs.input = nullptr;
     opArgs.output = execMem.outputPtr;
     resourceArgs.buffersIn = dataBuffers;
@@ -249,6 +247,7 @@ HcclResult CollAllReduceMidCountAivRdmaExecutor::KernelRun(const OpParam &param,
     algArgs.step = INTRA_AG_STEP;
 
     CHK_RET(ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo));
+
     HCCL_INFO("[CollAllReduceMidCountAivRdmaExecutor][KernelRun]allreduce aiv run success");
     return HCCL_SUCCESS;
 }

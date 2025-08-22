@@ -72,6 +72,7 @@ HcclResult CollAllGatherVSemiRingExecutor::PrepareUserMemSlices(std::vector<std:
     const std::vector<std::vector<Slice>> &multRingsSlice, const OpParam &param, const SubCommInfo &level2CommInfo,
     const SubCommInfo &level1CommInfo, const SubCommInfo &level0CommInfo, u32 perDataSize, u64 inputMemSize)
 {
+    (void) level2CommInfo;
     (void) level1CommInfo;
     (void) multRingsSlice;
     (void) inputMemSize;

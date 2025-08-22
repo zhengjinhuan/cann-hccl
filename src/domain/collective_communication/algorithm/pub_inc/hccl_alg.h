@@ -85,6 +85,7 @@ public:
     HcclResult SetAivModeConfig(const bool aivMode); // 设置aiv模式配置
     HcclResult SetAicpuUnfoldConfig(const bool aicpuUnfold); // 设置aicpu配置
     bool GetAicpuUnfoldConfig() const;
+    bool GetAivModeConfig() const;
     HcclResult GetIsBridgeVector(std::vector<bool> &isBridgeVector);
     HcclResult GetRankVecInfo(std::vector<std::vector<std::vector<u32>>> &serverAndsuperPodToRank);
     HcclResult GetCommPlaneRanks(std::vector<std::vector<std::vector<u32>>> &CommPlaneRanks);
@@ -99,8 +100,10 @@ public:
     HcclResult GetTopoType(TopoType &topoType);
 private:
 #ifndef CCL_KERNEL_AICPU
+#ifndef OPEN_HCCL_TEST
     // 只有流流程和异构场景在使用
     std::unique_ptr<hcclImpl> pimpl_;
+#endif
 #endif
     HcclResult InitTopoInfo(HcclTopoInfo& topoInfo, HcclTopoAttr &topoAttr);
     HcclResult InitAlgoInfo(HcclAlgoInfo& algoInfo, HcclAlgoAttr &algoAttr);

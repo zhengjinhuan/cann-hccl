@@ -64,12 +64,10 @@ enum TemplateType {
     TEMPLATE_BROADCAST_NB = 6,                  // BroadcastNB
     TEMPLATE_BROADCAST_NB_BINARY = 7,                  // BroadcastNBBinary
     TEMPLATE_BROADCAST_HD = 8,                  // BroadcastHD
-    TEMPLATE_BROADCAST_HALVLINGDOUBLING = 9,                  // BcastHalvingDoubling
     TEMPLATE_BROADCAST_RECURSIVE_HD = 10,                  // BcastRecursiveHalvingDoubling
     TEMPLATE_BROADCAST_RING = 11,                  // BroadcastRing
     TEMPLATE_BROADCAST_STAR = 12,                  // BroadcastStar
     TEMPLATE_ALL_2_ALL_V_FOR310P = 13,             // AlltoAllVFor310P
-    TEMPLATE_ALL_2_ALL_V_MESH_READ_ONLY = 14,             // AlltoAllVMeshReadOnly
     TEMPLATE_ALL_2_ALL_V_PAIRWISE = 15,             // AlltoAllVPairwise
     TEMPLATE_ALL_2_ALL_V_STAGED_MESH = 16,             // AlltoAllVStagedMesh
     TEMPLATE_ALL_2_ALL_V_STAGED_PAIRWISE = 17,             // AlltoAllVStagedPairwise
@@ -147,7 +145,7 @@ enum TemplateType {
     TEMPLATE_REDUCESCATTER_AHC = 85,
     TEMPLATE_REDUCESCATTER_AHC_BROKE = 86,
     TEMPLATE_ALL_GATHER_RING_DIRECT = 87,    // AllGatherRingDirect
-    TEMPLATE_ALL_GATHER_SIO_HCCS = 88,
+    TEMPLATE_ALL_GATHER_HCCS_SIO = 88,
     TEMPLATE_REDUCESCATTER_HCCS_SIO = 89,
 
     TEMPLATE_ALLREDUCE_GRAPH_PIPELINE = 90,    // AllReduceGraphPipeline
@@ -160,6 +158,7 @@ enum TemplateType {
 
     TEMPLATE_REDUCESCATTER_PLANT_LOCAL_REDUCE = 95, // ReduceScatterPlantLocalReduce RS规约保序单机
     TEMPLATE_REDUCESCATTER_PLANT_LOCAL_REDUCE_COMBINE = 96, // ReduceScatterPlantLocalReduceCombine RS规约保序跨机
+    TEMPLATE_REDUCESCATTER_V_PIPELINE = 97, //ReduceScatterVPipeline RSV多机Pipeline
 
     TEMPLATE_NATIVE_MAX_NUM,                        // 内置template最大值
 
@@ -416,11 +415,11 @@ public:
         const std::vector<std::shared_ptr<LocalNotify>> &meshSignalSubToMain,
         const std::vector<std::vector<Slice>> &multRingsUserMemSlice);
 
-    // Prepare for AllGatherSioHccs
+    // Prepare for AllGatherHccsSio
     virtual HcclResult Prepare(SubCommInfo &outerCommInfoHccs, SubCommInfo &outerCommInfoSio, DeviceMem &usrInMem,
-        DeviceMem &usrOutMem, u32 totalCount, const HcclDataType dataType, const Stream &mainStream,
+        DeviceMem &usrOutMem, u64 totalCount, const HcclDataType dataType, const Stream &mainStream,
         std::vector<Stream> &meshStreams, std::vector<std::shared_ptr<LocalNotify>> &meshSignal,
-        std::vector<std::shared_ptr<LocalNotify>> &meshSignalAux, u32 userRank);
+        std::vector<std::shared_ptr<LocalNotify>> &meshSignalAux, u32 userRank, HcomCollOpInfo *opInfo);
     
     // ReduceScatterPlantLocalReduce
     virtual HcclResult Prepare(void *inputMemPtr, DeviceMem &cclInMem, DeviceMem &outputMem,
@@ -448,6 +447,14 @@ public:
         const u64 offset, const SubCommInfo &level0CommInfo, const SubCommInfo &level1CommInfo, Stream &mainStream,
         std::vector<Stream> &subStream, std::vector<std::shared_ptr<LocalNotify>> &notifyMain, 
         std::vector<std::shared_ptr<LocalNotify>> &notifySub, u64 reduceAttrBitMap);
+    
+    // ReduceScatterVPipeline
+    virtual HcclResult Prepare(HcomCollOpInfo *opInfo, DeviceMem &cclBuffer, const u64 bufferSize,
+        const std::vector<Slice> &slices, const SubCommInfo &level0CommInfo, const SubCommInfo &level1CommInfo,
+        Stream &mainStream, std::vector<Stream> &subStream,
+        std::vector<std::shared_ptr<LocalNotify>> &notifyMain,
+        std::vector<std::shared_ptr<LocalNotify>> &notifySub,
+        u64 reduceAttrBitMap);
 
     // BroadcastStar
     virtual HcclResult Prepare(DeviceMem &inputMem, DeviceMem &outputMem, DeviceMem &scratchMem, const u64 count,
@@ -500,7 +507,7 @@ public:
         const u64 reduceAttrBitMap, std::vector<Stream> &meshStreams, 
         std::vector<std::shared_ptr<LocalNotify>> &meshSignal, 
         std::vector<std::shared_ptr<LocalNotify>> &meshSignalAux, 
-        u32 userRank, SubCommInfo subCommInfoHccs, SubCommInfo subCommInfoSio);
+        u32 userRank, SubCommInfo subCommInfoHccs, SubCommInfo subCommInfoSio, HcomCollOpInfo *opInfo);
 
     /* 17个参数 */
     // ReduceScatterMeshMix

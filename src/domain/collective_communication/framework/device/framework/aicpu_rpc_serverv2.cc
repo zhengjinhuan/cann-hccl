@@ -18,9 +18,10 @@
 #include "securec.h"
 #include "log_control.h"
 
+using namespace HcclApi;
 static constexpr uint16_t TURN_LEFT_SHIFT_BIT = 16;
 
-HcclResult AicpuRpcServerV2::Init(const HcclMC2WorkSpace &workspaceInfo, const Mc2InitTilingInner *tilingData)
+HcclResult AicpuRpcServerV2::Init(const HcclMC2WorkSpace &workspaceInfo, const HcclApi::Mc2InitTilingInner *tilingData)
 {
     // 为提升效率，workspace 必须512 对齐
     u64 addr = workspaceInfo.workSpace;
@@ -30,30 +31,27 @@ HcclResult AicpuRpcServerV2::Init(const HcclMC2WorkSpace &workspaceInfo, const M
     Reset();
     blockNum_ = MC2AicpuUtils::GetBlockNum();
     CHK_PRT_RET(blockNum_ == 0U, HCCL_ERROR("Invalid block number."), HCCL_E_INTERNAL);
-    HCCL_INFO("Align hcclmsgarea from %p to %p, block number %u, currrent block idx %u.",
+    HCCL_INFO("Align hcclmsgarea from %p to %p, block number %u, current block idx %u.",
         workspaceInfo.workSpace, addr, blockNum_, MC2AicpuUtils::GetBlockIdx());
     if (tilingData != nullptr && tilingData->queueNum > 0U) {
         totalQueueNum_ = tilingData->commBlockNum * tilingData->queueNum;
-        CHK_PRT_RET(totalQueueNum_ > LOCAL_STREAM_MAX_NUM || blockNum_ > MAX_AICPU_BLOCK_DIM,
+        CHK_PRT_RET(totalQueueNum_ > LOCAL_STREAM_MAX_NUM || blockNum_ > std::min(MAX_AICPU_BLOCK_DIM, totalQueueNum_),
                     HCCL_ERROR("Invalid para, comm block %u, aicpu block %u, queue number %u.",
                                tilingData->commBlockNum, blockNum_, tilingData->queueNum), HCCL_E_INTERNAL);
-        hcclMultiMsgArea_ = reinterpret_cast<HcclMsgAreaForMultiQue *>(addr);
-        hcclMsgArea_ = nullptr;
     } else {
-        hcclMsgArea_ = reinterpret_cast<HcclMsgArea *>(addr);
-        hcclMultiMsgArea_ = nullptr;
         totalQueueNum_ = 0U;
     }
+    hcclMsgArea_ = reinterpret_cast<HcclMsgArea *>(addr);
     turnNumAddr_ = addr + sizeof(HcclMsgArea);
-    if (turnNumAddr_ + sizeof(u32) * TILING_TURN_MAX * AC_MAX_RANK_NUM_V2 >
+    if (turnNumAddr_ + sizeof(u32) * TILING_TURN_MAX * HCCL_MAX_RANK_NUM_V2 >
         workspaceInfo.workSpace + workspaceInfo.workSpaceSize) {
         HCCL_ERROR("Turn number addr %#llx, space for turn number is %lu, the space after workspace %#llx will "
-            "be overwrited.", turnNumAddr_, sizeof(u32) * TILING_TURN_MAX * AC_MAX_RANK_NUM_V2,
+            "be overwrited.", turnNumAddr_, sizeof(u32) * TILING_TURN_MAX * HCCL_MAX_RANK_NUM_V2,
             workspaceInfo.workSpace + workspaceInfo.workSpaceSize);
         return HCCL_E_INTERNAL;
     }
     uint32_t *turnNums = reinterpret_cast<uint32_t *>(turnNumAddr_);
-    std::iota(&turnNums[0], &turnNums[TILING_TURN_MAX * AC_MAX_RANK_NUM_V2], 0);
+    std::iota(&turnNums[0], &turnNums[TILING_TURN_MAX * HCCL_MAX_RANK_NUM_V2], 0);
     tilingBaseAddr_ = reinterpret_cast<u64>(tilingData);
     return HCCL_SUCCESS;
 }
@@ -80,7 +78,7 @@ void AicpuRpcServerV2::Reset()
 {
     (void)memset_s(msgPos_, sizeof(msgPos_), 0, sizeof(msgPos_));
     msgPosForKernel_ = 0;
-    for (int8_t i = 0; i < MC2_HCCL_MAX_HANDLE_ID; i++) {
+    for (int8_t i = 0; i < HCCL_MAX_HANDLE_ID; i++) {
         handleIdMsgPosition_[i] = -1;
     }
     (void)memset_s(isFinalize_, sizeof(isFinalize_), 0, sizeof(isFinalize_));
@@ -94,14 +92,14 @@ void AicpuRpcServerV2::Reset()
 }
 
 void AicpuRpcServerV2::SetMsgHandlePos(uint32_t msgPos, HcclHandle handleId) {
-    if (handleId >= MC2_HCCL_MAX_HANDLE_ID || handleId < 0) {
+    if (handleId >= HCCL_MAX_HANDLE_ID || handleId < 0) {
         return;
     }
     handleIdMsgPosition_[handleId] = msgPos;
 }
 
 int32_t AicpuRpcServerV2::GetMsgHandlePos(HcclHandle handleId) {
-    if (handleId >= MC2_HCCL_MAX_HANDLE_ID || handleId < 0) {
+    if (handleId >= HCCL_MAX_HANDLE_ID || handleId < 0) {
         HCCL_ERROR("[GetMsgHandlePos] invalid handleId %d", handleId);
         return -1;
     }
@@ -151,27 +149,20 @@ HcclMsgArea* AicpuRpcServerV2::GetHcclMsgArea(void) {
     return hcclMsgArea_;
 }
 
-void AicpuRpcServerV2::GetMsgWorkSpace(HcclMsg *msgLists[], u32 &msgListCnt) {
-    if (hcclMsgArea_ != nullptr) {
-        msgListCnt = 1U;
-        msgLists[0] = hcclMsgArea_->sendMsgList;
+HcclMsg (*AicpuRpcServerV2::GetMsgWorkSpace())[HCCL_MSG_CNT] {
+    if (totalQueueNum_ == 0U) {
+        return &(hcclMsgArea_->commMsg.singleMsg.sendMsgs);
     } else {
-        u32 start = 0U;
-        u32 end = 0U;
-        GetLocalQueueRange(start, end);
-        msgListCnt = end - start + 1U;
-        for (u32 i = 0U; i < msgListCnt; ++i) {
-            msgLists[i] = hcclMultiMsgArea_->sendMsgList[i + start];
-        }
+        return hcclMsgArea_->commMsg.multiMsg.sendMsgs;
     }
 }
 
 uint64_t AicpuRpcServerV2::GetFinishAddr(int32_t idx) {
-    if (idx >= static_cast<int32_t>(AC_MSG_CNT) || hcclMsgArea_ == nullptr) {
-        HCCL_ERROR("idx %d exceed AC_MSG_CNT or hcclMsgArea_ is not initialized.", idx);
+    if (idx >= static_cast<int32_t>(HCCL_MSG_CNT) || hcclMsgArea_ == nullptr) {
+        HCCL_ERROR("idx %d exceed max or msg area is not initialized.", idx);
         return 0;
     }
-    return reinterpret_cast<uint64_t>(&(hcclMsgArea_->finishedTurnCnt[idx].cnt));
+    return reinterpret_cast<uint64_t>(&(hcclMsgArea_->commMsg.singleMsg.finishedTurnCnt[idx].cnt));
 }
 
 uint64_t AicpuRpcServerV2::GenXorForMsgExt(int32_t idx, u32 rankSize) {
@@ -180,21 +171,21 @@ uint64_t AicpuRpcServerV2::GenXorForMsgExt(int32_t idx, u32 rankSize) {
     }
     uint64_t xorVal = 0U;
     for (uint32_t i = 0U; i < rankSize; ++i) {
-        xorVal ^= hcclMsgArea_->paramExtMsgList[idx].sendCounts[i];
-        xorVal ^= hcclMsgArea_->paramExtMsgList[idx].sendOffset[i];
-        xorVal ^= hcclMsgArea_->paramExtMsgList[idx].recvCounts[i];
-        xorVal ^= hcclMsgArea_->paramExtMsgList[idx].recvOffset[i];
+        xorVal ^= hcclMsgArea_->commMsg.singleMsg.paramExtMsgList[idx].sendCounts[i];
+        xorVal ^= hcclMsgArea_->commMsg.singleMsg.paramExtMsgList[idx].sendOffset[i];
+        xorVal ^= hcclMsgArea_->commMsg.singleMsg.paramExtMsgList[idx].recvCounts[i];
+        xorVal ^= hcclMsgArea_->commMsg.singleMsg.paramExtMsgList[idx].recvOffset[i];
     }
-    xorVal ^= hcclMsgArea_->paramExtMsgList[idx].valid;
+    xorVal ^= hcclMsgArea_->commMsg.singleMsg.paramExtMsgList[idx].valid;
     return xorVal;
 }
 
 uint64_t AicpuRpcServerV2::GetCommitareaAddr(int32_t idx) {
-    if (idx >= static_cast<int32_t>(AC_MSG_CNT) || hcclMsgArea_ == nullptr) {
-        HCCL_ERROR("idx %d exceed AC_MSG_CNT or hcclMsgArea_ is not initialized.", idx);
+    if (idx >= static_cast<int32_t>(HCCL_MSG_CNT) || hcclMsgArea_ == nullptr) {
+        HCCL_ERROR("idx %d exceed max or hcclMsgArea_ is not initialized.", idx);
         return 0;
     }
-    return reinterpret_cast<uint64_t>(&(hcclMsgArea_->commitTurnCnt[idx].cnt));
+    return reinterpret_cast<uint64_t>(&(hcclMsgArea_->commMsg.singleMsg.commitTurnCnt[idx].cnt));
 }
 
 HcclResult AicpuRpcServerV2::AddFlipTask(HcclDispatcher dispatcherPtr, hccl::Stream *stream)
@@ -320,52 +311,45 @@ bool AicpuRpcServerV2::ReadValidMsgExtArea(int32_t idx, u32 rankSize)
 #ifdef __amd64__
         __asm__ __volatile__("" : : : "memory");
 #endif
-    if (hcclMsgArea_ == nullptr || hcclMsgArea_->paramExtMsgList[idx].valid != static_cast<u64>(AC_MSG_VALID_MASK)) {
+    auto &extMsgList = hcclMsgArea_->commMsg.singleMsg.paramExtMsgList[idx];
+    if (hcclMsgArea_ == nullptr || extMsgList.valid != static_cast<u64>(HCCL_MSG_VALID_MASK)) {
         return false;
     }
     uint64_t msgExtXorCheck = GenXorForMsgExt(idx, rankSize);
     static uint32_t msgExtXorCheckTurn = 0;
-    if (msgExtXorCheckTurn % MC2_API_XORCHECK_PRINT_NUM == 0 &&
-        msgExtXorCheck != hcclMsgArea_->paramExtMsgList[idx].xorCheck) {
-        HCCL_WARNING("data is modified! modified_xor:%llu, origin_xor:%llu.", msgExtXorCheck,
-            hcclMsgArea_->paramExtMsgList[idx].xorCheck);
+    if (msgExtXorCheckTurn % MC2_API_XORCHECK_PRINT_NUM == 0 && msgExtXorCheck != extMsgList.xorCheck) {
+        HCCL_WARNING("data is modified! modified_xor:%llu, origin_xor:%llu.", msgExtXorCheck, extMsgList.xorCheck);
         msgExtXorCheckTurn++;
         return false;
     }
-    HCCL_INFO("hcclMsgArea xorCheck[%llu]", hcclMsgArea_->paramExtMsgList[idx].xorCheck);
-    CHK_PRT_RET(memcpy_s(msgExt_->sendCounts, sizeof(uint64_t) * rankSize,
-        hcclMsgArea_->paramExtMsgList[idx].sendCounts, sizeof(uint64_t) * rankSize) != EOK,
-        HCCL_WARNING("memcpy_s sendCounts failed."), false);
-    CHK_PRT_RET(memcpy_s(msgExt_->sendOffset, sizeof(uint64_t) * rankSize,
-        hcclMsgArea_->paramExtMsgList[idx].sendOffset, sizeof(uint64_t) * rankSize) != EOK,
-        HCCL_WARNING("memcpy_s sendOffset failed."), false);
-    CHK_PRT_RET(memcpy_s(msgExt_->recvCounts, sizeof(uint64_t) * rankSize,
-        hcclMsgArea_->paramExtMsgList[idx].recvCounts, sizeof(uint64_t) * rankSize) != EOK,
-        HCCL_WARNING("memcpy_s recvCounts failed."), false);
-    CHK_PRT_RET(memcpy_s(msgExt_->recvOffset, sizeof(uint64_t) * rankSize,
-        hcclMsgArea_->paramExtMsgList[idx].recvOffset, sizeof(uint64_t) * rankSize) != EOK,
-        HCCL_WARNING("memcpy_s recvOffset failed."), false);
-    CHK_PRT_RET(memcpy_s(msgExt_->reserved, sizeof(uint64_t) * HCCL_MSG_EXT_CHECK_LEN,
-        hcclMsgArea_->paramExtMsgList[idx].reserved, sizeof(uint64_t) * HCCL_MSG_EXT_CHECK_LEN) != EOK,
-        HCCL_WARNING("memcpy_s reserved failed."), false);
+    HCCL_INFO("hcclMsgArea xorCheck[%llu]", extMsgList.xorCheck);
+    const size_t copySize = sizeof(uint64_t) * rankSize;
+    (void)memcpy_s(msgExt_->sendCounts, copySize, extMsgList.sendCounts, copySize);
+    (void)memcpy_s(msgExt_->sendOffset, copySize, extMsgList.sendOffset, copySize);
+    (void)memcpy_s(msgExt_->recvCounts, copySize, extMsgList.recvCounts, copySize);
+    (void)memcpy_s(msgExt_->recvOffset, copySize, extMsgList.recvOffset, copySize);
+    (void)memcpy_s(msgExt_->reserved, sizeof(HcclMsgExt) - offsetof(HcclMsgExt, reserved),
+                   extMsgList.reserved, sizeof(HcclMsgExt) - offsetof(HcclMsgExt, reserved));
 
 #ifdef __aarch64__
-        __asm__ __volatile__("dsb ld" : : : "memory");
+    __asm__ __volatile__("dsb ld" : : : "memory");
 #endif
 #ifdef __amd64__
-        __asm__ __volatile__("" : : : "memory");
+    __asm__ __volatile__("" : : : "memory");
 #endif
-    hcclMsgArea_->paramExtMsgList[idx].valid = static_cast<u64>(~AC_MSG_VALID_MASK);
+    extMsgList.valid = static_cast<u64>(~HCCL_MSG_VALID_MASK);
 #ifdef __aarch64__
-        __asm__ __volatile__("dsb st" : : : "memory");
+    __asm__ __volatile__("dsb st" : : : "memory");
 #endif
-    HCCL_INFO("reset paramExtMsgList valid value %lu", hcclMsgArea_->paramExtMsgList[idx].valid);
+    HCCL_INFO("reset paramExtMsgList valid value %lu", extMsgList.valid);
     return true;
 }
 
-bool AicpuRpcServerV2::IsExceedLimit(AicpuComType commType, u32 rankSize)
+bool AicpuRpcServerV2::IsExceedLimit(HcclCMDType commType, u32 rankSize)
 {
-    if (rankSize > AC_MAX_RANK_NUM_V2 && (commType == HCCL_CMD_ALLTOALLV || commType == HCCL_CMD_ALLTOALL)) {
+    if (rankSize > HCCL_MAX_RANK_NUM_V2 && (commType == HcclCMDType::HCCL_CMD_ALLTOALLV || commType == HcclCMDType::HCCL_CMD_ALLTOALL)) {
+        HCCL_ERROR("The number[%u] of ranks exceeds the 256p limit supported by the ALLTOALL/ALLTOALLV algorithm.",
+                   rankSize);
         return true;
     }
     return false;
@@ -384,33 +368,36 @@ bool AicpuRpcServerV2::ReadValidMsg(HcclMsg *rMsg, HcclMsg *msg, bool needReProc
         *rMsg = *msg;
         return true;
     }
-    if (msg->valid != AC_MSG_VALID_MASK) {
+    if (msg->addMsg.v0Msg.valid != HCCL_MSG_VALID_MASK) {
         return false;
     }
     memcpy_s(rMsg, sizeof(HcclMsg), msg, sizeof(HcclMsg));
     uint32_t msgXorCheck = MC2AicpuUtils::GenXor(rMsg);
     static uint32_t msgXorCheckTurn = 0;
-    if (UNLIKELY(msgXorCheck != rMsg->xorCheck && msgXorCheckTurn % MC2_API_XORCHECK_PRINT_NUM == 0)) {
-        rMsg->PrintMsg("Rcv Msg");
-        msg->PrintMsg("Rcv Msg");
-        HCCL_WARNING("data is modified! modified_xor:%u, origin_xor:%u.", msgXorCheck, rMsg->xorCheck);
+    if (UNLIKELY(msgXorCheck != rMsg->addMsg.v0Msg.xorCheck && msgXorCheckTurn % MC2_API_XORCHECK_PRINT_NUM == 0)) {
+        MC2AicpuUtils::PrintMsg("Rcv src msg", *msg);
+        MC2AicpuUtils::PrintMsg("Rcv dst msg", *rMsg);
+        HCCL_WARNING("data is modified! modified_xor:%u, origin_xor:%u.", msgXorCheck, rMsg->addMsg.v0Msg.xorCheck);
         msgXorCheckTurn++;
         return false;
     }
-    if (UNLIKELY(IsExceedLimit(rMsg->commType, rankSize))) {
+    if (UNLIKELY(IsExceedLimit(static_cast<HcclCMDType>(rMsg->commType.prepareType), rankSize))) {
         return false;
     }
-    if (UNLIKELY(rMsg->commType == HCCL_CMD_ALLTOALLV && !ReadValidMsgExtArea(msgPos, rankSize))) {
+    if (UNLIKELY(static_cast< HcclCMDType>(rMsg->commType.prepareType) == HCCL_CMD_ALLTOALLV &&
+                 !ReadValidMsgExtArea(msgPos, rankSize))) {
         return false;
     }
-    msg->valid = ~AC_MSG_VALID_MASK;
-    if (UNLIKELY(HcclCommProf::IsDebugModeEquals(MC2_DEBUG_PREPARE_TIMEOUT) && (rMsg->commType != HCCL_CMD_FINALIZE))) {
+    msg->addMsg.v0Msg.valid = ~HCCL_MSG_VALID_MASK;
+    if (UNLIKELY(HcclCommProf::IsDebugModeEquals(MC2_DEBUG_PREPARE_TIMEOUT) &&
+                 (rMsg->commType.msgType != ControlMsgType::HCCL_CMD_FINALIZE))) {
         return false;
     }
-    if (UNLIKELY(HcclCommProf::IsDebugModeEquals(MC2_DEBUG_FINALIZE_TIMEOUT) && (rMsg->commType == HCCL_CMD_FINALIZE))) {
+    if (UNLIKELY(HcclCommProf::IsDebugModeEquals(MC2_DEBUG_FINALIZE_TIMEOUT) &&
+                 (rMsg->commType.msgType == ControlMsgType::HCCL_CMD_FINALIZE))) {
         return false;
     }
-    HCCL_INFO("reset valid value 0x%x", msg->valid);
+    HCCL_INFO("reset valid value 0x%x", msg->addMsg.v0Msg.valid);
     return true;
 }
 
@@ -419,7 +406,7 @@ bool AicpuRpcServerV2::ReadAddrMsg(HcclMsg *hcclMsg, HcclMsg *msgList, u32 queue
     bool ret = ReadValidMsg(hcclMsg, &(msgList[msgPos]), needReProcess_, msgPos, rankSize);
     isPrintLog_ = false;
     if (LIKELY(ret)) {
-        HCCL_DEBUG("read valid msg msgPos %u commType %u", msgPos, static_cast<uint32_t>(hcclMsg->commType));
+        HCCL_DEBUG("read valid msg msgPos %u commType %u", msgPos, static_cast<uint32_t>(hcclMsg->commType.msgType));
         PrintMsg(hcclMsg, msgPos, rankSize);
         // Prepare 成功，打印耗时
         u64 prepareTime = GetCurCpuTimestamp();
@@ -471,8 +458,9 @@ void AicpuRpcServerV2::WriteFinishWhenAllFinalize()
         return;
     }
     uint32_t msgPos = GetMsgPos();
-    hcclMsgArea_->finishedTurnCnt[msgPos].cnt = MC2_API_TurnCnt_VALID;  // 1234567899999999999 用于校验的非法值
-    HCCL_INFO("Post finishedTurnCnt[%u].cnt = %lu.", msgPos, hcclMsgArea_->finishedTurnCnt[msgPos].cnt);
+    hcclMsgArea_->commMsg.singleMsg.finishedTurnCnt[msgPos].cnt = FINALIZE_FINISH_CNT;  // 用于校验的非法值
+    HCCL_INFO("Post finishedTurnCnt[%u].cnt = %lu.",
+              msgPos, hcclMsgArea_->commMsg.singleMsg.finishedTurnCnt[msgPos].cnt);
     #ifdef __aarch64__
     __asm__ __volatile__("dsb st" : : : "memory");
     #endif
@@ -481,20 +469,19 @@ void AicpuRpcServerV2::WriteFinishWhenAllFinalize()
 void AicpuRpcServerV2::WriteRestartFlag()
 {
     if (hcclMsgArea_ != nullptr) {
-        for (uint32_t i = 0; i < AC_MSG_CNT; i++) {
-            hcclMsgArea_->sendMsgList[i].valid = ~AC_MSG_VALID_MASK;
-            hcclMsgArea_->commitTurnCnt[i].cnt = 0;
-            hcclMsgArea_->finishedTurnCnt[i].cnt = 0;
+        for (uint32_t i = 0; i < HCCL_MSG_CNT; i++) {
+            hcclMsgArea_->commMsg.singleMsg.sendMsgs[i].addMsg.v0Msg.valid = ~HCCL_MSG_VALID_MASK;
+            hcclMsgArea_->commMsg.singleMsg.commitTurnCnt[i].cnt = 0;
+            hcclMsgArea_->commMsg.singleMsg.finishedTurnCnt[i].cnt = 0;
         }
-        hcclMsgArea_->controlMsg.restart = 1;
     } else {
         for (uint32_t i = 0; i < MAX_QUE_NUM; i++) {
-            for (uint32_t j = 0; j < AC_MSG_CNT; j++) {
-                hcclMultiMsgArea_->sendMsgList[i][j].valid = ~AC_MSG_VALID_MASK;
+            for (uint32_t j = 0; j < HCCL_MSG_CNT; j++) {
+                hcclMsgArea_->commMsg.multiMsg.sendMsgs[i][j].addMsg.v1Msg.valid = ~HCCL_MSG_VALID_MASK;
             }
         }
-        hcclMultiMsgArea_->controlMsg.restart = 1;
     }
+    hcclMsgArea_->controlMsg.restart = 1;
 #ifdef __aarch64__
     __asm__ __volatile__("dsb st" : : : "memory");
 #endif
@@ -502,65 +489,51 @@ void AicpuRpcServerV2::WriteRestartFlag()
 
 void AicpuRpcServerV2::PrintAllHcclMsgArea(u32 rankSize)
 {
-    if (hcclMsgArea_ != nullptr) {
-        MC2AicpuUtils::PrintAllHcclMsgAreaError(hcclMsgArea_, rankSize);
+    if (totalQueueNum_ == 0U) {
+        MC2AicpuUtils::PrintAllHcclMsgArea(hcclMsgArea_, rankSize, true);
     } else if (MC2AicpuUtils::GetBlockIdx() == 0U) {
-        MC2AicpuUtils::PrintAllHcclMsgAreaError(hcclMultiMsgArea_, rankSize);
+        MC2AicpuUtils::PrintAllHcclMsgAreaForMulti(hcclMsgArea_, rankSize, true);
     }
 }
 
 void AicpuRpcServerV2::PrintMsg(HcclMsg *hcclMsg, uint32_t msgPos, u32 rankSize)
 {
     if (HcclCommProf::IsDebugModeEquals(MC2_DEBUG_PRINT_MSG)) {
-        hcclMsg->PrintMsg("ReadAddrMsg msgPos " + std::to_string(msgPos), true);
-        if (hcclMsgArea_ != nullptr) {
-            MC2AicpuUtils::PrintAllHcclMsgAreaEvent(hcclMsgArea_, rankSize);
+        MC2AicpuUtils::PrintMsg("ReadAddrMsg msgPos " + std::to_string(msgPos), *hcclMsg, true);
+        if (totalQueueNum_ == 0U) {
+            MC2AicpuUtils::PrintAllHcclMsgArea(hcclMsgArea_, rankSize);
         } else {
-            MC2AicpuUtils::PrintAllHcclMsgAreaEvent(hcclMultiMsgArea_, rankSize);
+            MC2AicpuUtils::PrintAllHcclMsgAreaForMulti(hcclMsgArea_, rankSize);
         }
     } else {
-        hcclMsg->PrintMsg("ReadAddrMsg msgPos " + std::to_string(msgPos));
+        MC2AicpuUtils::PrintMsg("ReadAddrMsg msgPos " + std::to_string(msgPos), *hcclMsg);
     }
     if (HcclCommProf::IsDebugModeEquals(MC2_DEBUG_PRINT_BUFF)) {
-        if (hcclMsg->version >= MC2_MSG_VERSION_FOR_TILING_API) {
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->sendBuffer),
-                                          DataUnitSize(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->hcclDataType) *
-                                          reinterpret_cast<HcclMsgV1 *>(hcclMsg)->dataCnt,
-                                          "before communication sendBuffer "+ std::to_string(msgPos));
-        } else {
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(hcclMsg->sendBuffer),
-                                          DataUnitSize(hcclMsg->hcclDataType) * hcclMsg->dataCnt,
-                                          "before communication sendBuffer "+ std::to_string(msgPos));
-        }
+        MC2AicpuUtils::PrintApiBufferByMsgPos(*hcclMsg, msgPos);
     }
 }
 
 void AicpuRpcServerV2::PrintAllHcclMsgAreaData()
 {
-    if (hcclMsgArea_ == nullptr) {
+    if (totalQueueNum_ != 0U) {
         return;
     }
-    for (uint32_t i = 0; i < AC_MSG_CNT; ++i) {
-        HcclMsg *hcclMsg = &(hcclMsgArea_->sendMsgList[i]);
-        if (hcclMsg->commType == HCCL_CMD_INVALID || hcclMsg->commType >= HCCL_CMD_MAX) {
-            continue;
-        }
-        if (hcclMsg->version >= MC2_MSG_VERSION_FOR_TILING_API) {
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->sendBuffer),
-                                          DataUnitSize(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->hcclDataType) *
-                                          reinterpret_cast<HcclMsgV1 *>(hcclMsg)->dataCnt,
-                                          "after communication sendBuffer "+ std::to_string(i));
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->recvBuffer),
-                                          DataUnitSize(reinterpret_cast<HcclMsgV1 *>(hcclMsg)->hcclDataType) *
-                                          reinterpret_cast<HcclMsgV1 *>(hcclMsg)->dataCnt,
-                                          "after communication recvBuffer "+ std::to_string(i));
-        } else {
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(hcclMsg->sendBuffer),
-                                          DataUnitSize(hcclMsg->hcclDataType) * hcclMsg->dataCnt,
-                                          "after communication sendBuffer "+ std::to_string(i));
-            MC2AicpuUtils::PrintApiBuffer(reinterpret_cast<void *>(hcclMsg->recvBuffer),
-                                          DataUnitSize(hcclMsg->hcclDataType) * hcclMsg->dataCnt,
-                                          "after communication recvBuffer "+ std::to_string(i));
+    for (uint32_t i = 0; i < HCCL_MSG_CNT; ++i) {
+        MC2AicpuUtils::PrintApiBufferByMsgPos(hcclMsgArea_->commMsg.singleMsg.sendMsgs[i], i);
+    }
+}
+
+void AicpuRpcServerV2::DumpBarrierInfo(u32 groupIdx, u32 sqId, u32 devId)
+{
+    const auto &barrierInfos = barrierFlags_[groupIdx];
+    for (u32 i = 0U; i < totalQueueNum_; ++i) {
+        const BarrierStatus status = barrierInfos[i].status;
+        HCCL_ERROR("Queue:%u, msg pos:%u, status:%u.", i, GetMsgPos(i), static_cast<u32>(status));
+        if (status == BarrierStatus::SELF_BARRIER) {
+            u32 sqHead, sqTail;
+            (void)QuerySqStatusByType(devId, sqId, DRV_SQCQ_PROP_SQ_HEAD, sqHead);
+            (void)QuerySqStatusByType(devId, sqId, DRV_SQCQ_PROP_SQ_TAIL, sqTail);
+            HCCL_ERROR("Queue:%u, sq head:%u, tail:%u.", i, sqHead, sqTail);
         }
     }
 }

@@ -54,8 +54,8 @@ void DetectConnectionAnomalies::AddIpQueue(RankInfo &localRankInfo, RankInfo &re
     s32 deviceLogicId)
 {
     // 检查是否需要进行连接异常检测
-    if (GetExternalInputDfsConnectionFaultDetctionTime() == 0 || !threadExit_) {
-        HCCL_RUN_INFO("[Add][IpQueue]GetExternalInputDfsConnectionFaultDetctionTime is 0, no need to detect");
+    if (GetExternalInputDfsConnectionFaultDetectionTime() == 0 || !threadExit_) {
+        HCCL_RUN_INFO("[Add][IpQueue]GetExternalInputDfsConnectionFaultDetectionTime is 0, no need to detect");
         return;
     }
 
@@ -103,7 +103,7 @@ void DetectConnectionAnomalies::AddIpQueue(RankInfo &localRankInfo, RankInfo &re
     }
     lock.unlock();
     // 计算等待时间
-    auto waitTime = std::chrono::seconds(GetExternalInputDfsConnectionFaultDetctionTime()) +
+    auto waitTime = std::chrono::seconds(GetExternalInputDfsConnectionFaultDetectionTime()) +
         std::chrono::seconds(broadCastTime);
     
     auto startTime = std::chrono::steady_clock::now();
@@ -178,11 +178,11 @@ HcclResult DetectConnectionAnomalies::CreateDetectVnicLinks(struct ErrInfo  errI
     CHK_RET(vnicSocket_->Init());
     CHK_RET(vnicSocket_->Listen());
     CHK_RET(AddWhiteList(vnicSocket_, NicType::VNIC_TYPE, tag));; // 添加白名单
-    HCCL_INFO("[CreateDetectVnicLinks]AddWhiteList finshed");
+    HCCL_INFO("[CreateDetectVnicLinks]AddWhiteList finished");
 
     u32 acceptTimeOut = 1; // accecpt 超时1s
     std::shared_ptr<HcclSocket> acceptSuccessSocket;
-    auto detectTimeOut = std::chrono::seconds(GetExternalInputDfsConnectionFaultDetctionTime());
+    auto detectTimeOut = std::chrono::seconds(GetExternalInputDfsConnectionFaultDetectionTime());
     auto startTime = std::chrono::steady_clock::now();
     HcclResult ret;
     while (threadExit_ && (std::chrono::steady_clock::now() - startTime) < std::chrono::seconds(detectTimeOut)) {
@@ -235,10 +235,10 @@ HcclResult DetectConnectionAnomalies::CreateDetectNicLinks(struct ErrInfo errInf
     CHK_RET(nicSocket_->Init());
     CHK_RET(nicSocket_->Listen());
     CHK_RET(AddWhiteList(nicSocket_, NicType::DEVICE_NIC_TYPE, tag)); // 添加白名单
-    HCCL_INFO("[CreateDetectNicLinks]AddWhiteList finshed");
+    HCCL_INFO("[CreateDetectNicLinks]AddWhiteList finished");
 
     u32 acceptTimeOutAccept = 1;
-    auto acceptTimeOut = std::chrono::seconds(GetExternalInputDfsConnectionFaultDetctionTime());
+    auto acceptTimeOut = std::chrono::seconds(GetExternalInputDfsConnectionFaultDetectionTime());
     std::shared_ptr<HcclSocket> acceptSuccessSocket;
     auto startTime = std::chrono::steady_clock::now();
     HcclResult ret;
@@ -389,7 +389,7 @@ HcclResult DetectConnectionAnomalies::ConstructErrorInfo(std::shared_ptr<HcclSoc
 HcclResult DetectConnectionAnomalies::GetStatus(struct ErrInfo errInfo, std::shared_ptr<HcclSocket> &clientSocket)
 {
     auto startTime = std::chrono::steady_clock::now();
-    auto timeout = std::chrono::seconds(GetExternalInputDfsConnectionFaultDetctionTime());
+    auto timeout = std::chrono::seconds(GetExternalInputDfsConnectionFaultDetectionTime());
     // 等待时间不大于超时时间
     HcclSocketStatus status = HcclSocketStatus::SOCKET_INIT;
 
@@ -459,7 +459,7 @@ HcclResult DetectConnectionAnomalies::CreateClient(struct ErrInfo errInfo)
     clientSockets_.push_back(clientSocket);
 
     // 开始计时
-    auto waitTime = std::chrono::seconds(GetExternalInputDfsConnectionFaultDetctionTime()) +
+    auto waitTime = std::chrono::seconds(GetExternalInputDfsConnectionFaultDetectionTime()) +
         std::chrono::seconds(broadCastTime);
     auto startTime = std::chrono::steady_clock::now();
 
@@ -516,14 +516,14 @@ void DetectConnectionAnomalies::PrintDetectInfo(const char *localServerId, s32 l
 
 void DetectConnectionAnomalies::ThreadDestroy()
 {
-    HCCL_DEBUG("[DetectConnectionAnomalies]Destory");
+    HCCL_DEBUG("[DetectConnectionAnomalies]Destroy");
     threadExit_ = false;
 
     // 销毁client线程
     std::unique_lock<std::mutex> lock(clientThreadMutex_);
     for (u32 index = 0; index < linkClientThreads_.size(); index++) {
         if (linkClientThreads_[index] != nullptr && linkClientThreads_[index]->joinable()) {
-            HCCL_INFO("[DetectConnectionAnomalies]Destory linkClientThreads_[%p]", linkClientThreads_[index].get());
+            HCCL_INFO("[DetectConnectionAnomalies]Destroy linkClientThreads_[%p]", linkClientThreads_[index].get());
             linkClientThreads_[index]->join(); // 等待线程执行完毕
             linkClientThreads_[index] = nullptr;
         }

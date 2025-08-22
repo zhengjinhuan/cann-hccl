@@ -231,6 +231,7 @@ HcclResult TopoInfoExchangeBase::Json2Struct(const nlohmann::json& jClusterJson,
         RankInfo_t rankInfo;
         rankInfo.rankId = rankInfoJson[PROP_RANK_ID];
         rankInfo.serverId = rankInfoJson[PROP_SERVER_ID];
+        rankInfo.tlsStatus = rankInfoJson[PROP_TLS_STATUS];
         CHK_RET(rankInfo.hostIp.SetReadableAddress(rankInfoJson[PROP_HOST_IP]));
         rankInfo.deviceInfo.devicePhyId = rankInfoJson[PROP_DEV_INFO][PROP_DEV_ID];
         rankInfo.deviceInfo.deviceType = rankInfoJson[PROP_DEV_INFO][PROP_DEV_TYPE];
@@ -373,6 +374,7 @@ HcclResult TopoInfoExchangeBase::TransformRankListToJson(const RankTable_t &clus
 
         rankJson[PROP_SUPER_POD_ID] = rankInfo.superPodId;
         rankJson[PROP_SUPER_DEVICE_ID] = rankInfo.superDeviceId;
+        rankJson[PROP_TLS_STATUS] = rankInfo.tlsStatus;
 
         /* Optional: for second communication stage */
         nlohmann::json transInfosJson;

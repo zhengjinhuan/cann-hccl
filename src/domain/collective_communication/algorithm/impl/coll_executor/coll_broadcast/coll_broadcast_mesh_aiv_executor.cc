@@ -79,7 +79,7 @@ HcclResult CollBroadcastMeshAivExecutor::KernelRun(const OpParam &param, ExecMem
  
     CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0 + 1));
     SubCommInfo level0CommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
- 
+
     void *buffersIn[MAX_RANK_SIZE];
     void *buffersOut[MAX_RANK_SIZE];
  
@@ -129,6 +129,9 @@ HcclResult CollBroadcastMeshAivExecutor::KernelRun(const OpParam &param, ExecMem
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollBroadcastMeshAivExecutor][KernelRun]broadcast aiv failed, return[%d]", ret),
         ret);
+
+    ExtraArgs extraArgs;
+    CHK_RET(SetOpCache(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo, false));
  
     HCCL_INFO("[CollBroadcastMeshAivExecutor][KernelRun]broadcast aiv run success.");
  

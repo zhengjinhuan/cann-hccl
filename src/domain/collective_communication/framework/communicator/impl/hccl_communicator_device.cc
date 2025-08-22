@@ -367,6 +367,11 @@ namespace hccl
         return HCCL_SUCCESS;
     }
 
+    HcclResult HcclCommunicator::GetAivTag(s32 tagNum, bool isCapture, s32 &aivTag)
+    {
+        return HCCL_SUCCESS;
+    }
+
     HcclResult HcclCommunicator::CheckDeviceType(const DevType deviceType) const
     {
         return HCCL_SUCCESS;
@@ -458,11 +463,6 @@ namespace hccl
     }
 
     HcclResult HcclCommunicator::CreateCommCCLbuffer()
-    {
-        return HCCL_E_NOT_SUPPORT;
-    }
-
-    HcclResult HcclCommunicator::CreateCommExpBuffer()
     {
         return HCCL_E_NOT_SUPPORT;
     }
@@ -884,7 +884,7 @@ namespace hccl
         return HCCL_SUCCESS;
     }
 
-    HcclResult HcclCommunicator::BuildHierarchicalAlgOption(const std::string &algName)
+    HcclResult HcclCommunicator::BuildHierarchicalAlgOption(u32 *ahcConfInfo)
     {
         return HCCL_SUCCESS;
     }
@@ -960,7 +960,7 @@ namespace hccl
     }
 
     HcclResult HcclCommunicator::RegisterDfxInfo(const OpParam &param, AlgType algType,
-        std::vector<Stream> slaveStreams, bool isAiv)
+        const std::vector<Stream> &slaveStreams, bool isAiv)
     {
         return HCCL_SUCCESS;
     }
@@ -972,7 +972,7 @@ namespace hccl
 
     HcclResult HcclCommunicator::OrchestrateAicpu(const HcclCMDType &opType, const std::string &algName,
                                                   const OpParam &param, const AlgResourceResponse &algResource, const std::string &newTag, AlgType algType,
-                                                  bool isCustom)
+                                                  bool isCustom, bool needIncreAlloc)
     {
         return HCCL_SUCCESS;
     }
@@ -1068,7 +1068,7 @@ namespace hccl
     }
 
     HcclResult HcclCommunicator::CreateCommResource(const std::string &tag, rtStream_t aiCpuStream, bool isOpbaseMode,
-                                                    void **commContext)
+                                                    void **commContext, const std::string &algConfig)
     {
         return HCCL_SUCCESS;
     }
@@ -1366,5 +1366,30 @@ namespace hccl
     void HcclCommunicator::UnloadBinary(aclrtBinHandle &binHandle)
     {
         return;
+    }
+
+    HcclResult HcclCommunicator::GetCacheMap(std::unique_ptr<CollAlgOperator>& algOperator , OpParam& opParam, 
+        AlgType& algType, bool selectAivAlg, std::string& newTag)
+    {
+        return HCCL_SUCCESS;
+    }
+
+    HcclResult HcclCommunicator::ExecOpCache(HcclCMDType opType, OpParam &opParam, HcclCacheInfo& cacheInfo)
+    {
+        return HCCL_SUCCESS;
+    }
+
+    HcclResult HcclCommunicator::GetLocalCCLBuf(void **addr, uint32_t *size)
+    {
+        return HCCL_SUCCESS;
+    }
+ 
+    HcclResult HcclCommunicator::GetRemoteCCLBuf(uint32_t remoteRank, void **addr, uint32_t *size)
+    {
+        return HCCL_SUCCESS;
+    }
+    HcclResult HcclCommunicator::GetKFCWorkSpace(void **addr, uint32_t *size)
+    {
+        return HCCL_SUCCESS;
     }
 }

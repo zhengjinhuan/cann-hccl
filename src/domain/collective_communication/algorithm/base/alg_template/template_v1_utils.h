@@ -76,9 +76,6 @@ struct AdjInfo {
     std::vector<NslbDpAdjInfo> nsAdjInfo;
 };
 
-// coll_alg_utils.h
-u64 GetGlobalMaxUserInSize(const std::vector<SendRecvInfo> &allMeshAggregationSendRecvInfo);
-
 // broadcast_nb_binary_pub.h
 bool ShouldUseBinaryBroadcastOfNB(const u64 dataSize, const u32 rankSize, const u32 userRankSize,
     const float bandwidth);

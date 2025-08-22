@@ -25,7 +25,7 @@ public:
     __aicore__ inline int64_t GetDeterministicRankOffset(int64_t x);
  
      template<typename T>
-    __aicore__ inline void SumByPairs(__gm__ T *cclGMSelf, int64_t x, int64_t count, int32_t tag, int64_t flagOffsetBase);
+    __aicore__ inline void SumByPairs(__gm__ T *cclGMSelf, int64_t x, int64_t count, int32_t tag, int64_t flagOffsetBase, __gm__ T *outputGM);
  
     template<typename T>
     __aicore__ inline void ReduceWithFlagWrap(__gm__ T *cclGMSelf, __gm__ T *cclGMOther, uint64_t count, int32_t tag,
@@ -116,7 +116,7 @@ __aicore__ inline int64_t AivReduceScatterDeterMid910B::GetDeterministicRankOffs
  
 template<typename T>
 __aicore__ inline void AivReduceScatterDeterMid910B::SumByPairs(__gm__ T *cclGMSelf, int64_t x, int64_t count,
- int32_t tag, int64_t flagOffsetBase)
+ int32_t tag, int64_t flagOffsetBase, __gm__ T *outputGM)
 {
     int64_t multiple = GetDeterministicRankOffset(x);
     int64_t target = x - multiple;
@@ -147,7 +147,11 @@ __aicore__ inline void AivReduceScatterDeterMid910B::SumByPairs(__gm__ T *cclGMS
     __gm__ int32_t *flagCntDonePre = (__gm__ int32_t *)(GM_OUT[rank_] + flagOffsetTarget);
     __gm__ int32_t *flagCntSelf = (__gm__ int32_t *)(GM_OUT[rank_] + flagOffsetSelf);
     __gm__ int32_t *flagCntDoneSelf = (__gm__ int32_t *)(GM_OUT[rank_] + flagOffset3st);
-    ReduceWithFlagWrap(cclGMSelf + target * count, cclGMSelf + x * count, count, tag, flagCntDonePre, flagCntSelf, flagCntDoneSelf);
+    if (target == 0) {
+        ReduceWithFlagWrap(outputGM, cclGMSelf + x * count, count, tag, flagCntDonePre, flagCntSelf, flagCntDoneSelf);
+    } else {
+        ReduceWithFlagWrap(cclGMSelf + target * count, cclGMSelf + x * count, count, tag, flagCntDonePre, flagCntSelf, flagCntDoneSelf);
+    }
 }
  
 template<typename T>
@@ -226,6 +230,7 @@ __aicore__ inline void AivReduceScatterDeterMid910B::Process(GM_ADDR input, GM_A
     // 第一组 先从input拷贝到cclbuffer
     if (block_idx < blockNumPerGroup) {
         CpGM2GMWithFlagWrap(cclGMSelf + x * count, inputGM + x * count, count, (__gm__ int32_t *)(GM_OUT[rank_] + flagOffset1stCount), 8, tag);
+        return;
     } 
     // 第二组 拷贝cclbuffer前半部分到cllbuffer后半部分
     else if (blockNumPerGroup<=block_idx && block_idx < 2*blockNumPerGroup) {
@@ -234,50 +239,28 @@ __aicore__ inline void AivReduceScatterDeterMid910B::Process(GM_ADDR input, GM_A
         if (x == 0) {
             // 更新到3st区域
             flagCntSelf = (__gm__ int32_t *)(GM_OUT[rank_] + flagOffset3stCount);
+            CPGM2GMAccordingFlag(outputGM, cclGMOther + rank_ * count, count,
+                flagCntSelf, flagCntDoneOtner, tag, 8);
+        } else {
+            CPGM2GMAccordingFlag(cclGMSelf + allCount + x * count, cclGMOther + rank_ * count, count,
+                flagCntSelf, flagCntDoneOtner, tag, 8);
         }
- 
-        CPGM2GMAccordingFlag(cclGMSelf + allCount + x * count, cclGMOther + rank_ * count, count,
-            flagCntSelf, flagCntDoneOtner, tag, 8);
+        return;
     }
     // 第三组 进行reduce操作
     else{
-        if (x == 0) {
-            return;
-        }
-        int64_t lastOpCore = 0; 
-        if (rankSize_ >= DETERMINISTIC_RANKSIZE) {
-            SumByPairs(cclGMSelf + allCount, x, count, tag, flagOffsetBase);
-            lastOpCore = rankSize_ > DETERMINISTIC_RANKSIZE ? DETERMINISTIC_RANKSIZE : DOUBLE;
-        } else {
-            __gm__ int32_t *flagCntDonePre = (__gm__ int32_t *)(GM_OUT[rank_] + flagOffset3stCount - FLAG_SIZE);
-            __gm__ int32_t *flagCntSelf = (__gm__ int32_t *)(GM_OUT[rank_] + flagOffset2stCount);
-            __gm__ int32_t *flagCntDoneSelf = (__gm__ int32_t *)(GM_OUT[rank_] + flagOffset3stCount);
-            
-            ReduceWithFlagWrap(cclGMSelf + allCount, cclGMSelf + allCount + x * count, count, tag, 
-                flagCntDonePre, flagCntSelf, flagCntDoneSelf);
-            lastOpCore = rankSize_ - 1;
-        }
-        if (x == lastOpCore) {
-            SetSignalValue((__gm__ int32_t *)(GM_OUT[rank_] + flagOffsetBase + flagOffsetCheck), localSetTensor, tag);
-        }       
-    }
- 
-    // 第2组搬运cllbuffer到output
-    if (blockNumPerGroup <= block_idx && block_idx < DOUBLE * blockNumPerGroup) {
-        int32_t lastOpCore = rankSize_ - 1;
-        if (rankSize_ >= DETERMINISTIC_RANKSIZE) {
-            lastOpCore = rankSize_ > DETERMINISTIC_RANKSIZE ? DETERMINISTIC_RANKSIZE : DOUBLE;
-        }
-        __gm__ int32_t *ctrlFlagGMDone = (__gm__ int32_t *)(GM_OUT[x] + flagOffsetBase + (DOUBLE * rankSize_ + lastOpCore) * FLAG_SIZE);
-        WaitSignalValue((__gm__ int32_t *)(GM_OUT[rank_] + flagOffsetBase + flagOffsetCheck), localCheckTensor, tag);
-        int64_t copyLen = CeilDiv(count, rankSize_);
-        int64_t needCopy = copyLen;
-        if (x == rankSize_ - 1) {
-            needCopy = count - (rankSize_ - 1) * copyLen;
-        }
-
-        PipeBarrier<PIPE_ALL>();
-        CpGM2GM(outputGM + x * copyLen, cclGMSelf + allCount + x * copyLen, needCopy);
+        if (x != 0) { 
+            if (rankSize_ >= DETERMINISTIC_RANKSIZE) {
+                SumByPairs(cclGMSelf + allCount, x, count, tag, flagOffsetBase, outputGM);
+            } else {
+                __gm__ int32_t *flagCntDonePre = (__gm__ int32_t *)(GM_OUT[rank_] + flagOffset3stCount - FLAG_SIZE);
+                __gm__ int32_t *flagCntSelf = (__gm__ int32_t *)(GM_OUT[rank_] + flagOffset2stCount);
+                __gm__ int32_t *flagCntDoneSelf = (__gm__ int32_t *)(GM_OUT[rank_] + flagOffset3stCount);
+                
+                ReduceWithFlagWrap(outputGM, cclGMSelf + allCount + x * count, count, tag, 
+                    flagCntDonePre, flagCntSelf, flagCntDoneSelf);
+            }
+        }  
     }
 }
  

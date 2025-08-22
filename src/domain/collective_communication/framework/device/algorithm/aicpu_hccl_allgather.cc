@@ -262,7 +262,7 @@ HcclResult AicpuHcclAllgather::RunDoubleRingAllGather(HcclReduceOp opType, u64 s
         rcvAddr[1] = recvBuffer + rankDataSize;
     }
 
-    HCCL_INFO("DR allgather snd addr %p %p, rcv addr %p %p, size %lu", sndAddr[0], sndAddr[1], rcvAddr[0], rcvAddr[1],
+    HCCL_INFO("DR AllGather snd addr %p %p, rcv addr %p %p, size %lu", sndAddr[0], sndAddr[1], rcvAddr[0], rcvAddr[1],
         gatherSize);
     uint32_t mainStream = rankId_;
     uint32_t subStream = (rankId_ + 1U) % rankNum_;
@@ -278,7 +278,7 @@ HcclResult AicpuHcclAllgather::RunDoubleRingAllGather(HcclReduceOp opType, u64 s
         u64 curCount = (countLeft > maxCountPerLoop) ? maxCountPerLoop : countLeft;
         u64 curSize = curCount * unitSize_; // 单位 byte
 
-        HCCL_DEBUG("DR allgather: loop %u, snd addr[%u %u], rcv addr[%u %u], curCount[%llu], curSize[%llu]",
+        HCCL_DEBUG("DR AllGather: loop %u, snd addr[%u %u], rcv addr[%u %u], curCount[%llu], curSize[%llu]",
             loopIdx++, sndAddr[0], sndAddr[1], rcvAddr[0], rcvAddr[1], curCount, curSize);
 
         sndAddr[1] -= curSize;

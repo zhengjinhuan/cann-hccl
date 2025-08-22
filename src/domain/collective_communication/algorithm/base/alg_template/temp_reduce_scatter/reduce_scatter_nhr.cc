@@ -430,6 +430,10 @@ HcclResult ReduceScatterNHR::RunReduceScatterNHR(const u32 rank, const u32 rankS
 
             ret = linkRight->WaitFinAck(stream_);
             CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[ReduceScatterNHR][RunReduceScatterNHR] WaitFinAck failed"), ret);
+
+            if (barrierSwitchOn_) {
+                CHK_RET(ExecuteBarrier(linkLeft, linkRight));
+            }
         }
     }
     return HCCL_SUCCESS;

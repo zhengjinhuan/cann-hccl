@@ -64,10 +64,17 @@ HcclResult CollAlltoAllMeshAivSmallCountExecutor::CalBlockDim(u32& blockDim, u32
     }
 
     u32 bestBlockDim = blockDim;
-    if (isOpBase) {
+    if (isOpBase || topoAttr_.deviceType == DevType::DEV_TYPE_910B) {
         CHK_PRT_RET(blockDim_ < blockDim,
             HCCL_ERROR("[CollAlltoAllMeshAivSmallCountExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
             blockDim_, blockDim), HCCL_E_PARA);
+    } else if (!isOpBase && topoAttr_.deviceType == DevType::DEV_TYPE_910_93) {
+        CHK_PRT_RET(blockDim_ < rankSize,
+            HCCL_ERROR("[CollAlltoAllMeshAivSmallCountExecutor][CalBlockDim]aivCore[%u] is invalid, at lest need [%u].",
+            blockDim_, rankSize), HCCL_E_PARA);
+        if (blockDim_ < blockDim) {
+            blockDim = blockDim_ / rankSize * rankSize;
+        }
     }
 
     HCCL_INFO("[CollAlltoAllMeshAivSmallCountExecutor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u]",
@@ -136,6 +143,7 @@ HcclResult CollAlltoAllMeshAivSmallCountExecutor::GetAivExecParam(const OpParam&
     args.rankSize = localRankSize;
     args.len = execMem.count;
     args.dataType = param.All2AllDataDes.sendType;
+    args.unitSize = SIZE_TABLE[param.All2AllDataDes.sendType];
 
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollAlltoAllMeshAivSmallCountExecutor][Orchestrate]errNo[0x%016llx] tag[%s] excutor kernel "
@@ -199,6 +207,8 @@ HcclResult CollAlltoAllMeshAivSmallCountExecutor::KernelRun(const OpParam &param
     ret = ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo);
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollAlltoAllMeshAivSmallCountExecutor][KernelRun]alltoall aiv failed, return[%d]", ret), ret);
+
+    CHK_RET(SetOpCache(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo, false));
 
     HCCL_INFO("[CollAlltoAllMeshAivSmallCountExecutor][KernelRun]alltoall aiv run success.");
     return HCCL_SUCCESS;

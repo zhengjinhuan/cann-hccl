@@ -61,12 +61,9 @@ HcclResult CollAllReduceMeshAivSmallCountExecutor::CalBlockDim(u32& blockDim, u3
     blockDim = rankSize; // 默认情况使用rankSize个AIV
     u32 bestBlockDim = blockDim;
 
-    bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    if (isOpbase) {
-        CHK_PRT_RET(blockDim_ < blockDim,
-            HCCL_ERROR("[CollAllReduceMeshAivSmallCountExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
-            blockDim_, blockDim), HCCL_E_PARA);
-    }
+    CHK_PRT_RET(blockDim_ < blockDim,
+        HCCL_ERROR("[CollAllReduceMeshAivSmallCountExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
+        blockDim_, blockDim), HCCL_E_PARA);
 
     HCCL_INFO("[CollAllReduceMeshAivSmallCountExecutor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u]",
         blockDim, blockDim_, bestBlockDim);
@@ -172,7 +169,7 @@ HcclResult CollAllReduceMeshAivSmallCountExecutor::KernelRun(const OpParam &para
     u32 localRank = level0CommInfo.localRank;
     u32 localRankSize = level0CommInfo.localRankSize;
     HCCL_DEBUG("[CollAllReduceMeshAivSmallCountExecutor][KernelRun] userRank [%u] localRank [%u]", topoAttr_.userRank, localRank);
-
+ 
     for (u32 i = 0; i < localRankSize; i++) {
         if (i != localRank) {
             CHK_RET(level0CommInfo.links[i]->GetRemoteMem(UserMemType::INPUT_MEM, &(buffersIn[i])));
@@ -182,7 +179,7 @@ HcclResult CollAllReduceMeshAivSmallCountExecutor::KernelRun(const OpParam &para
             buffersOut[i] = execMem.outputMem.ptr();
         }
     }
-
+ 
     bool isOpbase = (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
     AivOpArgs opArgs {
         HcclCMDType::HCCL_CMD_ALLREDUCE, execMem.inputPtr, execMem.outputPtr, execMem.count,
@@ -203,6 +200,10 @@ HcclResult CollAllReduceMeshAivSmallCountExecutor::KernelRun(const OpParam &para
     }
 
     HcclResult ret = ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo);
+
+    ExtraArgs extraArgs;
+    CHK_RET(SetOpCache(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo, false));
+
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollAllReduceMeshAivSmallCountExecutor][KernelRun]allreduce aiv failed, return[%d]", ret), ret);
 

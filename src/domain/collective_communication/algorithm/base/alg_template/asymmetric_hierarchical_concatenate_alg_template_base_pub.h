@@ -35,6 +35,8 @@ public:
     HcclResult SetFftsPhase(u32 &fftsPhase);
  
     u64 reduceAttr_;
+    bool needTraslateSliceAddr_;//是否需要地址映射，当前仅 reduce scatter 和 allgather 需要设置
+    std::vector<Slice> physicalSlices_;//记录传入的物理slice切片，算法计算的 slices_为逻辑切片，执行时需要转换为物理切片
 protected:
     virtual HcclResult CommAHCInfoInit();
     virtual HcclResult DisposeSubGroups(const u32 rank);
@@ -42,7 +44,7 @@ protected:
     HcclResult PrepareRunAsync(const u32 rank, const u32 rankSize, const std::vector<LINK> &links) override;
     HcclResult PrepareAlgTemplate (std::unique_ptr<AlgTemplateBase> &tempAlg, const std::vector<Slice> &slices,
         AHCOpType opType);
-    HcclResult RunInstance(const u32 rank, const std::vector<LINK> &links, const std::vector<Slice> &slices,
+    HcclResult RunInstance(const u32 rank, const std::vector<LINK> &links, std::vector<Slice> &slices,
         std::unique_ptr<AlgTemplateBase> &tempAlg, AHCOpType opType);
     HcclResult MemcpyForSingleOp(const u32 rank, AHCOpType opType);
     
@@ -56,7 +58,6 @@ protected:
     bool extendFlag_;
     AHCExtendPreparePara ahcExtendPreparePara_;
 private:
-    u32 fftsPhase_; // 表示 AHC 算法内部的多个子图阶段，0为默认phase，算法内部从1开始
 };
  
 class AllGatherAHCBase : public AHCAlgTemplateBase {

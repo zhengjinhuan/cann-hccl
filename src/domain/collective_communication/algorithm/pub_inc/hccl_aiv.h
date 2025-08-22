@@ -110,7 +110,7 @@ struct AivOpArgs {
     u32 root;
     bool isOpBase;
 };
-
+ 
 // 表示拓扑信息的参数
 struct AivTopoArgs {
     u32 rank;
@@ -120,17 +120,17 @@ struct AivTopoArgs {
     u32 serverNum;
     DevType devType;
     std::string identify;
-
+ 
     AivTopoArgs(u32 rank, u32 rankSize, u32 devId = MAX_RANK_SIZE, u32 serverId = 0, u32 serverNum = 1,
         DevType devType = DevType::DEV_TYPE_910B, std::string identify= "INVALID_COMM")
     : rank(rank), rankSize(rankSize), devId(devId), serverId(serverId), serverNum(serverNum), devType(devType), identify(identify)
     {
     }
 };
-
+ 
 // 表示AIV所需要的资源参数
 struct AivResourceArgs {
-    const std::string &commTag;
+    std::string commTag;
     rtStream_t stream;
     void** buffersIn; // 注册的CCLIN地址，所有卡可访问
     void** buffersOut; // 注册的CCLOUT地址，所有卡可访问
@@ -138,23 +138,38 @@ struct AivResourceArgs {
     u32 blockDim;
     s32 aivTag;
 };
-
+ 
 // 表示AIV算法流程控制的参数
 struct AivAlgArgs {
     s32 step;
     bool isSmallCount;
     u32 deterministic;
-
+ 
     explicit AivAlgArgs(s32 step = -1, bool isSmallCount = false, u32 deterministic = 0)
     : step(step), isSmallCount(isSmallCount), deterministic(deterministic)
     {
     }
 };
-
+ 
 // 表示AIVProfiling所需要的参数
 struct AivProfilingInfo{
     uint64_t beginTime = 0;
     OpCounterInfo counter;
+};
+
+struct HcclCacheInfo {
+    bool isUseCache = false;
+    AivOpArgs opArgs;
+    AivTopoArgs topoArgs{0, 0};
+    AivResourceArgs resourceArgs{"", nullptr, nullptr, nullptr, 0, 0, 0};
+    AivAlgArgs algArgs;
+    AivProfilingInfo profilingInfo;
+    ExtraArgs extraArgs;
+    void* buffersIn[MAX_RANK_SIZE] = {}; // 注册的CCLIN地址，所有卡可访问
+    void* buffersOut[MAX_RANK_SIZE] = {}; // 注册的CCLOUT地址，所有卡可访问
+    AlgType algType;
+    bool selectAivAlg = false;
+    std::string newTag;
 };
 
 // 表示AIVSuperKernel所需要的参数
@@ -168,7 +183,7 @@ using AivSuperKernelArgs = struct AivSuperKernelArgsDef {
     u64 unitSize;
     u64 reduceOp;
     u64 blockdim;
-    s64 tag; // 第几次调用，定时重置成1
+    s32 tag; // 第几次调用，定时重置成1
     s64 clearEnable;
  
     AivSuperKernelArgsDef(void** buffIn, void** buffOut, u32 rank,
@@ -185,7 +200,7 @@ using AivSuperKernelArgs = struct AivSuperKernelArgsDef {
 
 HcclResult RegisterKernel(DevType deviceType);
 
-HcclResult ClearAivSyncBuf(void** cclBuffersOut, rtStream_t stream, const AivTopoArgs &topoArgs);
+HcclResult ClearAivSyncBuf(void** cclBuffersOut, rtStream_t stream, const AivTopoArgs &topoArgs, u32 deterministic=0);
 
 inline s32 GetNextAivTag(s32 curTag, s32 tagIncre = 1) { return (curTag + tagIncre - 1) % TAG_RESET_COUNT + 1; }
 

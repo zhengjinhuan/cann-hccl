@@ -532,7 +532,7 @@ HcclResult TopoinfoRanktableStandard::GetCloudDevList(nlohmann::json &instanceLi
                     HCCL_ERROR("[Get][CloudDevList]deviceIp[%s] is invalid", deviceIp.c_str()), ret);
             }
         } else {
-            HCCL_INFO("sigle server don't need devIP");
+            HCCL_INFO("single server don't need devIP");
         }
         rankinfo.deviceInfo.deviceIp.push_back(ipAddr);
         rankinfo.serverId = serverId;
@@ -595,7 +595,7 @@ HcclResult TopoinfoRanktableStandard::GetDevList(nlohmann::json &instanceList, u
                     HCCL_ERROR("[Get][DevList]deviceIp[%s] is invalid", deviceIp.c_str()), ret);
             }
         } else {
-            HCCL_INFO("sigle server don't need devIP");
+            HCCL_INFO("single server don't need devIP");
         }
         rankinfo.deviceInfo.deviceIp.push_back(ipAddr);
 

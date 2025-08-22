@@ -176,6 +176,11 @@ bool HcclAlg::GetAicpuUnfoldConfig() const
     return topoMatcher_->GetAicpuUnfoldConfig();
 }
 
+bool HcclAlg::GetAivModeConfig() const
+{
+    return topoMatcher_->GetAivModeConfig();
+}
+
 HcclResult HcclAlg::SetAicpuUnfoldConfig(const bool aicpuUnfold)
 {
     CHK_RET(topoMatcher_->SetAicpuUnfoldConfig(aicpuUnfold));

@@ -70,7 +70,7 @@ HcclResult CollReduceScatterExecutor::Orchestrate(OpParam& param, AlgResourceRes
         }
         // 在Level1和Level2执行RunLoop
         if (topoAttr_.serverNum > 1) {
-            ret = RunLoop(param, algRes);
+            ret = RunLoop(param, algRes); 
         } else {        // 单机场景，数据直接从UserInput搬到UserOutput
             u64 totalSize = count * SIZE_TABLE[dataType];
             DeviceMem srcMem = DeviceMem::create(static_cast<u8 *>(algRes.paramInputMem.ptr()) + totalSize * topoAttr_.userRank, totalSize);
@@ -242,7 +242,7 @@ HcclResult CollReduceScatterExecutor::RunLoopInner(OpParam &param, const ReduceT
     }
 
     HcclResult ret = HCCL_SUCCESS;
-    if (!desc_.isZeroCopy) {
+    if (!desc_.isZeroCopy) {  
         ret = KernelRun(param, execMem);
     } else {
         ret = KernelRunInterServer(param, execMem);

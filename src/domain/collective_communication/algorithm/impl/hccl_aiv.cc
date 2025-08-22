@@ -36,6 +36,7 @@ constexpr u32 RANK_FOUR = 4;
 constexpr u32 RANK_FIVE = 5;
 constexpr u32 RANK_SIX = 6;
 constexpr u32 RANK_SEVEN = 7;
+constexpr u32 MAX_ARGS_SIZE_A3_STRUCT = 9;
 
 constexpr u32 AIV_BUFFER_PING_PONG_FACTOR = 2;
 
@@ -47,6 +48,7 @@ constexpr u32 AIV_FLAG_AREA_SIZE = 1024 * 1024;
 enum class KernelArgsType {
     ARGS_TYPE_SERVER = 0, // kernel参数为单机内
     ARGS_TYPE_SUPERPOD = 1, // kernel参数包含多机，当前仅A3 AlltoAllV跨机场景
+    ARGS_TYPE_A3_CROSSNODE = 2, // kernel参数为A3跨机
     ARGS_TYPE_DEFAULT
 };
 
@@ -71,6 +73,12 @@ static std::vector<AivKernelInfo> g_aivKernelInfoList = {
     {"aiv_all_reduce_int32_t", HcclCMDType::HCCL_CMD_ALLREDUCE, HcclDataType::HCCL_DATA_TYPE_INT32},
     {"aiv_all_reduce_int8_t", HcclCMDType::HCCL_CMD_ALLREDUCE, HcclDataType::HCCL_DATA_TYPE_INT8},
     {"aiv_all_reduce_bfloat16_t", HcclCMDType::HCCL_CMD_ALLREDUCE, HcclDataType::HCCL_DATA_TYPE_BFP16},
+    {"aiv_all_reduce_cn_float", HcclCMDType::HCCL_CMD_ALLREDUCE, HcclDataType::HCCL_DATA_TYPE_FP32, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_reduce_cn_half", HcclCMDType::HCCL_CMD_ALLREDUCE, HcclDataType::HCCL_DATA_TYPE_FP16, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_reduce_cn_int16_t", HcclCMDType::HCCL_CMD_ALLREDUCE, HcclDataType::HCCL_DATA_TYPE_INT16, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_reduce_cn_int32_t", HcclCMDType::HCCL_CMD_ALLREDUCE, HcclDataType::HCCL_DATA_TYPE_INT32, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_reduce_cn_int8_t", HcclCMDType::HCCL_CMD_ALLREDUCE, HcclDataType::HCCL_DATA_TYPE_INT8, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_reduce_cn_bfloat16_t", HcclCMDType::HCCL_CMD_ALLREDUCE, HcclDataType::HCCL_DATA_TYPE_BFP16, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
     // alltoall alltoallvc
     {"aiv_all_to_all_vc_half", HcclCMDType::HCCL_CMD_ALLTOALLVC, HcclDataType::HCCL_DATA_TYPE_FP16},
     {"aiv_all_to_all_vc_int16_t", HcclCMDType::HCCL_CMD_ALLTOALLVC, HcclDataType::HCCL_DATA_TYPE_INT16},
@@ -127,6 +135,12 @@ static std::vector<AivKernelInfo> g_aivKernelInfoList = {
     {"aiv_reduce_scatter_int32_t", HcclCMDType::HCCL_CMD_REDUCE_SCATTER, HcclDataType::HCCL_DATA_TYPE_INT32},
     {"aiv_reduce_scatter_int8_t", HcclCMDType::HCCL_CMD_REDUCE_SCATTER, HcclDataType::HCCL_DATA_TYPE_INT8},
     {"aiv_reduce_scatter_bfloat16_t", HcclCMDType::HCCL_CMD_REDUCE_SCATTER, HcclDataType::HCCL_DATA_TYPE_BFP16},
+    {"aiv_reduce_scatter_cn_float", HcclCMDType::HCCL_CMD_REDUCE_SCATTER, HcclDataType::HCCL_DATA_TYPE_FP32, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_reduce_scatter_cn_half", HcclCMDType::HCCL_CMD_REDUCE_SCATTER, HcclDataType::HCCL_DATA_TYPE_FP16, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_reduce_scatter_cn_int16_t", HcclCMDType::HCCL_CMD_REDUCE_SCATTER, HcclDataType::HCCL_DATA_TYPE_INT16, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_reduce_scatter_cn_int32_t", HcclCMDType::HCCL_CMD_REDUCE_SCATTER, HcclDataType::HCCL_DATA_TYPE_INT32, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_reduce_scatter_cn_int8_t", HcclCMDType::HCCL_CMD_REDUCE_SCATTER, HcclDataType::HCCL_DATA_TYPE_INT8, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_reduce_scatter_cn_bfloat16_t", HcclCMDType::HCCL_CMD_REDUCE_SCATTER, HcclDataType::HCCL_DATA_TYPE_BFP16, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
     // reducescatterv
     {"aiv_reduce_scatter_v_float", HcclCMDType::HCCL_CMD_REDUCE_SCATTER_V, HcclDataType::HCCL_DATA_TYPE_FP32},
     {"aiv_reduce_scatter_v_half", HcclCMDType::HCCL_CMD_REDUCE_SCATTER_V, HcclDataType::HCCL_DATA_TYPE_FP16},
@@ -144,6 +158,15 @@ static std::vector<AivKernelInfo> g_aivKernelInfoList = {
     {"aiv_all_gather_int8_t", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_INT8},
     {"aiv_all_gather_uint8_t", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_UINT8},
     {"aiv_all_gather_bfloat16_t", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_BFP16},
+    {"aiv_all_gather_cn_half", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_FP16, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_gather_cn_int16_t", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_INT16, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_gather_cn_uint16_t", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_UINT16, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_gather_cn_float", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_FP32, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_gather_cn_int32_t", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_INT32, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_gather_cn_uint32_t", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_UINT32, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_gather_cn_int8_t", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_INT8, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_gather_cn_uint8_t", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_UINT8, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
+    {"aiv_all_gather_cn_bfloat16_t", HcclCMDType::HCCL_CMD_ALLGATHER, HcclDataType::HCCL_DATA_TYPE_BFP16, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
      // allgatherv
     {"aiv_all_gather_v_half", HcclCMDType::HCCL_CMD_ALLGATHER_V, HcclDataType::HCCL_DATA_TYPE_FP16},
     {"aiv_all_gather_v_int16_t", HcclCMDType::HCCL_CMD_ALLGATHER_V, HcclDataType::HCCL_DATA_TYPE_INT16},
@@ -154,7 +177,7 @@ static std::vector<AivKernelInfo> g_aivKernelInfoList = {
     {"aiv_all_gather_v_int8_t", HcclCMDType::HCCL_CMD_ALLGATHER_V, HcclDataType::HCCL_DATA_TYPE_INT8},
     {"aiv_all_gather_v_uint8_t", HcclCMDType::HCCL_CMD_ALLGATHER_V, HcclDataType::HCCL_DATA_TYPE_UINT8},
     {"aiv_all_gather_v_bfloat16_t", HcclCMDType::HCCL_CMD_ALLGATHER_V, HcclDataType::HCCL_DATA_TYPE_BFP16},
-         // broadcast
+    // broadcast
     {"aiv_broadcast_half", HcclCMDType::HCCL_CMD_BROADCAST, HcclDataType::HCCL_DATA_TYPE_FP16},
     {"aiv_broadcast_int16_t", HcclCMDType::HCCL_CMD_BROADCAST, HcclDataType::HCCL_DATA_TYPE_INT16},
     {"aiv_broadcast_uint16_t", HcclCMDType::HCCL_CMD_BROADCAST, HcclDataType::HCCL_DATA_TYPE_UINT16},
@@ -166,6 +189,7 @@ static std::vector<AivKernelInfo> g_aivKernelInfoList = {
     {"aiv_broadcast_bfloat16_t", HcclCMDType::HCCL_CMD_BROADCAST, HcclDataType::HCCL_DATA_TYPE_BFP16},
     // 同步
     {"hccl_aiv_sync", HcclCMDType::HCCL_CMD_INVALID, HcclDataType::HCCL_DATA_TYPE_RESERVED},
+    {"hccl_aiv_sync_cn", HcclCMDType::HCCL_CMD_INVALID, HcclDataType::HCCL_DATA_TYPE_RESERVED, KernelArgsType::ARGS_TYPE_A3_CROSSNODE},
 };
 
 using AivKernelArgs = struct AivKernelArgsDef {
@@ -302,6 +326,45 @@ using AivExtraKernelArgsV2 = struct AivExtraKernelArgsV2Def {
         if (extraArgsPtr != nullptr) {
             extraArgs = *extraArgsPtr;
         }
+    }
+};
+
+// A3 除了AlltoAll、AlltoAllV专用 
+using AivKernelArgsV3 = struct AivKernelArgsV3Def {
+    // buffesrIn、buffersOut、bufferSize、headCounterAddr、tailCounterAddr、addOneAddr、isEnbaleCounter
+    u64 massArgs[MAX_ARGS_SIZE_A3_STRUCT] = {}; 
+    const void* input;
+    const void* output;
+    u32 rank;
+    u32 rankSize;
+    u64 len;
+    u32 dataType;
+    u32 reduceOp;
+    u32 root;
+    s32 tag; 
+    bool isOpBase;
+    u32 serverNum;
+    u32 devType;
+    u32 deterministic;
+
+   AivKernelArgsV3Def(void** buffIn, void** buffOut, const void* input, const void* output, u32 rank,
+        u32 rankSize, u64 len, u32 dataType, u32 reduceOp, u32 root, s32 tag, bool isOpBase = true,
+        u64 bufferSize = 200 * 1024 * 1024, u32 serverNum = 1, u32 devType = 2, void* headCounterAddr = nullptr,
+        void* tailCounterAddr = nullptr, void* addOneAddr = nullptr,
+        bool isEnableCounter = false, u32 deterministic = 0)
+        : input(input), output(output), rank(rank), rankSize(rankSize), len(len), dataType(dataType),
+        reduceOp(reduceOp), root(root), tag(tag), isOpBase(isOpBase),
+        serverNum(serverNum), devType(devType), deterministic(deterministic)
+    {
+        massArgs[0] = reinterpret_cast<u64>(buffIn[0]);
+        massArgs[1] = reinterpret_cast<u64>(buffIn[1]);
+        massArgs[2] = reinterpret_cast<u64>(buffOut[0]);
+        massArgs[3] = reinterpret_cast<u64>(buffOut[1]);
+        massArgs[4] = reinterpret_cast<u64>(bufferSize);
+        massArgs[5] = reinterpret_cast<u64>(headCounterAddr);
+        massArgs[6] = reinterpret_cast<u64>(tailCounterAddr);
+        massArgs[7] = reinterpret_cast<u64>(addOneAddr);
+        massArgs[8] = isEnableCounter ? 1 : 0;
     }
 };
 
@@ -460,54 +523,67 @@ HcclResult RegisterKernel(DevType deviceType)
 }
 
 HcclResult Barrier(void** cclBuffersOut, u32 rank, u32 rankSize, rtStream_t stream, s32 step, u32 serverNum, u32 devType,
-                const std::string& comm)
+                const std::string& comm, u32 deterministic=0)
 {
     uint64_t beginTime = 0;
     SetAivProfilingInfoBeginTime(beginTime);
-    AivKernelArgs aivKernelArgs {
-        cclBuffersOut, cclBuffersOut, nullptr, nullptr, rank, rankSize, 0,
-        HcclDataType::HCCL_DATA_TYPE_RESERVED, HcclReduceOp::HCCL_REDUCE_RESERVED, 0, step,
-        false, 0, 0, false, serverNum, devType
-    };
-    
-    rtTaskCfgInfo_t taskCfgInfo = { 0, 0, 1 };
-    rtArgsEx_t argsEx { &aivKernelArgs, nullptr, sizeof(aivKernelArgs), 0, 0, 0, 0, 0 };
-    HcclResult ret = hrtKernelLaunchWithFlagV2(GetStubFunc(HcclCMDType::HCCL_CMD_INVALID,
-        HcclDataType::HCCL_DATA_TYPE_RESERVED), rankSize < MAX_BLOCK_DIM ? rankSize: MAX_BLOCK_DIM,
-        &argsEx, nullptr, stream, 0, &taskCfgInfo);
-    struct TaskParaGeneral taskParaGeneral;
 
-    u8* flagAddr;
-    if (devType == static_cast<u32>(DevType::DEV_TYPE_910_93) && serverNum > 1) {
+    u8* flagAddr = nullptr;
+    HcclResult ret = HcclResult::HCCL_E_PARA;
+    rtTaskCfgInfo_t taskCfgInfo = { 0, 0, 1 };
+    if (devType == static_cast<u32>(DevType::DEV_TYPE_910_93) && (serverNum > 1 || deterministic==1)) {
         flagAddr = static_cast<u8 *>(cclBuffersOut[0]);
+        AivKernelArgsV3 aivKernelArgs {
+            cclBuffersOut, cclBuffersOut, nullptr, nullptr, rank, rankSize, 0,
+            HcclDataType::HCCL_DATA_TYPE_RESERVED, HcclReduceOp::HCCL_REDUCE_RESERVED, 0, step,
+            false, 0, serverNum, devType, nullptr, nullptr, nullptr, false, deterministic
+        };
+        rtArgsEx_t argsEx { &aivKernelArgs, nullptr, sizeof(aivKernelArgs), 0, 0, 0, 0, 0 };
+
+        ret = hrtKernelLaunchWithFlagV2(GetStubFunc(HcclCMDType::HCCL_CMD_INVALID,
+            HcclDataType::HCCL_DATA_TYPE_RESERVED, KernelArgsType::ARGS_TYPE_A3_CROSSNODE),
+            rankSize < MAX_BLOCK_DIM ? rankSize: MAX_BLOCK_DIM,
+            &argsEx, nullptr, stream, 0, &taskCfgInfo);
     } else {
         flagAddr = static_cast<u8 *>(cclBuffersOut[rank]);
-    }
+        AivKernelArgs aivKernelArgs {
+            cclBuffersOut, cclBuffersOut, nullptr, nullptr, rank, rankSize, 0,
+            HcclDataType::HCCL_DATA_TYPE_RESERVED, HcclReduceOp::HCCL_REDUCE_RESERVED, 0, step,
+            false, 0, 0, false, serverNum, devType
+        };
+        aivKernelArgs.deterministic = deterministic;
+        rtArgsEx_t argsEx { &aivKernelArgs, nullptr, sizeof(aivKernelArgs), 0, 0, 0, 0, 0 };
 
+        ret = hrtKernelLaunchWithFlagV2(GetStubFunc(HcclCMDType::HCCL_CMD_INVALID,
+            HcclDataType::HCCL_DATA_TYPE_RESERVED), rankSize < MAX_BLOCK_DIM ? rankSize: MAX_BLOCK_DIM,
+            &argsEx, nullptr, stream, 0, &taskCfgInfo);
+    }
+    
+    struct TaskParaGeneral taskParaGeneral;
     TaskParaAiv taskParaAiv(HcclCMDType::HCCL_CMD_INVALID, step, 0,
                 rankSize < MAX_BLOCK_DIM ? rankSize: MAX_BLOCK_DIM, rankSize, -1, flagAddr, rank);
-
     taskParaGeneral.isMainStream = true;
     taskParaGeneral.stream = stream;
     taskParaGeneral.beginTime = beginTime;
     taskParaGeneral.aiv = taskParaAiv;
 
     AlgWrap::GetInstance().TaskAivProfiler(comm, taskParaGeneral);
+
     CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[AIV][Barrier] errNo[0x%016llx] rtKernelLaunch aiv fail, "
         "return[%d]", HCCL_ERROR_CODE(HCCL_E_RUNTIME), ret), HCCL_E_RUNTIME);
     return HCCL_SUCCESS;
 }
 
-HcclResult ClearAivSyncBuf(void** cclBuffersOut, rtStream_t stream,  const AivTopoArgs &topoArgs)
+HcclResult ClearAivSyncBuf(void** cclBuffersOut, rtStream_t stream, const AivTopoArgs &topoArgs, u32 deterministic)
 {
     u32 rank = topoArgs.rank;
     u32 rankSize = topoArgs.rankSize;
     u32 serverNum = topoArgs.serverNum;
     u32 devType = static_cast<u32>(topoArgs.devType);
-    CHK_RET(Barrier(cclBuffersOut, rank, rankSize, stream, 1, serverNum, devType, topoArgs.identify));
+    CHK_RET(Barrier(cclBuffersOut, rank, rankSize, stream, 1, serverNum, devType, topoArgs.identify, deterministic));
 
     u8* flagAddr;
-    if (topoArgs.devType == DevType::DEV_TYPE_910_93 && serverNum > 1) {
+    if (topoArgs.devType == DevType::DEV_TYPE_910_93 && (serverNum > 1 || deterministic == 1) ) {
         flagAddr = static_cast<u8 *>(cclBuffersOut[0]);
     } else {
         flagAddr = static_cast<u8 *>(cclBuffersOut[rank]);
@@ -518,7 +594,7 @@ HcclResult ClearAivSyncBuf(void** cclBuffersOut, rtStream_t stream,  const AivTo
 
     CHK_RET(hrtMemAsyncCopy(flagMem.ptr(), AIV_FLAG_AREA_SIZE, zeroMem.ptr(), AIV_FLAG_AREA_SIZE,
         HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_DEVICE, stream));
-    CHK_RET(Barrier(cclBuffersOut, rank, rankSize, stream, RESET_TAIL_SYNC_TAG, serverNum, devType, topoArgs.identify));
+    CHK_RET(Barrier(cclBuffersOut, rank, rankSize, stream, RESET_TAIL_SYNC_TAG, serverNum, devType, topoArgs.identify, deterministic));
     HCCL_INFO("[AIV][ClearAivSyncBuf] clearaiv done");
     return HCCL_SUCCESS;
 }
@@ -556,7 +632,7 @@ HcclResult ExecuteKernelLaunchInner(const AivOpArgs &opArgs, const AivTopoArgs &
         GetDataTypeEnumStr(opArgs.dataType).c_str(), GetReduceOpEnumStr(opArgs.op).c_str(), opArgs.root,
         resourceArgs.aivTag, opArgs.isOpBase, resourceArgs.bufferSize, algArgs.step, algArgs.isSmallCount,
         topoArgs.serverNum, topoArgs.devType, args, argsSize, algArgs.deterministic);
- 
+
     HCCL_DEBUG("[AIV][ExecuteKernelLaunch] buffersIn [%p] [%p] [%p] [%p] [%p] [%p] [%p] [%p] "\
         "buffersOut [%p] [%p] [%p] [%p] [%p] [%p] [%p] [%p]", resourceArgs.buffersIn[RANK_ZERO],
         resourceArgs.buffersIn[RANK_ONE], resourceArgs.buffersIn[RANK_TWO], resourceArgs.buffersIn[RANK_THREE],
@@ -566,24 +642,30 @@ HcclResult ExecuteKernelLaunchInner(const AivOpArgs &opArgs, const AivTopoArgs &
         resourceArgs.buffersOut[RANK_FIVE], resourceArgs.buffersOut[RANK_SIX], resourceArgs.buffersOut[RANK_SEVEN]);
 
     KernelArgsType argsType = KernelArgsType::ARGS_TYPE_SERVER;
-    bool ifMultiServer91093 = topoArgs.devType == DevType::DEV_TYPE_910_93 &&  topoArgs.serverNum > 1;
-    if (topoArgs.devType == DevType::DEV_TYPE_910_93 && opArgs.cmdType == HcclCMDType::HCCL_CMD_ALLTOALLV &&
-        topoArgs.serverNum > 1) {
-        argsType = KernelArgsType::ARGS_TYPE_SUPERPOD;
+
+    bool isLimitCmdType = (opArgs.cmdType == HcclCMDType::HCCL_CMD_ALLREDUCE) || (opArgs.cmdType == HcclCMDType::HCCL_CMD_ALLGATHER) ||
+     (opArgs.cmdType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER);
+    bool ifMultiServer91093 = topoArgs.devType == DevType::DEV_TYPE_910_93 && (topoArgs.serverNum > 1 || algArgs.deterministic == 1);
+    if (ifMultiServer91093) {
+        if (isLimitCmdType){
+            argsType = KernelArgsType::ARGS_TYPE_A3_CROSSNODE;
+        }else if(opArgs.cmdType == HcclCMDType::HCCL_CMD_ALLTOALLV){
+            argsType = KernelArgsType::ARGS_TYPE_SUPERPOD;
+        }
     }
 
     rtTaskCfgInfo_t taskCfgInfo = { 0, 0, 1 };
     rtArgsEx_t argsEx { args, nullptr, argsSize, 0, 0, 0, 0, 0 };
+
     HcclResult ret = hrtKernelLaunchWithFlagV2(GetStubFunc(opArgs.cmdType, opArgs.dataType, argsType),
         resourceArgs.blockDim, &argsEx, nullptr, resourceArgs.stream, 0, &taskCfgInfo);
     TaskAivProfilerWrap(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo,
         ifMultiServer91093 ? resourceArgs.buffersOut[0]: resourceArgs.buffersOut[topoArgs.rank]);
-
     if (resourceArgs.aivTag == TAG_RESET_COUNT) {
         if (opArgs.isOpBase) {
             SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB);
         }
-        ClearAivSyncBuf(resourceArgs.buffersOut, resourceArgs.stream, topoArgs);
+        ClearAivSyncBuf(resourceArgs.buffersOut, resourceArgs.stream, topoArgs, algArgs.deterministic);
         if (opArgs.isOpBase) {
             SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
         }
@@ -596,23 +678,35 @@ HcclResult ExecuteKernelLaunchInner(const AivOpArgs &opArgs, const AivTopoArgs &
 
 // Kernel单次调用Launch外部接口
 HcclResult ExecuteKernelLaunch(const AivOpArgs &opArgs, const AivTopoArgs &topoArgs,
-    const AivResourceArgs &resourceArgs, const AivAlgArgs &algArgs,
-    AivProfilingInfo& aivProfilingInfo)
+    const AivResourceArgs &resourceArgs, const AivAlgArgs &algArgs, AivProfilingInfo& aivProfilingInfo)
 {
     SetAivProfilingInfoBeginTime(aivProfilingInfo);
     CHK_PTR_NULL(resourceArgs.buffersIn);
     CHK_PTR_NULL(resourceArgs.buffersOut);
 
-    AivKernelArgs aivKernelArgs {
-        resourceArgs.buffersIn, resourceArgs.buffersOut, opArgs.input, opArgs.output,
-        topoArgs.rank, topoArgs.rankSize, opArgs.count, opArgs.dataType, opArgs.op, opArgs.root, resourceArgs.aivTag,
-        opArgs.isOpBase, resourceArgs.bufferSize, algArgs.step, algArgs.isSmallCount, topoArgs.serverNum,
-        static_cast<u32>(topoArgs.devType), reinterpret_cast<void*>(aivProfilingInfo.counter.headCountMem),
-        reinterpret_cast<void*>(aivProfilingInfo.counter.tailCountMem), reinterpret_cast<void*>(aivProfilingInfo.counter.addOneMem),
-        aivProfilingInfo.counter.memSize, aivProfilingInfo.counter.isEnableCounter, algArgs.deterministic
-    };
-    CHK_RET(ExecuteKernelLaunchInner(opArgs, topoArgs, resourceArgs, algArgs, &aivKernelArgs,
-        sizeof(aivKernelArgs), aivProfilingInfo));
+    bool isLimitCmdType = (opArgs.cmdType == HcclCMDType::HCCL_CMD_ALLREDUCE) || (opArgs.cmdType == HcclCMDType::HCCL_CMD_ALLGATHER) ||
+     (opArgs.cmdType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER);
+    if(topoArgs.devType == DevType::DEV_TYPE_910_93 && (topoArgs.serverNum > 1 || algArgs.deterministic==1) && isLimitCmdType){
+        AivKernelArgsV3 aivKernelArgs{
+            resourceArgs.buffersIn, resourceArgs.buffersOut, opArgs.input, opArgs.output,
+            topoArgs.rank, topoArgs.rankSize, opArgs.count, opArgs.dataType, opArgs.op, opArgs.root, resourceArgs.aivTag,
+            opArgs.isOpBase, resourceArgs.bufferSize, topoArgs.serverNum,
+            static_cast<u32>(topoArgs.devType), reinterpret_cast<void*>(aivProfilingInfo.counter.headCountMem),
+            reinterpret_cast<void*>(aivProfilingInfo.counter.tailCountMem), reinterpret_cast<void*>(aivProfilingInfo.counter.addOneMem),
+            aivProfilingInfo.counter.isEnableCounter, algArgs.deterministic
+        };
+        CHK_RET(ExecuteKernelLaunchInner(opArgs, topoArgs, resourceArgs, algArgs, &aivKernelArgs, sizeof(aivKernelArgs), aivProfilingInfo));
+    }else{
+        AivKernelArgs aivKernelArgs {
+            resourceArgs.buffersIn, resourceArgs.buffersOut, opArgs.input, opArgs.output,
+            topoArgs.rank, topoArgs.rankSize, opArgs.count, opArgs.dataType, opArgs.op, opArgs.root, resourceArgs.aivTag,
+            opArgs.isOpBase, resourceArgs.bufferSize, algArgs.step, algArgs.isSmallCount, topoArgs.serverNum,
+            static_cast<u32>(topoArgs.devType), reinterpret_cast<void*>(aivProfilingInfo.counter.headCountMem),
+            reinterpret_cast<void*>(aivProfilingInfo.counter.tailCountMem), reinterpret_cast<void*>(aivProfilingInfo.counter.addOneMem),
+            aivProfilingInfo.counter.memSize, aivProfilingInfo.counter.isEnableCounter, algArgs.deterministic
+        };
+        CHK_RET(ExecuteKernelLaunchInner(opArgs, topoArgs, resourceArgs, algArgs, &aivKernelArgs, sizeof(aivKernelArgs), aivProfilingInfo));
+    }
 
     return HCCL_SUCCESS;
 }

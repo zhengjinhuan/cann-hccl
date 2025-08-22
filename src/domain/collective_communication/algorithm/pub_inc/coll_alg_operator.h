@@ -53,8 +53,8 @@ public:
     HcclResult PrepareCommInfoToDevice(const std::string& algName, AlgResourceResponse& algResource);
     virtual HcclResult GetAdjInfo(const std::string& algName, OpParam& param, AlgResourceResponse& algResource, AdjInfo& nslbAdjInfo);
     // batchsendrecv判断是否需要增量建链
-    HcclResult CalcIncreLinkRequest(const std::string& algName, const OpParam& param,
-        AlgResourceRequest& resourceRequest);
+    HcclResult CalcIncreLinkRequest(const std::string& algName, const OpParam& param, std::set<u32>& ranksLinked,
+        AlgResourceRequest& resourceRequest, bool& needIncreLink);
     AlgType GetAlgType();
     void SetLegacyHcclImpl(std::unique_ptr<hcclImpl> &impl);
     HcclResult SetAlgOpContext(AlgOpContext algOpContext);
@@ -68,6 +68,7 @@ public:
         InplaceSupportRetryStatus &inPlaceSupportRetryStatus);
     HcclResult GetBlockDim(u32& blockDim);
     HcclResult SetBlockDim(const u32& blockDim);
+    HcclResult GetCache(HcclCacheInfo& cacheInfo);
     HcclResult SetOpCounter(const OpCounterInfo& opCounter);
 protected:
     std::string GenerateNewTagByAlgTypeLevel1(std::string tag, std::string algTypeLevel1Tag) const;
@@ -116,6 +117,7 @@ protected:
     bool isCommon310P3DUO_;
     s32 hccsPortNum_;
     bool isSupportRdmaLite_ = false;    // 是否支持rdma lite
+    bool isSupportHccsAndSio_ = false;  // 是否支持hccs，sio并行
     bool useSuperPodMode_ = false;
     u32 userRank_; // 本group中的userrank
     u32 realUserRank_; // world group中的userrank

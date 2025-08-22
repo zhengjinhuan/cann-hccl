@@ -346,7 +346,8 @@ HcclResult TopoInfoExchangeServer::Connect(std::map<std::string, std::shared_ptr
             DisplayConnectingStatus(previousRankNum, expectSocketNum, connectSockets);
         } else if (ret == HCCL_E_TCP_CONNECT) {
             HCCL_INFO("listenSocket_->Accept E_TCP_CONNECT");
-            continue;
+            DisplayConnectionedRank(connectSockets);
+            return HCCL_E_TCP_CONNECT;
         }
     }
     return HCCL_SUCCESS;
@@ -402,7 +403,8 @@ HcclResult TopoInfoExchangeServer::GroupLeaderConnect(std::map<std::string, std:
             DisplayConnectingStatus(previousRankNum_, expectSocketNum_, connectSockets);
         } else if (ret == HCCL_E_TCP_CONNECT) {
             HCCL_INFO("listenSocket_->Accept E_TCP_CONNECT");
-            continue;
+            DisplayConnectionedRank(connectSockets);
+            return HCCL_E_TCP_CONNECT;
         }
     }
 

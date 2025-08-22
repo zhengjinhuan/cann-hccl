@@ -24,14 +24,15 @@ void CollAllReduceOrderPreservedExecutor::ParseParam(const OpParam& param)
 {
     tag_ = param.tag;
 
-    // 是否需要scratch memory（图模式没有cclbuffer，需要额外申请scratchMem）
-    u64 inputSize = param.DataDes.count * SIZE_TABLE[param.DataDes.dataType];
-    scratchMemFlag_ = (workflowMode_ != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) && 
-        (inputSize < (topoAttr_.userRankSize - 1) * HCCL_MIN_SLICE_ALIGN);
-
     u64 sizePerBlock = (param.DataDes.count  + topoAttr_.userRankSize - 1) / topoAttr_.userRankSize
         * SIZE_TABLE[param.DataDes.dataType];
     sizePerBlock = AlgTemplateBase::RoundUpWithDivisor(sizePerBlock, HCCL_MIN_SLICE_ALIGN);
+
+    // 是否需要scratch memory（图模式没有cclbuffer，需要额外申请scratchMem）
+    u64 inputSize = param.DataDes.count * SIZE_TABLE[param.DataDes.dataType];
+    scratchMemFlag_ = (workflowMode_ != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) && 
+        (inputSize < (topoAttr_.userRankSize - 1) * sizePerBlock);
+
     totalSize_ = std::max(sizePerBlock * topoAttr_.userRankSize, inputSize);
 }
 
@@ -261,6 +262,7 @@ HcclResult CollAllReduceOrderPreservedExecutor::RunAllGatherLevel1(const OpParam
     } else {
         level1TempAlg = AlgTemplateRegistry::Instance().GetAlgTemplate(
             TemplateType::TEMPLATE_ALL_GATHER_NHR, dispatcher_);
+        level1TempAlg->CloseBarrier();
         HCCL_INFO("allgather mesh: using nhr algo inter-server.");
     }
 
@@ -301,15 +303,15 @@ HcclResult CollAllReduceOrderPreservedExecutor::KernelRun(const OpParam &param, 
 {
     HCCL_CONFIG_INFO(HCCL_ALG,
         "[%s]The CollAllReduceOrderPreservedExecutor starts, tag[%s]", __func__, tag_.c_str());
-    u64 inputSize = param.DataDes.count * SIZE_TABLE[param.DataDes.dataType];
-    scratchMemFlag_ = (workflowMode_ != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) && 
-        (inputSize < (topoAttr_.userRankSize - 1) * HCCL_MIN_SLICE_ALIGN);
-    
     CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0 + 1));
     SubCommInfo level0CommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
 
     CalcSizePerBlock(param, execMem);
     CalGroupSlices(param, execMem);
+
+    u64 inputSize = param.DataDes.count * SIZE_TABLE[param.DataDes.dataType];
+    scratchMemFlag_ = (workflowMode_ != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) && 
+        (inputSize < (topoAttr_.userRankSize - 1) * sizePerBlock_);
 
     // L0 节点内 reduce scatter
     CHK_RET(RunReduceScatterLevel0(param, execMem, level0CommInfo));

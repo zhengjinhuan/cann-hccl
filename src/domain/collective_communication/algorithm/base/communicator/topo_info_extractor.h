@@ -63,6 +63,7 @@ public:
     void GetIsBridgeVector(std::vector<bool> &isBridgeVector);
     void InitAHCConfig();
     void AHCCommSubgroupInit();
+    HcclResult SetAHCSubGroupsAndAlgOption();
     void GetCommPlaneSubGroupVector(std::vector<std::vector<std::vector<std::vector<u32>>>> &CommPlaneSubGroupVector);
     void SetAHCLevelAlgOption(AHCConcOpType ahcConcOpType,TemplateType templateType);
     void GetAHCAlgOption(std::map<AHCConcOpType, TemplateType> &ahcAlgOption);
@@ -74,6 +75,8 @@ public:
     void GetDeviceLinkTypeMap(std::map<s32, LinkTypeInServer> &deviceLinkTypeMap);
 
 private:
+    HcclResult AHCSubGroupInit(CommPlane algLevel, std::vector<std::vector<std::vector<std::vector<u32>>>> &CommPlaneSubGroupVector);  
+
     const std::string identifier_; // 本节点所在的通信域ID
     const u32 userRank_;        //  本节点的用户原始rank号
     const u32 userRankSize_;    // 本节点所在的用户通信域rank size

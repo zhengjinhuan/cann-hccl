@@ -57,7 +57,6 @@ HcclResult ReduceScatterPipeline::SubWaitMain(u32 begin)
     return HCCL_SUCCESS;
 }
 
-
 HcclResult ReduceScatterPipeline::RunIntraServer(u32 step, u64 remoteOffset)
 {
     for (u32 i = 1; i < intraRankSize_; i++) {

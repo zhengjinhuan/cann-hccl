@@ -20,15 +20,11 @@
 namespace hccl {
 void SetAivProfilingInfoBeginTime(AivProfilingInfo& aivProfilingInfo)
 {
-    HCCL_DEBUG("aiv aivProfilingInfo.beginTime host");
     aivProfilingInfo.beginTime = MsprofSysCycleTime();
-    HCCL_DEBUG("aivProfilingInfo.beginTime:%lu",aivProfilingInfo.beginTime);
 }
 
 void SetAivProfilingInfoBeginTime(uint64_t& beginTime)
 {
-    HCCL_DEBUG("aiv beginTime host");
     beginTime = MsprofSysCycleTime();
-    HCCL_DEBUG("beginTime:%lu",beginTime);
 }
 }

@@ -62,6 +62,8 @@ constexpr u8 INPLACE_PRESYNC_STATUS_SEVEN = 7;
 constexpr u32 NSLBDP_HCCP_VERSION = 1;
 constexpr u32 NSLBDP_HCCP_NICPOSION = 1;
 constexpr u32 AICPU_LOCAL_NOTIFY_SIZE = 4; // aicpu场景本地控制时序的notify数量，对应枚举：enum AicpuLocalNotifyIdx
+constexpr u32 CACHEMAP_MAXSIZE = 65536;
+constexpr float CACHEMAP_CLEARPERCENT = 0.1;
 
 struct RemoteRes {
     u64 inbufferSize;
@@ -84,6 +86,7 @@ using rankTagSignalInfo_t = std::unordered_map<u32, std::unordered_map<std::stri
 using rankTagKey_t = std::unordered_map<u32, std::unordered_map<std::string, std::vector<u32>>>;
 using rankTagAddr_t = std::unordered_map<u32, std::unordered_map<std::string, std::vector<u64>>>;
 using rankTagChipId_t = std::unordered_map<u32, std::unordered_map<std::string, s64>>;
+
 class HcclCommunicator {
 public:
     explicit HcclCommunicator();
@@ -241,6 +244,8 @@ public:
     HcclResult HcclGetAlgExecParam(const std::string &tag, HcclCMDType opType, u64 count, void *inputPtr, void *outputPtr,
         bool clearEnable, HcclDataType dataType, HcclReduceOp op, void *&commContext, u64 &len, u32 aivCoreLimit);
 
+    HcclResult GetAivTag(s32 tagNum, bool isCapture, s32 &aivTag);
+
     HcclResult CheckDeviceType(const DevType deviceType) const;
 
     HcclResult CheckReductionOp(const HcclReduceOp op) const;
@@ -298,7 +303,6 @@ public:
     HcclResult GetOutCCLbuffer(void* &buffer, u64 &size);
     void ReleaseCommCCLbuffer();
     HcclResult CreateCommCCLbuffer();
-    HcclResult CreateCommExpBuffer();
     HcclResult InitCCLbuffer(u64 inCCLbufferSize, u64 outCCLbufferSize);
     HcclResult SetQosCfg(const u32 qosCfg);
     HcclResult ResetQosCfg();
@@ -307,7 +311,7 @@ public:
     // 目前支持按tag对资源释放、解绑定
     HcclResult  ClearResMap(const std::string &tag, bool &findTag);
     virtual HcclResult ClearOpResource(const std::string &tag);
-    HcclResult ClearAivSyncBuf(bool aivClearEnable);
+    HcclResult SetClearAivSyncBuf(bool aivClearEnable);
 
     HcclResult SetGlobalWorkSpace(std::vector<void *> &globalWorkSpaceAddr);
     HcclResult SetAttachedStream(const std::vector<rtStream_t> &streams);
@@ -333,6 +337,7 @@ public:
 
     HcclResult GetAlgInfo(const std::string &algConfig, const std::string &tag, HcclCMDType commType,
         std::string &algName, std::string &newTag);
+    HcclResult GetAlgInfo(const std::string &algConfig, const std::string &tag, std::string &algName);
     HcclResult FillOpParam(const HcclCMDType commType, OpParam& opParam,
         const uint64_t count, void *pCount, void *pDispls);
     HcclResult AllocComResource(const std::string &newTag, const std::string &algName,
@@ -340,7 +345,7 @@ public:
     HcclResult AllocComResourceByTiling(const std::string &algConfig, void *param);
 
     virtual HcclResult CreateCommResource(const std::string &tag, rtStream_t aiCpuStream, bool isOpbaseMode,
-        void **commContext);
+        void **commContext, const std::string &algConfig = "");
     virtual HcclResult AiCpuKernelLaunch(const rtStream_t stm, u64 addr, const std::string &kernelName);
     virtual HcclResult AicpuUnfoldKernelLaunch(void *inputPtr, void *outputPtr, const rtStream_t stm, u64 addr,
         void* tilingDataPtr, u32 tilingDataSize, const std::string &kernelName, HcclWorkflowMode mode,
@@ -382,6 +387,7 @@ public:
         blockDim = blockDim_;
         return HCCL_SUCCESS;
     }
+    HcclResult SetAivCoreLimit(u32 aivCoreLimit);
     HcclResult SwitchNic(uint32_t nRanks, uint32_t *ranks, bool *useBackup);
     HcclResult GetSwitchRanks(u32 *distSwitchRankList, bool *distSwitchUseBackup, u32 &distSwitchRankNum,
         u8 *distRemoteRankNicStatus, u32 &distNicStatusNum, bool &needCheckDefaultNic, bool &needCheckBackupNic);
@@ -389,7 +395,17 @@ public:
         const std::map<u32, bool> &remoteRankPortMap, const std::map<u32, bool> &isChangeLinkMap, bool isChangeLinkFlag);
     static HcclResult GetTransportCqeErrors(const HcclNetDevCtx netDevCtx, std::vector<ErrCqeInfo> &infos, u32 &num);
     ErrorMessageReport GetAicpuTaskException();
+    HcclResult RegisterCommUserMem(void* addr, u64 size, void **handle);
+    HcclResult DeregisterCommUserMem(void* handle);
+    HcclResult ExchangeCommUserMem(void* handle, std::vector<u32>& peerRanks);
+    HcclResult GetCacheMap(std::unique_ptr<CollAlgOperator>& algOperator, OpParam& opParam,
+        AlgType& algType, bool selectAivAlg, std::string& newTag);
+    HcclResult ExecOpCache(HcclCMDType opType, OpParam &opParam, HcclCacheInfo& cacheInfo);
 
+    //decouple for MC2
+    HcclResult GetLocalCCLBuf(void **addr, uint32_t *size);
+    HcclResult GetRemoteCCLBuf(uint32_t remoteRank, void **addr, uint32_t *size);
+    HcclResult GetKFCWorkSpace(void **addr, uint32_t *size);
 private:
 
     bool IsEnableRoce();
@@ -464,9 +480,9 @@ private:
         HcclDataType dataType, HcclReduceOp op, HcclRtStream stream);
     HcclResult CreateMutiStreamResFor310P(const std::string &tag, level1StreamInfo_t &streamInfo);
     HcclResult SetDynamicTilingDataAlltoall(const OpParam &opParam, HostMem &dynamicDataMem);
-    HcclResult UnRegisterDfxInfo(const OpParam &param, std::vector<Stream> slaveStreams = {});
+    HcclResult UnRegisterDfxInfo(const OpParam &param, const std::vector<Stream> &slaveStreams);
     HcclResult RegisterDfxInfo(const OpParam &param, AlgType algType,
-        std::vector<Stream> slaveStreams = {}, bool isAiv = false);
+        const std::vector<Stream> &slaveStreams, bool isAiv = false);
     HcclResult AddGroupTagInfo(const std::string &tag, bool isAiv);
     HcclResult SetDynamicTilingDataAlltoallv(const OpParam &opParam, HostMem &dynamicDataMem,
         const std::string &algName = "");
@@ -505,12 +521,14 @@ private:
     HcclResult ActiveStoppedLink(std::map<u32, bool> &remoteRankPortMap, OpCommTransport &opTransportResponse,
         bool isBackup);
     HcclResult setVnicIpToRankInfoList();
+    HcclResult GetRemoteUserMemResource();
 
     HcclResult Suspend(std::shared_ptr<HDCommunicate> &controlH2D, std::shared_ptr<HDCommunicate> &statusD2H);
     HcclResult StopExec(std::shared_ptr<HDCommunicate> &controlH2D, std::shared_ptr<HDCommunicate> &statusD2H);
     HcclResult Clean(std::shared_ptr<HDCommunicate> &controlH2D, std::shared_ptr<HDCommunicate> &statusD2H);
     HcclResult SwitchNic(uint32_t nRanks, uint32_t *ranks, bool *useBackup,
         std::shared_ptr<HDCommunicate> &controlH2D, std::shared_ptr<HDCommunicate> &statusD2H);
+    HcclResult SaveRankInfoHasLinked(const AlgResourceRequest& resRequest);
 
     u32 deviceNumPerServer_;
     HcclDispatcher dispatcher_; // dispatcher放到最后析构
@@ -598,8 +616,9 @@ private:
     std::unique_ptr<HcclTraceInfo> opBaseAtraceInfo_;
     bool aivClearEnable_ = false;
     u32 blockDim_ = 0;
-
+    std::map<OpParam, HcclCacheInfo> hcclCacheMap_; //存储aiv cache信息
 private:
+    
     bool IsAtomicInit();
     HcclResult MigrateLinkToStopOrResume(LINK &link, bool isStop);
     HcclResult MigrateLinkVectorToStopOrResume(const std::vector<LINK> &links, bool isStop);
@@ -691,7 +710,7 @@ private:
     HcclResult BuildCommPlanRank(const std::string &algName);
     HcclResult BuildServerAndsuperPodRank(const std::string &algName);
     HcclResult BuildCommPlaneSubGroupRank(const std::string &algName);
-    HcclResult BuildHierarchicalAlgOption(const std::string &algName);
+    HcclResult BuildHierarchicalAlgOption(u32 *ahcConfInfo);
     HcclResult BuildOpTopoResParam(
         const std::string &algName, const AlgResourceResponse &algResource);
     HcclResult BuildAicpuCustomParam();
@@ -710,7 +729,8 @@ private:
     HcclResult AicpuResourceRefresh(const AlgResourceResponse &algResource, const std::string &newTag, 
         const HcclCMDType opType);
     HcclResult OrchestrateAicpu(const HcclCMDType &opType, const std::string &algName, const OpParam &param,
-        const AlgResourceResponse &algResource, const std::string &newTag, AlgType algType, bool isCustom = false);
+        const AlgResourceResponse &algResource, const std::string &newTag, AlgType algType, bool isCustom = false,
+        bool needIncreAlloc = false);
     template <typename T>
     HcclResult CopyVectorToDeviceMem(const u64 len, DeviceMem &dstDeviceMem, const std::vector<T> &srcVec);
     template <typename T>
@@ -817,6 +837,7 @@ private:
     std::vector<Stream> auxRingCommStreamsDev_;
     bool isServerInter_{ false };
     bool isSupportRdmaLite_{ false };          // 是否支持RDMA Lite
+    bool isSupportHccsAndSio_{ false };        // 是否支持hccs sio并发
 
     HcclIpAddress localVnicIp_;
     u32 localVnicListenPort_;
@@ -902,6 +923,7 @@ private:
     static std::unordered_map<Transport*, std::pair<std::string, u32>> linkResMap_;
     std::vector<TransportDeviceNormalData> transDevIbverbsData_;
     bool isA2MC2MultiServer_{false};
+    bool isA2MC2IntraHie_{false};
     DeviceMem ibverbsDataBuffer_;
     std::list<DeviceMem> ibverbsLocalNotify_;
     std::list<DeviceMem> ibverbsRemoteNotify_;
@@ -909,8 +931,12 @@ private:
     // alltoallv
     HostMem hostCollectBuffer_;
 
+    // batchsendrecv
+    std::set<u32> ranksLinked_{};
+
     // AIV通信同步标识
-    s32 aivTag_ = 1;
+    s32 aivOpbaseTag_ = 1; // 动态图或者单算子非Capture模式的tag
+    s32 aivOffloadTag_ = 1; // 静态图或者Capture模式的tag
     std::vector<DeviceMem> aivOffloadCommInfoMem_; // 图模式每个算子单独一块内存维护通信域信息
 
     // Host侧收集的数据
@@ -948,6 +974,12 @@ private:
     bool needCheckBackupNic_ { false };
     bool switchNicWaitingResult_ { false };
     u32 captureCnt_ = 0;
+    bool isUserMemRegisted_ { false };    // 是否已注册user Mem，与ccl buffer互斥
+    std::unordered_map<void*, std::shared_ptr<DeviceMem>> userMemMap_;  //  key: window handle, value: window ptr
+    OpCommTransport userMemTransport_;
+
+    void *p2pCclBuf[AICPU_MAX_RANK_NUM]{};
+    void *cclBuf[AICPU_MAX_RANK_NUM]{};
 };
 }  // end namespace hccl
 #endif  // HCCL_IMPL_BASE_H

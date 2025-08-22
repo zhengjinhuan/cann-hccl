@@ -37,6 +37,7 @@ using HcclBasicRankInfo = struct HcclBasicRankInfoDef {
     u32 backupDevicePort{HCCL_INVALID_PORT};
     u32 superDeviceId{INVALID_UINT}; // 超节点内device id，超节点内唯一
     std::string superPodId{""};     // 超节点标识
+    TlsStatus tlsStatus{TlsStatus::UNKNOWN};
 };
 
 class TopoInfoExchangeAgent : public TopoInfoExchangeBase {
@@ -79,6 +80,12 @@ private:
     HcclResult VerifyClusterRankID(const RankTable_t &clusterInfo) const;
     HcclResult VerifyServerDevicePhysicID(const std::vector<RankInfo_t> &serverInfo) const;
     HcclResult VerifyClusterSuperPodInfo(const std::vector<RankInfo_t> &rankInfo) const;
+    HcclResult VerifyClusterTlsConsistency(const RankTable_t &clusterInfo);
+    void AddRankInfoToTlsStatusMap(const RankInfo_t &rankInfo,
+        std::unordered_map<std::string, std::vector<u32>> &tlsStatusRankMap);
+    void GenerateTlsStatusStr(std::string &tlsStatusStr,
+        const std::unordered_map<std::string, std::vector<u32>> &tlsStatusRankMap);
+
 
     bool HasRepeatedIP(const std::vector<HcclIpAddress> &deviceAIP, const std::vector<HcclIpAddress> &deviceBIP) const;
     HcclResult DetectTransportType(const RankInfo_t &localRankInfo, const RankInfo_t &remoteRankInfo,

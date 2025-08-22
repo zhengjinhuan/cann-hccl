@@ -367,8 +367,7 @@ HcclResult TopoInfoExtractor::SetTopologyInfo()
     CHK_RET(SetTopoInfoForLevel1());
     CHK_RET(SetTopoInfoForLevel2());
 
-    // AHC 流程，合并 level1 和 level2 通信域处理
-    CHK_RET(SetTopoInfoForLevel1(true));
+    CHK_RET(SetAHCSubGroupsAndAlgOption());
 
     // 是否支持按mesh划分通信拓扑
     bool isSupportMeshTopo = meshAggregationRankSize_ > 0 &&
@@ -1155,8 +1154,25 @@ void TopoInfoExtractor::InitAHCConfig()
             break;
         }
     }
-    CommAHCBaseInfo::InitConcAlgOption(ahcAlgOption_);
     return;
+}
+
+HcclResult TopoInfoExtractor::SetAHCSubGroupsAndAlgOption()
+{
+    // 解析subgroup
+    CHK_RET(SetTopoInfoForLevel1(true));
+    
+    // 分组切分
+    CHK_RET(AHCSubGroupInit(COMM_LEVEL1_AHC, CommPlaneSubGroupVector_));
+    if (deviceType_ != DevType::DEV_TYPE_910_93) {
+        CHK_RET(AHCSubGroupInit(COMM_COMBINE, CommPlaneSubGroupVector_));
+    } else {
+        CHK_RET(AHCSubGroupInit(COMM_COMBINE_ORDER, CommPlaneSubGroupVector_));
+    }
+
+    //算法配置初始化
+    CommAHCBaseInfo::InitConcAlgOption(ahcAlgOption_);
+    return HCCL_SUCCESS;
 }
 
 void TopoInfoExtractor::AHCCommSubgroupInit()
@@ -1251,6 +1267,66 @@ void TopoInfoExtractor::GetDeviceLinkTypeMap(std::map<s32, LinkTypeInServer> &de
 {
     deviceLinkTypeMap = deviceLinkTypeMap_;
     return;
+}
+
+HcclResult TopoInfoExtractor::AHCSubGroupInit(CommPlane algLevel, std::vector<std::vector<std::vector<std::vector<u32>>>> &CommPlaneSubGroupVector)
+{
+    std::vector<std::vector<std::vector<u32>>>  &globalSubGroups = CommPlaneSubGroupVector[algLevel];
+ 
+    // globalSubGroups 参数检查
+    if ((globalSubGroups.size() == 0) || (globalSubGroups[0].size() == 0)) {
+        return HCCL_SUCCESS;
+    }
+
+    CHK_RET(CommAHCBaseInfo::CheckGlobalGroups(globalSubGroups));
+
+    u32 minSubGroupSize = globalSubGroups[0][0].size();
+    u32 maxSubGroupSize = globalSubGroups[0][0].size();
+    u32 subGroupSizeGCD = globalSubGroups[0][0].size();
+    for (u32 i = 1; i < globalSubGroups[0].size(); ++i) {
+        subGroupSizeGCD = std::__gcd(subGroupSizeGCD, static_cast<u32>(globalSubGroups[0][i].size()));
+        if (globalSubGroups[0][i].size() < minSubGroupSize) {
+            minSubGroupSize = globalSubGroups[0][i].size();
+        }
+        if (globalSubGroups[0][i].size() > maxSubGroupSize) {
+            maxSubGroupSize = globalSubGroups[0][i].size();
+        }
+    }
+ 
+    u32 splitDivisor = minSubGroupSize;
+ 
+    HCCL_DEBUG("[TopoInfoExtractor][AHCSubGroupInit] begin groupSplit algLevel = %u minSubGroupSize = %u maxSubGroupSize = %u SubGroupSizeGCD = %u \
+        splitDivisor = %u", algLevel, minSubGroupSize, maxSubGroupSize, subGroupSizeGCD, splitDivisor);
+
+    // 切分分组逻辑, 满足整数倍切分，满足最大偏差大于等于最小分组数时切分
+    if ((subGroupSizeGCD == minSubGroupSize) || (maxSubGroupSize / splitDivisor > 1)) {
+        // 设置为 BROKE 类型
+        maxSubGroupSize = splitDivisor;
+        // 将所有的分组切分成 splitDivisor 粒度的 subGroup
+        for (u32 i = 0; i < globalSubGroups[0].size(); ++i) {
+            if (globalSubGroups[0][i].size() / splitDivisor <= 1) {
+                continue;
+            }
+            std::vector<u32> originGroup = globalSubGroups[0][i];
+            globalSubGroups[0].erase(globalSubGroups[0].begin() + i);
+            u32 splitGroupsNum = (originGroup.size() / splitDivisor);
+            for (u32 j = 0; j < splitGroupsNum - 1; ++j) {
+                globalSubGroups[0].insert(globalSubGroups[0].begin() + i + j, std::vector<u32>(originGroup.begin() + j * splitDivisor,
+                                                        originGroup.begin() + (j + 1) * splitDivisor));
+            }
+            globalSubGroups[0].insert(globalSubGroups[0].begin() + i + splitGroupsNum - 1, std::vector<u32>(originGroup.begin() + (splitGroupsNum - 1) * splitDivisor,
+                                                        originGroup.begin() + originGroup.size()));
+            maxSubGroupSize = std::max(maxSubGroupSize, static_cast<u32>(originGroup.size()) - ((splitGroupsNum - 1) * splitDivisor));
+            i--;
+        }
+    }
+
+    HCCL_DEBUG("[TopoInfoExtractor][AHCSubGroupInit] after groupSplit algLevel = %u minSubGroupSize = %u maxSubGroupSize = %u SubGroupSizeGCD = %u \
+        splitDivisor = %u", algLevel, minSubGroupSize, maxSubGroupSize, subGroupSizeGCD, splitDivisor);
+
+    CHK_RET(CommAHCBaseInfo::CheckGlobalGroups(globalSubGroups));
+
+    return HCCL_SUCCESS;
 }
 
 bool Ascending(const RankInfo &first, const RankInfo &second)

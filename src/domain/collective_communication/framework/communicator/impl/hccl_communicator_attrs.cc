@@ -427,6 +427,11 @@ void HcclCommunicatorAttrs::GenSupportRdmaLite()
 {
     isSupportRdmaLite_ = IsSupportRDMALite(deviceLogicId_);
 }
+HcclResult HcclCommunicatorAttrs::GenSupportHccsAndSio()
+{
+     CHK_RET(IsSupportHccsAndSio(isSupportHccsAndSio_));
+     return HCCL_SUCCESS;
+}
 
 bool HcclCommunicatorAttrs::GetUsedRdmaLevel0()
 {
@@ -436,6 +441,10 @@ bool HcclCommunicatorAttrs::GetUsedRdmaLevel0()
 bool HcclCommunicatorAttrs::GetSupportRdmaLite()
 {
     return isSupportRdmaLite_;
+}
+bool HcclCommunicatorAttrs::GetSupportHccsAndSio()
+{
+    return isSupportHccsAndSio_;
 }
 
 std::string HcclCommunicatorAttrs::GetServerId()

@@ -80,7 +80,8 @@ HcclResult CollExecutorBase::PrepareCommInfoToDevice(AlgResourceResponse& algRes
     return HCCL_SUCCESS;
 }
 
-HcclResult CollExecutorBase::CalcIncreLinkRequest(const OpParam& param, AlgResourceRequest &resourceRequest)
+HcclResult CollExecutorBase::CalcIncreLinkRequest(const OpParam& param, std::set<u32>& ranksLinked, 
+    AlgResourceRequest &resourceRequest, bool& needIncreLink)
 {
     return HCCL_SUCCESS;
 }
@@ -125,6 +126,11 @@ HcclResult CollExecutorBase::SetBlockDim(const u32& blockDim)
     return HCCL_SUCCESS;
 }
 
+HcclResult CollExecutorBase::GetCache(HcclCacheInfo& cacheInfo){
+    cacheInfo = cacheInfo_;
+    return HCCL_SUCCESS;
+}
+
 HcclResult CollExecutorBase::SetOpCounter(const OpCounterInfo& opCounter)
 {
     opCounter_ = opCounter;
@@ -132,6 +138,7 @@ HcclResult CollExecutorBase::SetOpCounter(const OpCounterInfo& opCounter)
 }
 HcclResult CollExecutorBase::GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo)
 {
+    (void) adjInfo;
     return HCCL_SUCCESS;
 }
 

@@ -52,6 +52,8 @@ HcclResult CollAllGatherVExecutor::Orchestrate(OpParam& param, AlgResourceRespon
 
 HcclResult CollAllGatherVExecutor::GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo)
 {
+    (void) algRes;
+    (void) adjInfo;
     return HCCL_SUCCESS;
 }
 

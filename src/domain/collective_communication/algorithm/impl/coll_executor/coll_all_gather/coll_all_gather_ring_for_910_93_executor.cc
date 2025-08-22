@@ -183,6 +183,10 @@ std::vector<Slice> CollAllGatherRingFor91093Executor::PrepareSlicesL1(const OpPa
             level1Slice.size = inputMemSize;
             level1Slice.offset = inputMemSize *
                 (i * level1RankSize * level0RankSize + j * level0RankSize + level0ServerIndex);
+
+            HCCL_DEBUG("[CollAllGatherRingFor91093Executor][PrepareSlicesL1] rank[%u], level1index[%u], level2index[%u], slices.offset=%llu, slices.size=%llu",
+                level0CommInfo.localRank, j, i, level1Slice.offset, level1Slice.size);
+
             level1DataSegsSlice.push_back(level1Slice);
         }
     }

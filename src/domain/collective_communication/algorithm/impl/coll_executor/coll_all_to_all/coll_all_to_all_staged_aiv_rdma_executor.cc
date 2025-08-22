@@ -95,12 +95,9 @@ HcclResult CollRunAlltoAllStagedAivRdmaExecutor::CalBlockDim(u32& blockDim, u32 
     blockDim = rankSize; // 默认情况使用rankSize个AIV
     u32 bestBlockDim = blockDim;
 
-    bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    if (isOpbase) {
-        CHK_PRT_RET(blockDim_ < blockDim,
-            HCCL_ERROR("[CollRunAlltoAllStagedAivRdmaExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
-            blockDim_, blockDim), HCCL_E_PARA);
-    }
+    CHK_PRT_RET(blockDim_ < blockDim,
+        HCCL_ERROR("[CollRunAlltoAllStagedAivRdmaExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
+        blockDim_, blockDim), HCCL_E_PARA);
 
     HCCL_INFO("[CollRunAlltoAllStagedAivRdmaExecutor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u]",
         blockDim, blockDim_, bestBlockDim);

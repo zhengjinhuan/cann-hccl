@@ -44,6 +44,8 @@ HcclResult InitDebugConfigByEnv()
             mask = HCCL_ALG;
         } else if (strcasecmp(subConfig, "TASK") == 0) {
             mask = HCCL_TASK;
+        } else if (strcasecmp(subConfig, "RESOURCE") == 0) {
+            mask = HCCL_RES;
         } else {
             HCCL_ERROR("HCCL_DEBUG_CONFIG:%s is invalid, subConfig:%s is not supported", env, subConfig);
             free(configDup);

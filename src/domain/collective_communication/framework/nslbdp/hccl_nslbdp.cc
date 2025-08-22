@@ -249,14 +249,6 @@ void hcclNslbDp::SetGlobalCommRankTable_RootInfo(const RankTable_t &rankTable, c
     u64 utime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     globalCommInfo.commInitTime = utime;
 
-    std::vector<std::string> splitInfo;
-    SplitString(identifier, splitInfo, "_");
-    if (splitInfo.size() > NSLBDP_SPLIT_SIZE) {
-        std::string times = splitInfo[NSLBDP_SPLIT_SIZE];
-        globalCommInfo.commInitTime = std::stoull(times);
-        globalCommInfo.commInitTime = globalCommInfo.commInitTime / NSLBDP_INITIME_MILLISENDS;
-    }
-
     globalCommInfo.taskId = checkTaskId;
     globalCommInfo.rankTotalNum = nRanks;
 
@@ -408,18 +400,10 @@ HcclResult hcclNslbDp::SetCommInfo_NoRankTable(const hccl::RankTable_t rankTable
 
     CHK_PRT_RET(ret != EOK, HCCL_ERROR("GetIdentifier str copy fail. return[%d]", ret), HCCL_E_INTERNAL);
 
-    std::vector<std::string> splitInfo;
-    SplitString(identifier, splitInfo, "_");
-    
-    if (splitInfo.size() > NSLBDP_SPLIT_SIZE) {
-        std::string trst = splitInfo[NSLBDP_SPLIT_SIZE];
-        globalCommInfo.commInitTime = std::stoull(trst);
-        globalCommInfo.commInitTime = globalCommInfo.commInitTime / NSLBDP_INITIME_MILLISENDS;
-    } else {
-        // commInitTime在有ranktable的赋值
-        u64 utime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-        globalCommInfo.commInitTime = utime;
-    }
+    // commInitTime在有ranktable的赋值
+    u64 utime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    globalCommInfo.commInitTime = utime;
+
     u16 nRanks = rankTable.rankNum;
 
     globalCommInfo.taskId = taskId;
@@ -610,16 +594,8 @@ HcclResult hcclNslbDp::SetNslbDpRootRank(HcclCMDType opType, u32 rootRank, std::
         }
         hcclNslbDpRootRankVal_.commDesc[COMM_DESC_MAX_LENGTH - 1] = '\0';
 
-        std::vector<std::string> splitInfo;
-        SplitString(identifier, splitInfo, "_");
-        if (splitInfo.size() > NSLBDP_SPLIT_SIZE) {
-            std::string trst = splitInfo[NSLBDP_SPLIT_SIZE];
-            hcclNslbDpRootRankVal_.commInitTime = std::stoull(trst);
-            hcclNslbDpRootRankVal_.commInitTime = hcclNslbDpRootRankVal_.commInitTime / NSLBDP_INITIME_MILLISENDS;
-        } else {
-            // commInitTime在有ranktable的赋值
-            hcclNslbDpRootRankVal_.commInitTime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-        }
+        // commInitTime在有ranktable的赋值
+        hcclNslbDpRootRankVal_.commInitTime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 
         // 获取operator、algorithm
         hcclNslbDpRootRankVal_.oper = GetNslbOpType(opType);;
@@ -962,16 +938,9 @@ void hcclNslbDp::fullcommDescInitTime(std::string identifier, NslbDpOperatorInfo
 
     OperatorInfo.commDesc[COMM_DESC_MAX_LENGTH - 1] = '\0';
 
-    std::vector<std::string> splitInfo;
-    SplitString(identifier, splitInfo, "_");
-    if (splitInfo.size() > NSLBDP_SPLIT_SIZE) {
-        std::string trst = splitInfo[NSLBDP_SPLIT_SIZE];
-        OperatorInfo.commInitTime = std::stoull(trst);
-        OperatorInfo.commInitTime = OperatorInfo.commInitTime / NSLBDP_INITIME_MILLISENDS;
-    } else {
-        // commInitTime在有ranktable的赋值
-        OperatorInfo.commInitTime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    }
+    // commInitTime在有ranktable的赋值
+    OperatorInfo.commInitTime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+
     return;
 }
 

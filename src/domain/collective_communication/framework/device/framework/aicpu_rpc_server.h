@@ -11,6 +11,7 @@
 #ifndef __AICPU_RPC_SERVER_H__
 #define __AICPU_RPC_SERVER_H__
 
+#include "hccl/hccl_msg.h"
 #include "common/aicpu_hccl_def.h"
 
 constexpr uint32_t AC_MAX_AIV = 64U;  // 最多有64个AIV
@@ -32,13 +33,13 @@ public:
     void Init(u64 workSpaceAddr);
     bool RcvMsg(AivAicpuOpParam *rMsg, uint32_t aivID, uint8_t msgType);
     bool CheckRcvAddrMsg(AivAicpuOpParam *rMsg, uint32_t aivID);
-    bool CheckRcvAddrMsg(HcclMsg *hcclMsg, uint32_t msgPos);
+    bool CheckRcvAddrMsg(HcclApi::HcclMsg *hcclMsg, uint32_t msgPos);
     bool CheckRcvWorkMsg(AivAicpuOpParam *rMsg, uint32_t aivID, uint32_t curTurnCnt);
     bool PostMsg(AivAicpuOpParam *rMsg, uint32_t aivID);
     bool ReadWorkMsg(AivAicpuOpParam *rMsg, uint32_t aivID, uint32_t curTurnCnt);
     bool ReadAddrMsg(AivAicpuOpParam *rMsg, uint32_t aivID);
-    bool ReadAddrMsg(HcclMsg *hcclMsg, uint32_t msgPos);
-    bool ReadApiValidMsg(HcclMsg *rMsg, HcclMsg *msg, bool reset);
+    bool ReadAddrMsg(HcclApi::HcclMsg *hcclMsg, uint32_t msgPos);
+    bool ReadApiValidMsg(HcclApi::HcclMsg *rMsg, HcclApi::HcclMsg *msg, bool reset);
     bool PostMsg(uint32_t curTurnCnt) const;
     bool CheckAivIsEnd(uint32_t aivId);
     bool NeedAutoGenMsg();
@@ -53,7 +54,7 @@ public:
     void WriteTurnCnt(uint32_t msgPos);
     void PrintAllHcclMsgArea();
     void PrintAllHcclMsgAreaData();
-    void PrintMsg(HcclMsg *hcclMsg, uint32_t msgPos);
+    void PrintMsg(HcclApi::HcclMsg *hcclMsg, uint32_t msgPos);
 
 private:
     template <typename T>
@@ -70,12 +71,12 @@ private:
 private:
     struct RpcMsgBody {
         // Rank* aiv * MsgSize * sizeof(消息)
-        AivAicpuOpParam msgRcvArea[AC_MAX_AIV][AC_MSG_CNT];
-        AivAicpuOpParam msgSndArea[AC_MAX_AIV][AC_MSG_CNT];
+        AivAicpuOpParam msgRcvArea[AC_MAX_AIV][HcclApi::HCCL_MSG_CNT];
+        AivAicpuOpParam msgSndArea[AC_MAX_AIV][HcclApi::HCCL_MSG_CNT];
     };
     RpcMsgBody *msgBody_ = nullptr;
 
-    HcclMsgArea *hcclMsgArea_ = nullptr;
+    HcclApi::HcclMsgArea *hcclMsgArea_ = nullptr;
 
     AivAicpuOpParam *msgSndWorkArea_ = nullptr;
     AivAicpuOpParam *msgRcvRspArea_ = nullptr;

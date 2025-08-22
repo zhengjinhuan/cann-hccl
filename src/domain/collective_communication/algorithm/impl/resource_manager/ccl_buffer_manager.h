@@ -32,9 +32,7 @@ public:
     HcclResult CreateCommCCLbuffer();
     HcclResult CreateCommAIVbuffer(bool useOpbaseFlag);
     HcclResult CreateCommInfoAIVbuffer();
-    HcclResult CreateCommExpBuffer();
     HcclResult ReleaseCommCCLbuffer();
-    HcclResult ReleaseCommExpBuffer();
     HcclResult ReleaseCommAIVbuffer();
     HcclResult InitCCLbuffer(u64 inCCLbufferSize, u64 outCCLbufferSize);
     DeviceMem& GetInCCLbuffer();
@@ -43,6 +41,7 @@ public:
     u64 GetInCCLbufferSize();
     DeviceMem& GetOutCCLbuffer();
     HcclResult GetOutCCLbuffer(void* &buffer, u64 &size);
+    DeviceMem& GetCommCCLBuffer();
     u64 GetOutCCLbufferSize();
     u64 GetExpBufferSize();
     DeviceMem& GetInAivOpbaseBuffer();
@@ -62,6 +61,7 @@ private:
     HcclResult CreateCCLbuffer(u64 size, DeviceMem &buffer);
     void* GetCCLbufferAddr(const DeviceMem &buffer);
 
+    DeviceMem cclBuffer_;
     DeviceMem inCCLbuffer_;
     DeviceMem outCCLbuffer_;
     DeviceMem winExpBuffer_ = DeviceMem();

@@ -74,11 +74,9 @@ HcclResult CollReduceScatterMeshAivExecutor::CalBlockDim(u32& blockDim, u32 rank
     }
 
     u32 bestBlockDim = blockDim;
-    if (isOpBase) {
-        CHK_PRT_RET(blockDim_ < blockDim,
-            HCCL_ERROR("[CollReduceScatterMeshAivExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
-            blockDim_, blockDim), HCCL_E_PARA);
-    }
+    CHK_PRT_RET(blockDim_ < blockDim,
+        HCCL_ERROR("[CollReduceScatterMeshAivExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
+        blockDim_, blockDim), HCCL_E_PARA);
 
     HCCL_INFO("[CollReduceScatterMeshAivExecutor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u]",
         blockDim, blockDim_, bestBlockDim);
@@ -170,7 +168,7 @@ HcclResult CollReduceScatterMeshAivExecutor::KernelRun(const OpParam &param, Exe
  
     CHK_RET(CheckCommSize(COMM_LEVEL0, COMM_INDEX_0 + 1));
     SubCommInfo level0CommInfo = GetSubCommInfo(COMM_LEVEL0, COMM_INDEX_0);
- 
+
     void *buffersIn[MAX_RANK_SIZE];
     void *buffersOut[MAX_RANK_SIZE];
  
@@ -214,6 +212,9 @@ HcclResult CollReduceScatterMeshAivExecutor::KernelRun(const OpParam &param, Exe
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollReduceScatterMeshAivExecutor][KernelRun]allreduce aiv failed, return[%d]", ret),
         ret);
+
+    ExtraArgs extraArgs;
+    CHK_RET(SetOpCache(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo, false));
  
     HCCL_INFO("[CollReduceScatterMeshAivExecutor][KernelRun]allreduce aiv run success.");
     return HCCL_SUCCESS;

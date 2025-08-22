@@ -37,7 +37,7 @@ public:
     bool Enqueue(const CommonHcclMsg *msg)
     {
         if (size_ >= capacity_ || capacity_ == 0) {
-            HCCL_ERROR("CommonHcclMsgRingBuffer queue is full.");
+            HCCL_INFO("CommonHcclMsgRingBuffer queue is full.");
             return false;
         }
         s32 sRet = memcpy_s(&buffer_[tail_], sizeof(CommonHcclMsg), msg, sizeof(CommonHcclMsg));
@@ -51,24 +51,29 @@ public:
         return true;
     }
 
+    // 多线程调用读取数据，要确保读取的数据正确。
     bool Peek(CommonHcclMsg *msg)
     {
-        if (head_ == tail_) {
-            return false;
-        }
-        HCCL_DEBUG("CommonHcclMsgRingBuffer: peek queue first msg success, head %u, tail %u", head_, tail_);
-        s32 sRet = memcpy_s(msg, sizeof(CommonHcclMsg), &buffer_[head_], sizeof(CommonHcclMsg));
-        if (sRet != EOK) {
-            HCCL_ERROR("memcpy_s failed, errorno[%d]", sRet);
-            return false;
-        }
+		uint32_t tempIdx;
+		do {
+			if (head_ == tail_) {
+            	return false;
+        	}
+			tempIdx = head_;
+        	HCCL_DEBUG("CommonHcclMsgRingBuffer: peek queue first msg success, head %u, tail %u", head_, tail_);
+        	s32 sRet = memcpy_s(msg, sizeof(CommonHcclMsg), &buffer_[tempIdx], sizeof(CommonHcclMsg));
+        	if (sRet != EOK) {
+            	HCCL_ERROR("memcpy_s failed, errorno[%d]", sRet);
+            	return false;
+        	}
+		} while (tempIdx != head_);  // 确保在读取过程中head没被修改
         return true;
     }
 
     bool Dequeue()
     {
         if (head_ == tail_ || capacity_ == 0) {
-            HCCL_ERROR("CommonHcclMsgRingBuffer queue is empty.");
+            HCCL_INFO("CommonHcclMsgRingBuffer queue is empty.");
             return false;
         }
         size_--;
@@ -81,6 +86,7 @@ public:
     {
         head_ = 0;
         tail_ = 0;
+        size_ = 0;
     }
 
 private:

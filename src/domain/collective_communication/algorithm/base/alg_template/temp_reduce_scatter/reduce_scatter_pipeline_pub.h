@@ -41,11 +41,9 @@ public:
     HcclResult GetNslbAdjInfo(const u32 rank, const u32 rankSize,
                               const std::vector<LINK> &links, AdjInfo& nslbAdjInfo) override;
 protected:
-
-private:
-    HcclResult RunIntraServer(u32 step, u64 remoteOffset);
-    HcclResult RunInterServer(u32 step, const LINK &prevInterLink, const LINK &nextInterLink);
-    HcclResult CopyToScratchBuffer(u32 step);
+    virtual HcclResult RunIntraServer(u32 step, u64 remoteOffset);
+    virtual HcclResult RunInterServer(u32 step, const LINK &prevInterLink, const LINK &nextInterLink);
+    virtual HcclResult CopyToScratchBuffer(u32 step);
     HcclResult MainWaitSub(u32 begin);
     HcclResult SubRecordMain(u32 begin);
     HcclResult MainRecordSub(u32 begin);

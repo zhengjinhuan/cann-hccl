@@ -62,7 +62,7 @@ AHCCommCalcFuncPtr AHCCommCalcFuncRegistry::GetCommCalcFunction(AHCTemplateType 
 
 //AHC 核心算法逻辑
 CommAHCBaseInfo::CommAHCBaseInfo(const std::vector<std::vector<u32>> &subGroups)
-    : minSubGroupIdx_(0), maxSubGroupIdx_(0), rankSize_(0), isAlignBound_(true), subGroups_(subGroups)
+    : minSubGroupIdx_(0), maxSubGroupIdx_(0), rankSize_(0), isAlignBound_(true), isContinusSlice_(true), subGroups_(subGroups)
 {
     //rank 到 group index 的map 初始化以及最大最小分组下标的初始化
     u32 minSubGroupSize = subGroups_[0].size();
@@ -198,10 +198,71 @@ HcclResult CommAHCBaseInfo::SetGlobalTotalSliceSegment(u64 globalTotalSliceSegme
     (void) globalTotalSliceSegment;
     return HCCL_SUCCESS;
 }
- 
-HcclResult CommAHCBaseInfo::SetTotalSize(u64 totalSize)
+
+HcclResult CommAHCBaseInfo::ParseInputSlice(const std::vector<Slice> &physicalSlices)
 {
-    totalSize_ = totalSize;
+    totalSize_ = 0;
+    
+    for (u32 i = 0; i < physicalSlices.size(); i++) {
+        HCCL_DEBUG("[CommAHCBaseInfo][ParseInputSlice] physicalSlices index[%u] offset[%llu] size[%llu]",
+            i, physicalSlices[i].offset, physicalSlices[i].size);
+
+        if ( i >=1 && physicalSlices[i].size != 0) {
+            if (physicalSlices[i-1].offset + physicalSlices[i-1].size != physicalSlices[i].offset) {
+                isContinusSlice_ = false;
+            }
+        }
+        totalSize_ = totalSize_ + physicalSlices[i].size;
+    }
+    HCCL_DEBUG("[CommAHCBaseInfo][ParseInputSlice] totalSize_[%llu] isContinusSlice_[%u]", totalSize_, isContinusSlice_);
+    return HCCL_SUCCESS;
+}
+
+HcclResult CommAHCBaseInfo::TrasLogicSliceToPhysical(std::vector<Slice> &slices, const std::vector<Slice> &physicalSlices)
+{
+    for (u32 i = 0; i < slices.size(); i++) {
+        u64  logicOffset = 0;
+        bool translateSuccess = false;
+
+        HCCL_DEBUG("[CommAHCBaseInfo][TrasLogicSliceToPhysical] translate slice offset[%llu] size[%llu]", slices[i].offset, slices[i].size);
+
+        for (u32 j = 0; j < physicalSlices.size(); j++) {
+            bool startOffsetInRange = ((slices[i].offset >= logicOffset) && (slices[i].offset <= (logicOffset + physicalSlices[j].size - 1)));
+            bool endOffsetInRange = (((slices[i].offset + slices[i].size - 1) >= logicOffset) && 
+                ((slices[i].offset + slices[i].size - 1) <= (logicOffset + physicalSlices[j].size - 1)));
+            
+            if (isContinusSlice_ && startOffsetInRange) { //连续silie，检查逻辑slice起始边界在物理slice范围,则正常翻译
+                translateSuccess = true;
+                HCCL_DEBUG("[CommAHCBaseInfo][TrasLogicSliceToPhysical] translate  to continuous slice offset[%llu] size[%llu] in physical slice offset[%llu] size[%llu]",
+                    slices[i].offset, slices[i].size, physicalSlices[j].offset, physicalSlices[j].size);
+                break;
+            } else if (startOffsetInRange && endOffsetInRange ) { //非连续slice，检查逻辑slice起始和结束边界在物理slice范围,则正常翻译
+                slices[i].offset = physicalSlices[j].offset + slices[i].offset - logicOffset;
+                translateSuccess = true;
+                HCCL_DEBUG("[CommAHCBaseInfo][TrasLogicSliceToPhysical] translate to slice offset[%llu] size[%llu] in physical slice offset[%llu] size[%llu]",
+                    slices[i].offset, slices[i].size, physicalSlices[j].offset, physicalSlices[j].size);
+                break;
+            } else if (!isContinusSlice_ && startOffsetInRange && !endOffsetInRange && slices[i].size != 0) {//逻辑slice跨越非连续物理slice边界，异常退出
+                HCCL_ERROR("[CommAHCBaseInfo][TrasLogicSliceToPhysical] logic slice index[%u] offset[%llu] size[%llu],\
+                    physical index[%u] start offset[%llu] end offset[%llu]", i, slices[i].offset, slices[i].size, j, logicOffset,
+                    (logicOffset + physicalSlices[j].size));
+                return HCCL_E_PARA;
+            }
+
+            logicOffset = logicOffset + physicalSlices[j].size;
+        }
+
+        //检查翻译结果 
+        if (slices[i].size == 0) {
+            // 0 切片特殊处理
+            slices[i].offset = logicOffset;
+        } else if (!translateSuccess) {
+            HCCL_ERROR("[CommAHCBaseInfo][TrasLogicSliceToPhysical] slice index[%u] offset[%llu] size[%llu] translate ERROR",
+                i, slices[i].offset, slices[i].size);
+            return HCCL_E_PARA;
+        }
+    }
+
     return HCCL_SUCCESS;
 }
  
@@ -531,7 +592,9 @@ HcclResult CommBrokeAlignInfo::CalcIntraSlicesAndLinks(const u32 rank, const u32
  
     u64 sliceSizeAligned = totalSize_ / rankSize_;
     u64 curoffset = 0;
- 
+
+    HCCL_DEBUG("[CommBrokeAlignInfo][CalcIntraSlicesAndLinks] caclulate sliceSizeAligned[%llu]", sliceSizeAligned);
+
     for (u32 k = 0; k < subGroups_.size(); ++k) {
         // 满片分组处理过程
         for (u32 j = 0; j < subGroups_[k].size() / subGroups_[rankGroupMap_[rank]].size(); ++j) {

@@ -283,6 +283,7 @@ HcclResult AlltoAllVPairWise::RunZCopyAlltoAll(const u32 rank, const u32 rankSiz
 HcclResult AlltoAllVPairWise::GetNslbAdjInfo(const u32 rank, const u32 rankSize,
                                          const std::vector<LINK> &links, AdjInfo& nslbAdjInfo)
 {
+    (void) links;
     for (u32 i = 1; i < rankSize; i++) {
         u32 nextRank = (rank + i) % rankSize;
         if (i < NSLBDP_PAIRWISE_MAXPHASE) {

@@ -10,6 +10,7 @@
 
 #include "zero_copy_memory_agent.h"
 #include <string>
+#include "acl/acl_rt.h"
 #include "runtime/dev.h"
 #include "runtime/mem.h"
 #include "hccl_network_pub.h"
@@ -308,13 +309,13 @@ HcclResult ZeroCopyMemoryAgent::ActivateCommMemory(void *virPtr, size_t size, si
     CHK_RET(SetRemoteTgid());
 
     uint64_t shareableHandle;
-    rtDrvMemHandleType handleType = RT_MEM_HANDLE_TYPE_NONE;
-    rtError_t ret = RT_ERROR_NONE;
-    ret = rtMemExportToShareableHandle(memHandle, handleType, 0, &shareableHandle);
-    CHK_PRT_RET(ret != RT_ERROR_NONE, HCCL_ERROR("[ZeroCopyMemoryAgent][ActivateCommMemory] rtMemExportToShareableHandle handle[%p]",
-        " type[%d] flags[%lu] failed, ret[%d]", memHandle, handleType, 0, ret), HCCL_E_RUNTIME);
-    ret = rtMemSetPidToShareableHandle(shareableHandle, remotePids_.data(), remotePids_.size());
-    CHK_PRT_RET(ret != RT_ERROR_NONE, HCCL_ERROR("[ZeroCopyMemoryAgent][ActivateCommMemory] rtMemSetPidToShareableHandle shareableHandl[%lu]",
+    aclrtMemHandleType handleType = ACL_MEM_HANDLE_TYPE_NONE;
+    aclError ret = ACL_SUCCESS;
+    ret = aclrtMemExportToShareableHandle(memHandle, handleType, 0, &shareableHandle);
+    CHK_PRT_RET(ret != ACL_SUCCESS, HCCL_ERROR("[ZeroCopyMemoryAgent][ActivateCommMemory] aclrtMemExportToShareableHandle handle[%p] type[%d] flags[%llu] failed, ret[%d]",
+        memHandle, handleType, 0, ret), HCCL_E_RUNTIME);
+    ret = aclrtMemSetPidToShareableHandle(shareableHandle, remotePids_.data(), remotePids_.size());
+    CHK_PRT_RET(ret != ACL_SUCCESS, HCCL_ERROR("[ZeroCopyMemoryAgent][ActivateCommMemory] aclrtMemSetPidToShareableHandle shareableHandl[%llu]",
         " failed, ret[%d]", shareableHandle, ret), HCCL_E_RUNTIME);
 
     HCCL_INFO("[ZeroCopyMemoryAgent][ActivateCommMemory] dev[%u] export shareableHandle[%lu]", devicePhyId_, shareableHandle);
@@ -536,8 +537,8 @@ HcclResult ZeroCopyMemoryAgent::ParseSetMemoryRange(u8* &exchangeDataPtr, u32 &e
 
     void* devPtr = nullptr;
     void* devAddr = nullptr;
-    rtError_t ret = rtReserveMemAddress(&devPtr, size, alignment, devAddr, flags);
-    CHK_PRT_RET(ret != RT_ERROR_NONE, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseSetMemoryRange] rtReserve Memory failed, "
+    aclError ret = aclrtReserveMemAddress(&devPtr, size, alignment, devAddr, flags);
+    CHK_PRT_RET(ret != ACL_SUCCESS, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseSetMemoryRange] rtReserve Memory failed, "
         "return[%d], devPtr[%p] size[%llu] alignment[%llu] devAddr[%p] flags[%llu]",
         ret, devPtr, size, alignment, devAddr, flags), HCCL_E_RUNTIME);
 
@@ -617,8 +618,8 @@ HcclResult ZeroCopyMemoryAgent::ParseUnsetMemoryRange(u8* &exchangeDataPtr, u32 
     CHK_RET(addressMgr_->DelLocalIpc2RemoteAddr(devicePhyId, reinterpret_cast<void *>(mapAddr.remoteAddr)));
 
     void *devPtr = reinterpret_cast<void *>(mapAddr.localIpcAddr);
-    rtError_t ret = rtReleaseMemAddress(devPtr);
-    CHK_PRT_RET(ret != RT_ERROR_NONE, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseUnsetMemoryRange]rtRelease Memory failed, "\
+    aclError ret = aclrtReleaseMemAddress(devPtr);
+    CHK_PRT_RET(ret != ACL_SUCCESS, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseUnsetMemoryRange]rtRelease Memory failed, "\
         "return[%d], devPtr[%p]", ret, devPtr), HCCL_E_RUNTIME);
 
     CHK_RET(SendAckAfterParse(RequestType::UNSET_MEMORY_RANGE, RequestType::UNSET_MEMORY_RANGE_ACK, devicePhyId));
@@ -693,27 +694,27 @@ HcclResult ZeroCopyMemoryAgent::ParseActivateCommMemory(u8* &exchangeDataPtr, u3
     LocalIpc2RemoteAddr mapAddr;
     void *remoteAddr = reinterpret_cast<void *>(addr);
     CHK_PRT_RET((addressMgr_->GetLocalIpc2RemoteAddr(devicePhyId, remoteAddr, mapAddr) != HCCL_SUCCESS),
-        HCCL_ERROR("[ZeroCopyMemoryAgent][ParseActivateCommMemory] address may not be reseved in device[%u]", devicePhyId), HCCL_E_PARA);
+        HCCL_ERROR("[ZeroCopyMemoryAgent][ParseActivateCommMemory] address may not be reserved in device[%u]", devicePhyId), HCCL_E_PARA);
     
-    HCCL_INFO("[ZeroCopyMemoryAgent][ParseActivateCommMemory] prepare import from dev[%u] shareableHandle[%lu]", devicePhyId, shareableHandle);
+    HCCL_INFO("[ZeroCopyMemoryAgent][ParseActivateCommMemory] prepare import from dev[%u] shareableHandle[%llu]", devicePhyId, shareableHandle);
     u64 actualAddr = mapAddr.localIpcAddr + (addr - mapAddr.remoteAddr);
     void* devPtr = reinterpret_cast<void*>(actualAddr);
     CHK_PRT_RET(actualAddr + size > mapAddr.localIpcAddr + mapAddr.length,
-        HCCL_ERROR("[ZeroCopyMemoryAgent][ParseActivateCommMemory] remote addr[0x%lx] size[%lu] exceed memory range", addr, size), HCCL_E_PARA);
+        HCCL_ERROR("[ZeroCopyMemoryAgent][ParseActivateCommMemory] remote addr[0x%lx] size[%llu] exceed memory range", addr, size), HCCL_E_PARA);
     CHK_PRT_RET(addressMgr_->IsOverlapWithActivateAddr(devPtr, size),
-        HCCL_ERROR("[ZeroCopyMemoryAgent][ParseActivateCommMemory] remote addr[0x%lx] size[%lu] devPtr[%p] is overlap",
+        HCCL_ERROR("[ZeroCopyMemoryAgent][ParseActivateCommMemory] remote addr[0x%lx] size[%llu] devPtr[%p] is overlap",
         addr, size, devPtr), HCCL_E_PARA);
 
-    rtError_t ret = RT_ERROR_NONE;
+    aclError ret = ACL_SUCCESS;
     void* pHandle = nullptr;
     CHK_RET(addressMgr_->ActivateCommMemoryAddr(devPtr, size));
-    ret = rtMemImportFromShareableHandle(shareableHandle, deviceLogicId_, &pHandle);
-    CHK_PRT_RET(ret != RT_ERROR_NONE, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseActivateCommMemory] import shareableHandle[%lu] dev[%d] failed, ret[%d]",
+    ret = aclrtMemImportFromShareableHandle(shareableHandle, deviceLogicId_, &pHandle);
+    CHK_PRT_RET(ret != ACL_SUCCESS, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseActivateCommMemory] import shareableHandle[%llu] dev[%d] failed, ret[%d]",
         shareableHandle, deviceLogicId_, ret), HCCL_E_RUNTIME);
 
-    ret = rtMapMem(devPtr, size, offset, pHandle, flags);
-    CHK_PRT_RET(ret != RT_ERROR_NONE, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseActivateCommMemory] map dev[%p] size[%lu] offset[%lu] handle[%p]",
-        " flag[%lu] failed, ret[%d]", devPtr, size, offset, pHandle, flags), HCCL_E_RUNTIME);
+    ret = aclrtMapMem(devPtr, size, offset, pHandle, flags);
+    CHK_PRT_RET(ret != ACL_SUCCESS, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseActivateCommMemory] map dev[%p] size[%llu] offset[%llu] handle[%p]",
+        " flag[%llu] failed, ret[%d]", devPtr, size, offset, pHandle, flags, ret), HCCL_E_RUNTIME);
 
     CHK_RET(addressMgr_->AddRemoteImportAddr(devPtr, pHandle));
 
@@ -745,12 +746,12 @@ HcclResult ZeroCopyMemoryAgent::ParseDeactivateCommMemory(u8* &exchangeDataPtr, 
     void *handle = nullptr;
     CHK_RET(addressMgr_->GetRemoteImportAddr(devPtr, handle));
 
-    rtError_t ret = RT_ERROR_NONE;
-    ret = rtUnmapMem(devPtr);
-    CHK_PRT_RET(ret != RT_ERROR_NONE, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseDeactivateCommMemory] rtUnmapMem dev[%p] failed, ret[%d]",
+    aclError ret = ACL_SUCCESS;
+    ret = aclrtUnmapMem(devPtr);
+    CHK_PRT_RET(ret != ACL_SUCCESS, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseDeactivateCommMemory] aclrtUnmapMem dev[%p] failed, ret[%d]",
         devPtr, ret), HCCL_E_RUNTIME);
-    ret = rtFreePhysical(handle);
-    CHK_PRT_RET(ret != RT_ERROR_NONE, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseDeactivateCommMemory] rtFreePhysical handle[%lu] failed, ret[%d]",
+    ret = aclrtFreePhysical(handle);
+    CHK_PRT_RET(ret != ACL_SUCCESS, HCCL_ERROR("[ZeroCopyMemoryAgent][ParseDeactivateCommMemory] aclrtFreePhysical handle[%p] failed, ret[%d]",
         handle, ret), HCCL_E_RUNTIME);
 
     CHK_RET(addressMgr_->DelRemoteImportAddr(devPtr));

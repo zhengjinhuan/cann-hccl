@@ -41,7 +41,8 @@ public:
     virtual HcclResult PrepareCommInfoToDevice(AlgResourceResponse& algResource);
 
     // batchsendrecv需要增量建链
-    virtual HcclResult CalcIncreLinkRequest(const OpParam& param, AlgResourceRequest &resourceRequest);
+    virtual HcclResult CalcIncreLinkRequest(const OpParam& param, std::set<u32>& ranksLinked, 
+        AlgResourceRequest &resourceRequest, bool& needIncreLink);
 
     static HcclResult RunTemplate(const std::unique_ptr<AlgTemplateBase> &tempAlg, const SubCommInfo &commInfo);
 
@@ -51,6 +52,7 @@ public:
     virtual HcclResult CalBlockDim(u32& blockDim, u32 rankSize, u64 dataSize = 0, HcclCMDType cmdType = HcclCMDType::HCCL_CMD_INVALID);
     HcclResult GetBlockDim(u32& blockDim);
     HcclResult SetBlockDim(const u32& blockDim);
+    HcclResult GetCache(HcclCacheInfo& cacheInfo);
     HcclResult SetOpCounter(const OpCounterInfo& opCounter);
 
     inline AlgDesc GetAlgDesc() {return desc_;}
@@ -65,6 +67,7 @@ protected:
     u32 blockDim_ = MAX_BLOCK_DIM;
     OpCounterInfo opCounter_;
     AlgDesc desc_;
+    HcclCacheInfo cacheInfo_;
 };
 }
 #endif

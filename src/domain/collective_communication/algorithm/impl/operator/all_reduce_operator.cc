@@ -100,9 +100,13 @@ HcclResult AllReduceOperator::GetAllReduceScratchSize(const u32 count, const Hcc
     if (algConfigurator_->SupportDeterministicOptim()) {
         CHK_RET(GetScratchSizeForDeterAllReduce(count, dataType, deviceNumPerAggregation_, scratchSize));
     } else {
-        scratchSize = 0;
+        scratchSize = count * SIZE_TABLE[dataType] * DEVICE_TWO;
     }
 
+    const u64 MAX_SCRATCH_SIZE = 16 * 1024 * 1024;
+    scratchSize = scratchSize < MAX_SCRATCH_SIZE ? scratchSize : MAX_SCRATCH_SIZE;
+
+    HCCL_INFO("[AllReduceOperator][GetAllReduceScratchSize] scratchSize %llu, count %llu", scratchSize, count);
     return HCCL_SUCCESS;
 }
 
@@ -516,9 +520,23 @@ HcclResult AllReduceOperator::SelectAlgfor91093(const OpParam& param, std::strin
 
     u64 dataSizePerRank = dataSize / deviceNumPerAggregation_;
     bool isOpbase = workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE;
+
+    // A3 AIV确定性 超节点内(单机与跨机) 支持单算子与图模式 限制单卡数据量8MB
+    bool isSupportAivDeter = (superPodNum_ == 1) &&  topoMatcher_->GetAivModeConfig() &&
+                        IsSupportAIVReduce(param.DataDes.dataType, param.reduceType) &&
+                        (topoMatcher_->GetDeterministicConfig() != DETERMINISTIC_DISABLE) &&
+                        (dataSize < HCCL_SMALL_COUNT_8_MB);
+
     bool isAivMode = topoMatcher_->GetAivModeConfig() && IsSupportAIVReduce(param.DataDes.dataType, param.reduceType) &&
                      serverNum_ == 1 && ((isOpbase && dataSizePerRank <= AIV_ALL_REDUCE_A3_ENTRY_SIZE) || !isOpbase) &&
-                     topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_DISABLE;
+                     (topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_DISABLE);
+
+    if (isSupportAivDeter){
+        algName = "AllReduceMeshAivFor91093Executor";
+        HCCL_INFO("[SelectAlgfor91093] allreduce SelectAlgfor91093 algName [%s].", algName.c_str());
+        return HCCL_SUCCESS;
+    }
+
     if (isAivMode) {
         HCCL_INFO("[SelectAlgfor91093] dataSize[%llu], dataSizePerRank[%llu], deviceNumPerAggregation[%u]",
             dataSize, dataSizePerRank, deviceNumPerAggregation_);
@@ -556,9 +574,12 @@ HcclResult AllReduceOperator::SelectAlgfor91093(const OpParam& param, std::strin
     bool smallCountOptimMultiServer =
         (deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) && (serverNum_ != 1) && (superPodNum_ == 1) &&
         (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_1_MB * deviceNumPerAggregation_);
+    bool useHostComm = !isSupportInlineReduce && ((serverNum_ != 1 && superPodNum_ == 1 && !GetExternalInputInterHccsDisable())
+        || ((superPodNum_ > 1 || GetExternalInputInterHccsDisable())
+        && param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_4_MB * deviceNumPerAggregation_));
     if (multiModuleDiffDeviceNumMode_) {
         algName = "AllReduceComm";
-    } else if (smallCountOptimMultiServer) {
+    } else if (useHostComm || smallCountOptimMultiServer) {
         algName = "AllReduceComm";
         algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_NHR;
     } else if (smallCountOptimSingleServer) {

@@ -114,15 +114,15 @@ __aicore__ inline void AivAllGatherCrossNode91093::Process(GM_ADDR buffIn0, GM_A
 }
 
 template<typename T>
-__aicore__ inline void aiv_all_gather_crossnode_91093(KERNEL_ARGS_DEF)
+__aicore__ inline void aiv_all_gather_crossnode_91093(KERNEL_ARGS_DEF_A3)
 {
     AivAllGatherCrossNode91093 op;
 
     // 每张卡的CCLBuffer大小为bufferSize; bufferSize中能装下的数据个数为bufferCount
-    uint64_t bufferCount = bufferSize / sizeof(T);
+    uint64_t bufferCount = (uint64_t) bufferSize / sizeof(T);
     
     op.Init<T>(buffOut0, rank, rankSize, bufferCount, len, reduceOp, true);
-    op.InitOpCounter(headCountMem, tailCountMem, addOneMem, counterMemSize, isEnableCounter);
+    op.InitOpCounter(headCountMem, tailCountMem, addOneMem, SIZE_OF_INT32, isEnableCounter);
     op.HeadCounter();
     op.Process<T>(buffIn0, buffOut0, buffOut1, input, output, tag, bufferCount, len);
     op.TailCounter();

@@ -1,5 +1,6 @@
 set(src_list
     ${CMAKE_CURRENT_SOURCE_DIR}/op_base.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/op_base_mc2.cc
 )
 
 target_sources(hccl PRIVATE

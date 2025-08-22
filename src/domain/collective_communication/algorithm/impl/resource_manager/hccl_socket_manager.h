@@ -13,6 +13,7 @@
 
 #include <map>
 #include <vector>
+#include <unordered_map>
 #include <string>
 #include <memory>
 #include <mutex>
@@ -142,13 +143,13 @@ private:
     void DestroySockets(std::vector<std::shared_ptr<HcclSocket> > rankSockets);
     void TransformSocketStatus(HcclSocketStatus status, std::string &stringStatus) const;
     void PrintSocketsInfo(const std::string &localRole,
-        u32 rank, std::vector<std::shared_ptr<HcclSocket> > ipSockets) const;
+        u32 rank, std::vector<std::shared_ptr<HcclSocket> > ipSockets, std::string &sTlsStatus) const;
     void PrintErrorConnectionInfo(HcclSocketRole localRole,
         std::map<u32, std::vector<std::shared_ptr<HcclSocket> > > &rankSocketsMap,
-        std::map<u32, u32> &dstRankToUserRank) const;
+        std::map<u32, u32> &dstRankToUserRank, TlsStatus &tlsStatus) const;
     void PrintErrorConnection(HcclSocketRole localRole,
         std::map<u32, std::vector<std::shared_ptr<HcclSocket> > > &rankSocketsMap,
-        std::map<u32, u32> &dstRankToUserRank) const;
+        std::map<u32, u32> &dstRankToUserRank, TlsStatus &tlsStatus) const;
     u32 GetConnLimit(NicType socketType);
     std::string MakeUniqueConnTag(const std::string &commTag, bool isInterLink, u32 rank, u32 indexForLink);
     HcclResult ConstructWhiteList(const std::string &commTag,

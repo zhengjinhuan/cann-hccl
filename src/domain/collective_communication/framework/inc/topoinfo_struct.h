@@ -19,6 +19,7 @@
 #include "hccl_common.h"
 #include "adapter_pub.h"
 #include "externalinput_pub.h"
+#include "hccl_network_pub.h"
 
 namespace hccl {
 using NetworkInfo_t = struct tagNetworkInfo {
@@ -72,6 +73,7 @@ using RankInfo_t = struct tagRankInfo {
     DeviceInfo_t deviceInfo;            // 设备信息
     std::vector<TransportInfo_t> transportInfo; // [DEPRECATED]本rank与其余rank的数据传输信息（抽象信息）
     s32 bindDeviceId = INVALID_INT;     // 绑定的device id
+    TlsStatus tlsStatus = TlsStatus::UNKNOWN; // TLS开关状态
 };
 
 // 对外的ranktable格式
@@ -148,6 +150,7 @@ const std::string PROP_HOST_IP = "host_ip";
 const std::string PROP_DEPLOY_MODE = "deploy_mode";
 const std::string PROP_TRANS_INFO = "trans_info";
 const std::string PROP_TRANS_TYPE = "trans_type";
+const std::string PROP_TLS_STATUS = "tls_status";
 
 const std::string PROP_SERVER_COUNT = "server_count";
 const std::string PROP_DEVICE = "device";

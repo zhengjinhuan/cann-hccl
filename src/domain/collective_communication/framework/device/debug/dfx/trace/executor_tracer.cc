@@ -23,6 +23,8 @@
 #include "cann_error_reporter.h"
 #include "executor_tracer.h"
 
+using HcclApi::HcclMsgArea;
+using HcclApi::HCCL_MSG_CNT;
 namespace dfx_tracer {
 void ExecutorTracer::BackGroundDfx(void *info)
 {
@@ -502,8 +504,8 @@ void KfcCommandHandles::StopFunc(AicpuComContext *const ctx)
 
         // 停止条件算子
         HcclMsgArea *hcclMsgArea = reinterpret_cast<HcclMsgArea *>(ctx->workSpaceAddr);
-        for (uint32_t i = 0; i < AC_MSG_CNT; i++) {
-            hcclMsgArea->commitTurnCnt[i].cnt = 0xFF;
+        for (uint32_t i = 0; i < HCCL_MSG_CNT; i++) {
+            hcclMsgArea->commMsg.singleMsg.commitTurnCnt[i].cnt = 0xFF;
         }
         (void)AicpuHdcUtils::SetOpExecStatus(ctx->kfcStatusTransferD2H, KfcStatus::kStopExec, KfcError::kNone, 0);
     } else {
@@ -571,8 +573,7 @@ void KfcCommandHandles::ClearFunc(AicpuComContext *const ctx)
         (void)AicpuHdcUtils::SetOpExecStatus(ctx->kfcStatusTransferD2H, KfcStatus::kEnd, KfcError::kNone, 0);
     }
     // 清理共享内存
-    HcclMsgArea *hcclMsgArea = reinterpret_cast<HcclMsgArea *>(ctx->workSpaceAddr);
-    (void)memset_s(hcclMsgArea, sizeof(HcclMsgArea), 0, sizeof(HcclMsgArea));
+    (void)memset_s(reinterpret_cast<void *>(ctx->workSpaceAddr), sizeof(HcclMsgArea), 0, sizeof(HcclMsgArea));
 
     AicpuUpdatComContextMumber(offsetof(AicpuComContext, isOpLaunch), false);
     AicpuUpdatComContextMumber(offsetof(AicpuComContext, endStopLaunch), false);

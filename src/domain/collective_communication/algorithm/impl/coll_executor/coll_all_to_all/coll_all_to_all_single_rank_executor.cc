@@ -42,6 +42,8 @@ HcclResult CollAlltoAllSingleRankExecutor::Orchestrate(OpParam& param, AlgResour
 
 HcclResult CollAlltoAllSingleRankExecutor::GetAdjInfo(AlgResourceResponse& algRes, AdjInfo& adjInfo)
 {
+    (void) algRes;
+    (void) adjInfo;
     return HCCL_SUCCESS;
 }
 

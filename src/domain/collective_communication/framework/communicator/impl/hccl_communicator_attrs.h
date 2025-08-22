@@ -35,6 +35,7 @@ public:
     void GenCollectiveId(HcclCommParams &params, const RankTable_t &rankTable);
     void GenUsedRdmaLevel0();
     void GenSupportRdmaLite();
+    HcclResult GenSupportHccsAndSio();
     static bool CompareWithDevicePhyId(const RankInfo_t &left, const RankInfo_t &right);
     static bool CompareWithUserRank(const RankInfo &left, const RankInfo &right);
     virtual bool Is310PDuoCard();
@@ -88,6 +89,7 @@ public:
 
     NICDeployment GetNicDeployment();
     bool GetSupportRdmaLite();
+    bool GetSupportHccsAndSio();
 
     // InitRankInfoSubGroup
     bool GetHaveCpuRank();
@@ -179,6 +181,7 @@ private:
     u32 gcdDeviceNumPerAggregation_{0};
     
     bool isSupportRdmaLite_{ false };
+    bool isSupportHccsAndSio_{false};
     bool isUsedRdmaLevel0_{false};
     bool inlineReduceSwitchOn_{true};
     NICDeployment nicDeployment_{NICDeployment::NIC_DEPLOYMENT_DEVICE};

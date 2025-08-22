@@ -18,10 +18,10 @@ public:
     explicit CollReduceScatterHccsSioExecutor(const HcclDispatcher dispatcher,
     std::unique_ptr<TopoMatcher> &topoMatcher);
     ~CollReduceScatterHccsSioExecutor() override = default;
-    HcclResult Orchestrate(OpParam& param, AlgResourceResponse& algRes) override;
 
 private:
     /* *************** 资源计算 *************** */
+    u64 CalcLoopMaxCount(const u32 unitSize) override;
     HcclResult CalcStreamNum(u32& streamNum) override;
     HcclResult CalcCommInfo(std::vector<LevelNSubCommTransport>& opTransport) override;
     HcclResult CalcLevel0CommInfo(TransportMemType inputType,

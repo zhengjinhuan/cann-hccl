@@ -107,43 +107,6 @@ HcclResult CollRunAlltoAllVFullMesh::KernelRun(const OpParam &param, ExecMem &ex
 
     CHK_RET(CheckCommSize(COMM_COMBINE_ORDER, COMM_INDEX_0 + 1));
     SubCommInfo level0CommInfo = GetSubCommInfo(COMM_COMBINE_ORDER, COMM_INDEX_0);
-    bool usePairwiseAlgorithm =
-        GetExternalInputHcclAlgoConfig(HcclCMDType::HCCL_CMD_ALLTOALL)[0] == HcclAlgoType::HCCL_ALGO_TYPE_NA &&
-        GetExternalInputHcclAlgoConfig(HcclCMDType::HCCL_CMD_ALLTOALL)[1] == HcclAlgoType::HCCL_ALGO_TYPE_PAIRWISE;
-    if (SatisfyIntraSuperPod(topoAttr_.deviceType, topoAttr_.userRankSize,
-        topoAttr_.useSuperPodMode, topoAttr_.superPodNum) && !usePairwiseAlgorithm) {
-        HCCL_INFO("[CollRunAlltoAllVFullMesh] one level read only algo");
-
-        if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB) {
-            CHK_RET(ActiveSlaveStreams(param.stream));
-        }
-        std::unique_ptr<AlgTemplateBase> alltoallReadOnly = AlgTemplateRegistry::Instance().GetAlgTemplate(
-        TemplateType::TEMPLATE_ALL_2_ALL_V_MESH_READ_ONLY, dispatcher_);
-        CHK_SMART_PTR_NULL(alltoallReadOnly);
-
-        AlltoAllUserRankInfo userRankInfo;
-        userRankInfo.userRank = topoAttr_.userRank;
-        userRankInfo.userRankSize = topoAttr_.userRankSize;
-        std::map<u32, std::list<OneSendRecvAddrInfo>> sendAddrInfosIntra;
-        std::map<u32, std::list<OneSendRecvAddrInfo>> recvAddrInfosIntra;
-        CalcIntraMeshAggregationAlltoAllMemInfo(userRankInfo, allMeshAggregationSendRecvInfo_, sendAddrInfosIntra,
-            recvAddrInfosIntra, topoAttr_.userRankSize, true);
-        if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
-            CHK_RET(alltoallReadOnly->Prepare(algResResp_->paramInputMem, algResResp_->paramOutputMem,
-                execMem.inputMem, execMem.outputMem, sendAddrInfosIntra, recvAddrInfosIntra, workflowMode_,
-                const_cast<Stream&>(param.stream), algResResp_->slaveStreams,
-                algResResp_->notifiesMain, algResResp_->notifiesAux, topoAttr_.userRank,
-                topoAttr_.userRankSize, level0CommInfo.links, allMeshAggregationSendRecvInfo_));
-        } else {
-            CHK_RET(alltoallReadOnly->Prepare(algResResp_->paramInputMem, algResResp_->paramOutputMem,
-                algResResp_->paramInputMem, algResResp_->paramOutputMem, sendAddrInfosIntra,
-                recvAddrInfosIntra, workflowMode_, const_cast<Stream&>(param.stream), algResResp_->slaveStreams,
-                algResResp_->notifiesMain, algResResp_->notifiesAux, topoAttr_.userRank,
-                topoAttr_.userRankSize, level0CommInfo.links, allMeshAggregationSendRecvInfo_));
-        }
-        CHK_RET(alltoallReadOnly->RunAsync());
-        return HCCL_SUCCESS;
-    }
 
     // 执行算法
     std::map<u32, std::vector<u64>> rankSendDisplsMap;

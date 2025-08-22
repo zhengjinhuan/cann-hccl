@@ -11,6 +11,7 @@
 #ifndef AIV_COMMUNICATION_H
 #define AIV_COMMUNICATION_H
 
+#include "aiv_communication_a3_crossnode.h"
 #include "aiv_communication_base.h"
 
 #include "aiv_all_reduce_910b_smalldata.h"
@@ -45,9 +46,6 @@
 #include "aiv_all_gather_v_910b_smalldata.h"
 #include "aiv_all_gather_910b_bigdata.h"
 
-#include "aiv_all_gather_crossnode_91093.h"
-#include "aiv_all_gather_crossnode_91093_graph.h"
-
 #include "aiv_all_gather_v_910b_bigdata.h"
 
 #include "aiv_reduce_scatter_910b_graph.h"
@@ -56,15 +54,11 @@
 #include "aiv_reduce_scatter_910b_bigdata.h"
 #include "aiv_reduce_scatter_910b_middata.h"
 
-#include "aiv_reduce_scatter_crossnode_91093.h"
-#include "aiv_reduce_scatter_crossnode_91093_graph.h"
-
 #include "aiv_reduce_scatter_v_910b_smalldata.h"
 #include "aiv_reduce_scatter_v_910b_middata.h"
 #include "aiv_reduce_scatter_v_910b_bigdata.h"
 
 #include "aiv_sync_910b.h"
-#include "aiv_sync_91093.h"
 
 #include "aiv_all_gather_910B_rdma.h"
 #include "aiv_all_gather_910B_rdma_graph.h"
@@ -145,7 +139,7 @@ extern "C" __global__ __aicore__ void aiv_all_to_all_vc_##type(EXTERN_KERNEL_ARG
 #define AIV_ALL_TO_ALL_V_KERNEL_BATCH_DEF(type) \
 extern "C" __global__ __aicore__ void aiv_all_to_all_v_##type(EXTERN_KERNEL_ARGS_DEF) { \
     if (isOpBase) { \
-        if (block_num == DOUBLE * rankSize) { \
+        if (devType == DEV_TYPE_910B) { \
             return aiv_all_to_all_v_910b<type>(EXTERN_KERNEL_ARGS_CALL); \
         } else { \
             return aiv_all_to_all_v_91093_single<type>(KERNEL_ARGS_CALL, &extraArgs); \
@@ -190,13 +184,7 @@ extern "C" __global__ __aicore__ void aiv_all_to_all_##type(KERNEL_ARGS_DEF) { \
 // aiv allgather
 #define AIV_ALL_GATHER_KERNEL_BATCH_DEF(type) \
 extern "C" __global__ __aicore__ void aiv_all_gather_##type(KERNEL_ARGS_DEF) { \
-    if (devType == DEV_TYPE_910_93 && serverNum > 1) { \
-        if (isOpBase) { \
-            return aiv_all_gather_crossnode_91093<type>(KERNEL_ARGS_CALL); \
-        } else { \
-            return aiv_all_gather_crossnode_91093_graph<type>(KERNEL_ARGS_CALL); \
-        } \
-    } else if (isOpBase) { \
+    if (isOpBase) { \
         if (aivRdmaStep >= 0) { \
             return aiv_all_gather_910b_rdma<type>(KERNEL_ARGS_CALL); \
         } else if (len * sizeof(type) > AIV_ALL_GATHER_SMALL_SIZE) { \
@@ -207,7 +195,7 @@ extern "C" __global__ __aicore__ void aiv_all_gather_##type(KERNEL_ARGS_DEF) { \
     } else { \
         if (aivRdmaStep >= 0) { \
             return aiv_all_gather_910b_rdma_graph<type>(KERNEL_ARGS_CALL); \
-        } else if (block_num == rankSize) { \
+        } else if (devType == DEV_TYPE_910B) { \
             return aiv_all_gather_910b_bigdata_graph<type>(KERNEL_ARGS_CALL); \
         } else { \
             return aiv_all_gather_91093_smalldata<type>(KERNEL_ARGS_CALL); \
@@ -230,13 +218,7 @@ extern "C" __global__ __aicore__ void aiv_all_gather_v_##type(EXTERN_KERNEL_ARGS
 // aiv reducescatter
 #define AIV_REDUCE_SCATTER_KERNEL_BATCH_DEF(type) \
 extern "C" __global__ __aicore__ void aiv_reduce_scatter_##type(KERNEL_ARGS_DEF) { \
-    if (devType == DEV_TYPE_910_93 && serverNum > 1) { \
-        if (isOpBase) { \
-            return aiv_reduce_scatter_crossnode_91093<type>(KERNEL_ARGS_CALL); \
-        } else { \
-            return aiv_reduce_scatter_crossnode_91093_graph<type>(KERNEL_ARGS_CALL); \
-        } \
-    } else if (isOpBase) { \
+    if (isOpBase) { \
         if (deterministic == 1) { \
             if (rankSize * len * sizeof(type) < AIV_REDUCE_SCATTER_DETER_SMALL_SIZE) { \
                 return aiv_reduce_scatter_deter_910b_smalldata<type>(KERNEL_ARGS_CALL); \
@@ -257,7 +239,7 @@ extern "C" __global__ __aicore__ void aiv_reduce_scatter_##type(KERNEL_ARGS_DEF)
     } else { \
         if (aivRdmaStep >= 0) { \
             return aiv_reduce_scatter_910b_rdma_graph<type>(KERNEL_ARGS_CALL); \
-        } else if (block_num == rankSize) { \
+        } else if (devType == DEV_TYPE_910B) { \
             return aiv_reduce_scatter_910b_bigdata_graph<type>(KERNEL_ARGS_CALL); \
         } else { \
             return aiv_reduce_scatter_91093_smalldata<type>(KERNEL_ARGS_CALL); \
@@ -290,11 +272,7 @@ extern "C" __global__ __aicore__ void aiv_broadcast_##type(KERNEL_ARGS_DEF) \
 
 // aiv sync
 extern "C" __global__ __aicore__ void hccl_aiv_sync(KERNEL_ARGS_DEF) {
-    if (devType == DEV_TYPE_910_93 && serverNum > 1) { \
-        return aiv_sync_91093_inner(KERNEL_ARGS_CALL); \
-    } else  { \
-        return aiv_sync_910b_inner(KERNEL_ARGS_CALL); \
-    }
+    return aiv_sync_910b_inner(KERNEL_ARGS_CALL); 
 }
 
 // 910B支持的Atomic数据类型

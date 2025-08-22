@@ -11,6 +11,7 @@
 #include "mc2_aicpu_interface.h"
 
 #include <sstream>
+#include "hccl/hccl_tiling_msg.h"
 #include "common/aicpu_hccl_common.h"
 #include "common/aicpu_hccl_def.h"
 #include "common/sqe_context.h"
@@ -79,7 +80,7 @@ __attribute__((visibility("default"))) uint32_t RunAicpuRpcSrvLaunch(void *args)
     }
     ctx->debugMode = tilingData->debugMode;
     if (ctx->debugMode == MC2_DEBUG_ONLY_CUBE) {
-        HCCL_INFO("DebugMode is set to be 1 (i.e. computation only).");
+        HCCL_INFO("[%s]DebugMode is set to be 1 (i.e. computation only).", __func__);
         return HCCL_SUCCESS;
     }
     if (!tilingData->useBufferType) {
@@ -153,10 +154,9 @@ __attribute__((visibility("default"))) uint32_t RunAicpuRpcSrvLaunch(void *args)
     ctx->sendCntRecord[3] = MC2AicpuUtils::GetSendCnt(ctx); // 3 记录执行结束时的sendCnt
     ctx->recvCntRecord[3] = MC2AicpuUtils::GetRecvCnt(ctx); // 3 记录执行结束时的recvCnt
     if ((ret != HCCL_SUCCESS) && (ret != HCCL_E_SUSPENDING)) {
-        MC2AicpuUtils::PrintTilingDataError(*tilingData);
-        MC2AicpuUtils::PrintMC2AicpuContextError(*ctx);
+        MC2AicpuUtils::PrintTilingData(*tilingData, true);
+        MC2AicpuUtils::PrintMC2AicpuContext(*ctx, true);
         if (ctx->preparePosition == TASK_PREPARE_HOST) { // host展开时aicore会通过workspace回传维测信息, 解析后打印
-            MC2AicpuUtils::PrintAicDebugInfo(ctx);
             HCCL_ERROR("Run rpc error, opIdx:%u, sndCnt:%d %d %d %d, rcvCnt:%d %d %d %d", aicpuOpIdx,
             ctx->sendCntRecord[0], ctx->sendCntRecord[1], ctx->sendCntRecord[2], ctx->sendCntRecord[3],
             ctx->recvCntRecord[0], ctx->recvCntRecord[1], ctx->recvCntRecord[2], ctx->recvCntRecord[3]);
@@ -219,7 +219,7 @@ __attribute__((visibility("default"))) uint32_t RunKernelAicpuServerV2(void *arg
     Mc2ServerCfg *cfg = MC2TilingGetServerCfg(tilingData);
     HcclCommProf::SetDebugMode(cfg->debugMode);
     if (HcclCommProf::IsDebugModeEquals(MC2_DEBUG_ONLY_CUBE)) {
-        HCCL_INFO("DebugMode is set to be 1 (i.e. computation only).");
+        HCCL_INFO("[%s]DebugMode is set to be 1 (i.e. computation only).", __func__);
         return HCCL_SUCCESS;
     }
 
@@ -230,8 +230,8 @@ __attribute__((visibility("default"))) uint32_t RunKernelAicpuServerV2(void *arg
         return HCCL_E_PARA;
     }
     task.ctxNum = desc->groupNum;
-    if (task.ctxNum > MC2_RES_CTX_MAX) {
-        HCCL_ERROR("group num must be smaller than %u.", MC2_RES_CTX_MAX);
+    if (task.ctxNum > MAX_COMM_CTX_NUM) {
+        HCCL_ERROR("group num must be smaller than %u.", MAX_COMM_CTX_NUM);
         return HCCL_E_PARA;
     }
     for (int i = 0; i < desc->groupNum; i++) {
@@ -240,7 +240,7 @@ __attribute__((visibility("default"))) uint32_t RunKernelAicpuServerV2(void *arg
             HCCL_ERROR("idx %d ctx is null, please check the input ctx.", i);
             return HCCL_E_PARA;
         }
-        MC2AicpuUtils::PrintMC2HcclOpResParam(reinterpret_cast<HcclOpResParam *>(task.context[i]));
+        MC2AicpuUtils::PrintHcclOpResParam(reinterpret_cast<HcclOpResParam *>(task.context[i]));
     }
     task.workSpace = reinterpret_cast<u64>(args[desc->tilingOff - 1]);
     aicpuOpIdx++;
@@ -310,10 +310,10 @@ __attribute__((visibility("default"))) uint32_t RunAicpuApiRpcSrvLaunchV1(void *
         return HCCL_E_INTERNAL;
     }
 
-    Mc2InitTilingInner *tilingData = reinterpret_cast<Mc2InitTilingInner *>(args[desc->tilingOff]);
+    HcclApi::Mc2InitTilingInner *tilingData = reinterpret_cast<HcclApi::Mc2InitTilingInner *>(args[desc->tilingOff]);
     ctx->debugMode = tilingData->debugMode;
     if (ctx->debugMode == MC2_DEBUG_ONLY_CUBE) {
-        HCCL_INFO("DebugMode is set to be 1 (i.e. computation only).");
+        HCCL_INFO("[%s]DebugMode is set to be 1 (i.e. computation only).", __func__);
         return HCCL_SUCCESS;
     }
 
@@ -362,13 +362,13 @@ __attribute__((visibility("default"))) uint32_t RunAicpuApiRpcSrvLaunchV1(void *
     }
     HCCL_DEBUG("[RunAicpuRpcSrvLaunch] g_proxLoopCnt:%u, workCnt:%u.", g_proxLoopCnt,
         ctx->acprof[g_proxLoopCnt].workCnt);
-    HcclResult ret = AicpuHcclProcess::AicpuRunRpcServerForApi(ctx);
+    HcclResult ret = AicpuHcclProcess::AicpuRunRpcServerForApi(ctx, reinterpret_cast<u64>(tilingData));
     if (ret == HCCL_E_SUSPENDING) {
         HCCL_INFO("mc2 opp is suspended");
         return AICPUSUSPENDING_ERROR;
     } else if (ret != HCCL_SUCCESS) {
-        MC2AicpuUtils::PrintTilingDataError(*tilingData);
-        MC2AicpuUtils::PrintMC2AicpuContextError(*ctx);
+        MC2AicpuUtils::PrintTilingData(*tilingData, true);
+        MC2AicpuUtils::PrintMC2AicpuContext(*ctx, true);
         HCCL_ERROR("Server failed, MC2 opIdx:%u", aicpuOpIdx);
         return ret;
     }
@@ -384,24 +384,38 @@ __attribute__((visibility("default"))) uint32_t RunAicpuApiRpcSrvLaunchV1(void *
     return HCCL_SUCCESS;
 }
 
+u64 GetUpdatedOpIdx()
+{
+    static uint64_t aicpuOpIdx[MAX_AICPU_BLOCK_DIM] = {0UL};
+    const u32 blockNum = MC2AicpuUtils::GetBlockNum();
+    const u32 blockIdx = MC2AicpuUtils::GetBlockIdx();
+    ++aicpuOpIdx[blockIdx];
+    if (blockIdx == blockNum - 1U) {
+        for (u32 i = blockIdx + 1U; i < MAX_AICPU_BLOCK_DIM; ++i) {
+            ++aicpuOpIdx[i];
+        }
+    }
+    return aicpuOpIdx[blockIdx];
+}
+
 __attribute__((visibility("default"))) uint32_t RunAicpuApiRpcSrvLaunchV2(void *args[], HcclCommParamDesc *desc)
 {
     // MC2目前只支持OP_BASE
     SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
     u64 launchEntryTime = GetCurCpuTimestamp(true);
-    static uint64_t aicpuOpIdx = 0;
 
-    const Mc2InitTilingInner *tilingData = static_cast<const Mc2InitTilingInner *>(args[desc->tilingOff]);
+    const HcclApi::Mc2InitTilingInner *tilingData =
+            static_cast<const HcclApi::Mc2InitTilingInner *>(args[desc->tilingOff]);
     HcclCommProf::SetDebugMode(tilingData->debugMode);
     if (HcclCommProf::IsDebugModeEquals(MC2_DEBUG_ONLY_CUBE)) {
-        HCCL_INFO("DebugMode is set to be 1 (i.e. computation only).");
+        HCCL_INFO("[%s]DebugMode is set to be 1 (i.e. computation only).", __func__);
         return HCCL_SUCCESS;
     }
 
     KFCTaskV2 task;
     task.ctxNum = desc->groupNum;
-    if (task.ctxNum > MC2_RES_CTX_MAX) {
-        HCCL_ERROR("group num must be smaller than %u.", MC2_RES_CTX_MAX);
+    if (task.ctxNum > MAX_COMM_CTX_NUM) {
+        HCCL_ERROR("group num must be smaller than %u.", MAX_COMM_CTX_NUM);
         return HCCL_E_PARA;
     }
     for (uint64_t i = 0; i < desc->groupNum; i++) {
@@ -413,7 +427,7 @@ __attribute__((visibility("default"))) uint32_t RunAicpuApiRpcSrvLaunchV2(void *
     }
     task.workSpace = 0;
     HcclCommProf::GetCurrentAicpuProf()->workCnt = 0;
-    aicpuOpIdx++;
+    const u64 aicpuOpIdx = GetUpdatedOpIdx();
     if (HcclCommProf::IsDebugModeEquals(MC2_DEBUG_PRINT_MSG) || HcclCommProf::IsDebugModeEquals(MC2_DEBUG_PRINT_BUFF)) {
         HCCL_RUN_INFO("Server start, MC2 opIdx:%lu", aicpuOpIdx);
     }
@@ -425,7 +439,7 @@ __attribute__((visibility("default"))) uint32_t RunAicpuApiRpcSrvLaunchV2(void *
     }
 
     if (ret != HCCL_SUCCESS) {
-        MC2AicpuUtils::PrintTilingDataError(*tilingData);
+        MC2AicpuUtils::PrintTilingData(*tilingData, true);
         HCCL_ERROR("[RunAicpuApiRpcSrvLaunchV2] aicpuOpIdx %lu", aicpuOpIdx);
         return ret;
     }
@@ -523,7 +537,7 @@ __attribute__((visibility("default"))) uint32_t RunAicpuKfcSrvLaunch(void *args[
         case TILING_DATA_VER_OLD_FOR_KERNEL_V2:
             ret = RunKernelAicpuServerV2(args, desc, tiling);
             break;
-        case TILING_DATA_VER_OLD_FOR_TILING_API:
+        case TILING_DATA_VER_FOR_TILING_API:
             ret = RunKernelAicpuServerForTilingApi(args, desc);
             break;
         default:

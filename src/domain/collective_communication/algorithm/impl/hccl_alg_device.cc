@@ -37,42 +37,65 @@ namespace hccl
                              const std::unique_ptr<QueueNotifyManager> &queueNotifyManager,
                              HcclAlgoAttr &algoAttr, HcclTopoAttr &topoAttr, bool isHeterogComm)
     {
+        (void) transportResourceInfoAddr;
+        (void) transportResourceInfoSize;
+        (void) workSpaceRes;
+        (void) notifyPool;
+        (void) netDevCtxMap;
+        (void) queueNotifyManager;
+        (void) algoAttr;
+        (void) topoAttr;
+        (void) isHeterogComm;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::Init(HcclAlgoAttr &algoAttr, HcclTopoAttr &topoAttr, bool isHeterogComm)
     {
+        (void) algoAttr;
+        (void) topoAttr;
+        (void) isHeterogComm;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::GetAlltoAllStagedWorkSpaceMemSize(
         std::vector<SendRecvInfo> &allMeshAggregationSendRecvInfo, u64 &memSize)
     {
+        (void) allMeshAggregationSendRecvInfo;
+        (void) memSize;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::GetAllReduceScratchSize(const u32 count, const HcclDataType dataType, u64 &scratchSize)
     {
+        (void) count;
+        (void) dataType;
+        (void) scratchSize;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::GetTopoType(TopoType &topoType)
     {
+        (void) topoType;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::SetAlgType(AlgType algType, HcclCMDType opType)
     {
+        (void) algType;
+        (void) opType;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::GetAlgType(AlgType &algType, HcclCMDType opType)
     {
+        (void) algType;
+        (void) opType;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::SupportDeterministicOptim(bool &isDeterministicOptim)
     {
+        (void) isDeterministicOptim;
         return HCCL_SUCCESS;
     }
 
@@ -83,11 +106,13 @@ namespace hccl
 
     HcclResult HcclAlg::SetDeterministicConfig(const u8 deterministic)
     {
+        (void) deterministic;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::SetAivModeConfig(const bool aivMode)
     {
+        (void) aivMode;
         return HCCL_SUCCESS;
     }
 
@@ -98,62 +123,77 @@ namespace hccl
 
     HcclResult HcclAlg::SetAicpuUnfoldConfig(const bool aicpuUnfold)
     {
+        (void) aicpuUnfold;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::GetRankVecInfo(std::vector<std::vector<std::vector<u32>>> &serverAndsuperPodToRank)
     {
+        (void) serverAndsuperPodToRank;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::GetIsBridgeVector(std::vector<bool> &isBridgeVector)
     {
+        (void) isBridgeVector;
         return HCCL_SUCCESS;
     }
     HcclResult HcclAlg::GetCommPlaneRanks(std::vector<std::vector<std::vector<u32>>> &commPlaneRanks)
     {
+        (void) commPlaneRanks;
         return HCCL_SUCCESS;
     }
 
     void HcclAlg::GetCommPlaneVector(std::vector<std::vector<std::vector<RankInfo>>> &commPlaneVector)
     {
+        (void) commPlaneVector;
     }
 
     HcclResult HcclAlg::GetCommPlaneSubGroupVector(std::vector<std::vector<std::vector<std::vector<u32>>>> &commPlaneSubGroupVector)
     {
+        (void) commPlaneSubGroupVector;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::GetAHCAlgOption(std::map<AHCConcOpType, TemplateType> &ahcAlgOption)
     {
+        (void) ahcAlgOption;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::GetIsUsedRdmaMap(std::unordered_map<u32, bool> &isUsedRdmaMap)
     {
+        (void) isUsedRdmaMap;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::GetTinyMem(DeviceMem &tinySendRecvMem)
     {
+        (void) tinySendRecvMem;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::InitExternalEnable(HcclExternalEnable &externalEnable)
     {
+        (void) externalEnable;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::InitTopoInfo(HcclTopoInfo &topoInfo, HcclTopoAttr &topoAttr)
     {
+        (void) topoInfo;
+        (void) topoAttr;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::InitAlgoInfo(HcclAlgoInfo &algoInfo, HcclAlgoAttr &algoAttr)
     {
+        (void) algoInfo;
+        (void) algoAttr;
         return HCCL_SUCCESS;
     }
 
+#ifndef OPEN_HCCL_TEST
     // 上层保证，以下方法在初始化成功后才会调用，所以未对pimpl_进行保护判断
     HcclResult HcclAlg::ReleaseCommInfos()
     {
@@ -163,79 +203,144 @@ namespace hccl
     HcclResult HcclAlg::Broadcast(
         const std::string &tag, void *ptr, u64 count, HcclDataType dataType, u32 root, Stream stream)
     {
+        (void) tag;
+        (void) ptr;
+        (void) count;
+        (void) dataType;
+        (void) root;
+        (void) stream;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::Send(const std::string &tag, void *inputPtr, u64 count, HcclDataType dataType, u32 destRank,
                              Stream stream)
     {
+        (void) tag;
+        (void) inputPtr;
+        (void) count;
+        (void) dataType;
+        (void) destRank;
+        (void) stream;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::SendOutPlace(const std::string &tag, void *inputPtr, u64 count, HcclDataType dataType,
                                      u32 destRank, Stream stream)
     {
+        (void) tag;
+        (void) inputPtr;
+        (void) count;
+        (void) dataType;
+        (void) destRank;
+        (void) stream;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::Receive(const std::string &tag, void *outputPtr, u64 count, HcclDataType dataType,
                                 u32 srcRank, Stream stream)
     {
+        (void) tag;
+        (void) outputPtr;
+        (void) count;
+        (void) dataType;
+        (void) srcRank;
+        (void) stream;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::ReceiveOutPlace(const std::string &tag, void *outputPtr, u64 count, HcclDataType dataType,
                                         u32 srcRank, Stream stream)
     {
+        (void) tag;
+        (void) outputPtr;
+        (void) count;
+        (void) dataType;
+        (void) srcRank;
+        (void) stream;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::Gather(const std::string &tag, void *inputPtr, void *outputPtr, u32 rootRank, u64 inputCount,
                                HcclDataType dataType, Stream stream)
     {
+        (void) tag;
+        (void) inputPtr;
+        (void) outputPtr;
+        (void) rootRank;
+        (void) inputCount;
+        (void) dataType;
+        (void) stream;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::ClearOpResource(const std::string &tag)
     {
+        (void) tag;
         return HCCL_SUCCESS;
     }
 
     bool HcclAlg::IsExistCommRes(const std::string &tag)
     {
+        (void) tag;
         return false;
     }
 
     HcclResult HcclAlg::CreateMutiStreamRes(const std::string &tag, Stream &stream, level1StreamInfo_t &streamInfo,
                                             AlgType algType, bool isAicpuModeEn)
     {
+        (void) tag;
+        (void) stream;
+        (void) streamInfo;
+        (void) algType;
+        (void) isAicpuModeEn;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::CreateComm(const std::string &tag, DeviceMem &inputMem, DeviceMem &outputMem, AlgType algType,
                                    std::unique_ptr<CommInfo> &commInfo, u32 root, bool isP2p, bool isAicpuModeEn)
     {
+        (void) tag;
+        (void) inputMem;
+        (void) outputMem;
+        (void) algType;
+        (void) commInfo;
+        (void) root;
+        (void) isP2p;
+        (void) isAicpuModeEn;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::CreateComm(
         const std::string &tag, DeviceMem &inputMem, DeviceMem &outputMem, AlgType algType, u32 root, bool isP2p)
     {
+        (void) tag;
+        (void) inputMem;
+        (void) outputMem;
+        (void) algType;
+        (void) root;
+        (void) isP2p;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::CreateP2PCommQuerry(const std::string &tag, u32 &status)
     {
+        (void) tag;
+        (void) status;
         return HCCL_SUCCESS;
     }
 
     HcclResult HcclAlg::CreateP2PCommAsync(const std::string &tag, DeviceMem &mem, u32 peerRank, u32 &status)
     {
+        (void) tag;
+        (void) mem;
+        (void) peerRank;
+        (void) status;
         return HCCL_SUCCESS;
     }
 
     void HcclAlg::CancelCommRes(const std::string &tag)
     {
+        (void) tag;
     }
 
     void HcclAlg::Break()
@@ -246,6 +351,11 @@ namespace hccl
         std::unordered_map<std::string, std::map<u32, HcclIpAddress>> &rankDevicePhyIdNicInfoMap,
         std::vector<u32> &ranksPort, bool isSetHDCModeInfo, bool isUseRankPort)
     {
+        (void) rankDevicePhyIdNicInfoMap;
+        (void) ranksPort;
+        (void) isSetHDCModeInfo;
+        (void) isUseRankPort;
         return HCCL_SUCCESS;
     }
+#endif
 }

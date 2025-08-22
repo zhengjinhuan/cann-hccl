@@ -28,7 +28,7 @@ HcclResult ReduceScatterHccsSio::Prepare(DeviceMem &inputMem, DeviceMem &outputM
                                             const u64 reduceAttrBitMap, std::vector<Stream> &meshStreams,
                                             std::vector<std::shared_ptr<LocalNotify>> &meshSignal,
                                             std::vector<std::shared_ptr<LocalNotify>> &meshSignalAux,
-                                            u32 userRank, SubCommInfo subCommInfoHccs, SubCommInfo subCommInfoSio)
+                                            u32 userRank, SubCommInfo subCommInfoHccs, SubCommInfo subCommInfoSio, HcomCollOpInfo *opInfo)
 {
     reduceAttr_ = reduceAttrBitMap;
     userRank_ = userRank;
@@ -38,6 +38,7 @@ HcclResult ReduceScatterHccsSio::Prepare(DeviceMem &inputMem, DeviceMem &outputM
     subCommInfoHccs_ = subCommInfoHccs;
     subCommInfoSio_ = subCommInfoSio;
     std::vector<Slice> slices;
+    opInfo_ = opInfo;
     return AlgTemplateBase::Prepare(inputMem, outputMem, scratchMem, count, dataType, stream, reductionOp,
         root, slices, baseOffset);
 }
@@ -77,6 +78,84 @@ HcclResult ReduceScatterHccsSio::SubRecordMain()
     return HCCL_SUCCESS;
 }
 
+HcclResult ReduceScatterHccsSio::RunInterDieOpBase(
+    const u32 rank, const LINK &link, const u32 srcDMAMemSliceId, u32 unitSize)
+{
+    void *remMemPtr = nullptr;
+    // 获取远端的commoutMem
+    CHK_RET(link->GetRemoteMem(UserMemType::INPUT_MEM, &remMemPtr));
+    static u32 HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR = 2;
+    DeviceMem src;
+    DeviceMem dst;
+    uint64_t countpeace;
+    if (srcDMAMemSliceId == 0) {
+        src = DeviceMem::create(static_cast<u8 *>(remMemPtr), count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize);
+        dst = DeviceMem::create(
+            static_cast<u8 *>(opInfo_->outputAddr), count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize);
+        countpeace = count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR;
+    } else {
+        src = DeviceMem::create(static_cast<u8 *>(remMemPtr) + count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize,
+            (count_ - count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR) * unitSize);
+        dst = DeviceMem::create(
+            static_cast<u8 *>(opInfo_->outputAddr) + count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize,
+            (count_ - count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR) * unitSize);
+        countpeace = count_ - count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR;
+    }
+    // 通过对应链路写给对端的usrout
+    CHK_RET(HcclReduceAsync(dispatcher_,
+        static_cast<void *>(src.ptr()),
+        countpeace,
+        dataType_,
+        reductionOp_,
+        meshStreams_[srcDMAMemSliceId],
+        static_cast<void *>(dst.ptr()),
+        link->GetRemoteRank(),
+        link->GetLinkType(),
+        INLINE_REDUCE_BIT));
+
+    return HCCL_SUCCESS;
+}
+
+HcclResult ReduceScatterHccsSio::RunInterDieOffload(
+    const u32 rank, const LINK &link, const u32 srcDMAMemSliceId, u32 unitSize)
+{
+    void *remMemPtr = nullptr;
+    // 获取远端的commoutMem
+    CHK_RET(link->GetRemoteMem(UserMemType::INPUT_MEM, &remMemPtr));
+    static u32 HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR = 2;
+    DeviceMem src;
+    DeviceMem dst;
+    uint64_t countpeace = 0;
+    if (srcDMAMemSliceId == 0) {
+        src = DeviceMem::create(static_cast<u8 *>(remMemPtr) + rank * count_ * unitSize,
+            count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize);
+        dst = DeviceMem::create(
+            static_cast<u8 *>(outputMem_.ptr()), count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize);
+        countpeace = count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR;
+    } else {
+        src = DeviceMem::create(static_cast<u8 *>(remMemPtr) + rank * count_ * unitSize +
+                                    count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize,
+            (count_ - count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR) * unitSize);
+        dst = DeviceMem::create(
+            static_cast<u8 *>(outputMem_.ptr()) + count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize,
+            (count_ - count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR) * unitSize);
+        countpeace = count_ - count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR;
+    }
+    // 通过对应链路写给对端的usrout
+    CHK_RET(HcclReduceAsync(dispatcher_,
+        static_cast<void *>(src.ptr()),
+        countpeace,
+        dataType_,
+        reductionOp_,
+        meshStreams_[srcDMAMemSliceId],
+        static_cast<void *>(dst.ptr()),
+        link->GetRemoteRank(),
+        link->GetLinkType(),
+        INLINE_REDUCE_BIT));
+
+    return HCCL_SUCCESS;
+}
+
 HcclResult ReduceScatterHccsSio::RunAsync(const u32 rank, const u32 rankSize, const std::vector<LINK> &links)
 {
     HCCL_INFO("ReduceScatterHccsSio run: rank[%u] totalrank[%u] inputMem[%p] outputMem[%p] count[%llu]", rank,
@@ -84,6 +163,8 @@ HcclResult ReduceScatterHccsSio::RunAsync(const u32 rank, const u32 rankSize, co
 
     // 数据准备
     u32 unitSize = SIZE_TABLE[dataType_];
+    u64 totalCnt = opInfo_->count;
+    u32 srcDMAMemSliceId = 0;
     
     DeviceMem src;
     DeviceMem dst;
@@ -92,72 +173,51 @@ HcclResult ReduceScatterHccsSio::RunAsync(const u32 rank, const u32 rankSize, co
     src = DeviceMem::create(static_cast<u8 *>(inputMem_.ptr()) + rank * count_ * unitSize, count_ * unitSize);
     dst = DeviceMem::create(static_cast<u8 *>(outputMem_.ptr()), count_ * unitSize);
 
-    CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dst, src, stream_));
-    
+    if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
+        CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dst, src, stream_));
+    } else {
+        //usrin到usrout
+        src =  DeviceMem::create(static_cast<u8 *>(opInfo_->inputAddr) + rank * totalCnt * unitSize, count_ * unitSize);
+        dst =  DeviceMem::create(static_cast<u8 *>(opInfo_->outputAddr), count_ * unitSize);
+        CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dst, src, stream_));
+        //usrin到cclbuffer
+        src =  DeviceMem::create(static_cast<u8 *>(opInfo_->inputAddr) + dstRank * totalCnt * unitSize, count_ * unitSize);
+        dst =  DeviceMem::create(static_cast<u8 *>(inputMem_.ptr()), count_ * unitSize);
+        CHK_RET(HcclD2DMemcpyAsync(dispatcher_, dst, src, stream_));
+    }
+
     CHK_RET(MainRecordSub());
     CHK_RET(SubWaitMain());
 
-    // 每个stream只负责一个对端的交互
-    
+            // 每个stream只负责一个对端的交互
+
         const LINK &dstLinkHccs = subCommInfoHccs_.links[dstRank];
         const LINK &dstLinkSio = subCommInfoSio_.links[dstRank];
-        CHK_RET(dstLinkHccs->TxAck(meshStreams_[0]));
-        CHK_RET(dstLinkHccs->RxAck(meshStreams_[0]));
-        CHK_RET(dstLinkSio->TxAck(meshStreams_[1]));
-        CHK_RET(dstLinkSio->RxAck(meshStreams_[1]));
-    CHK_RET(SubRecordMain());
-    CHK_RET(MainWaitSub());
+        CHK_RET(dstLinkHccs->TxAck(meshStreams_[srcDMAMemSliceId]));
+        CHK_RET(dstLinkHccs->RxAck(meshStreams_[srcDMAMemSliceId]));
+        CHK_RET(dstLinkSio->TxAck(meshStreams_[srcDMAMemSliceId + 1]));
+        CHK_RET(dstLinkSio->RxAck(meshStreams_[srcDMAMemSliceId + 1]));
 
-    CHK_RET(SubWaitMain());
-    CHK_RET(MainRecordSub());
+        if (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
 
-    // inline执行notice reduce
-        
-        // 本rank要发数据
-        void *remMemPtr = nullptr;
-        // 获取远端的commoutMem
-        CHK_RET(dstLinkHccs->GetRemoteMem(UserMemType::OUTPUT_MEM, &remMemPtr));
-        static u32 HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR = 2;
-        dst = DeviceMem::create(static_cast<u8 *>(remMemPtr), count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize);
-        src = DeviceMem::create(static_cast<u8 *>(inputMem_.ptr()) + dstRank * count_ * unitSize,
-            count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize);
-        // HCCL_ERROR("ReduceScatterHccsSio before hcclReduceAsync, src addr[%p], dst addr[%p], count[%llu], dataType[%s]",
-        // static_cast<void *>(src.ptr()), static_cast<void *>(dst.ptr()), count_ / 2, GetDataTypeEnumStr(dataType_).c_str());
-        //通过hccs链路写给对端的usrout
-        CHK_RET(HcclReduceAsync(dispatcher_,
-            static_cast<void *>(src.ptr()),
-            count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR,
-            dataType_,
-            reductionOp_,
-            meshStreams_[0],
-            static_cast<void *>(dst.ptr()),
-            dstLinkHccs->GetRemoteRank(),
-            dstLinkHccs->GetLinkType(),
-            INLINE_REDUCE_BIT));
+        // 两条链路inline执行 reduce
+        CHK_RET(RunInterDieOffload(rank, dstLinkHccs, srcDMAMemSliceId, unitSize));
 
-        //totalCount_ - totalCount_ / DIVISOR_NUM_TWO
-        dst = DeviceMem::create(static_cast<u8 *>(remMemPtr) + count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize,
-                (count_ - count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR) * unitSize);
-        src = DeviceMem::create(static_cast<u8 *>(inputMem_.ptr()) + dstRank * count_ * unitSize +
-                                    count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR * unitSize,
-            (count_ - count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR) * unitSize);
-        // 通过sio链路写给对端的usrout
-        CHK_RET(HcclReduceAsync(dispatcher_,
-            static_cast<void *>(src.ptr()),
-            count_ - count_ / HCCL_REDUCE_SCATTER_SIO_SPLIT_FACTOR,
-            dataType_,
-            reductionOp_,
-            meshStreams_[1],
-            static_cast<void *>(dst.ptr()),
-            dstLinkSio->GetRemoteRank(),
-            dstLinkSio->GetLinkType(),
-            INLINE_REDUCE_BIT));
+        CHK_RET(RunInterDieOffload(rank, dstLinkSio, srcDMAMemSliceId + 1, unitSize));
+        } else {  // 单算子模式
+        // usrout 读取对端的cclin
+
+        // inline执行notice reduce
+        CHK_RET(RunInterDieOpBase(rank, dstLinkHccs, srcDMAMemSliceId, unitSize));
+
+        CHK_RET(RunInterDieOpBase(rank, dstLinkSio, srcDMAMemSliceId + 1, unitSize));
+        }
 
         CHK_RET(dstLinkHccs->TxDataSignal(meshStreams_[0]));
         CHK_RET(dstLinkHccs->RxDataSignal(meshStreams_[0]));
         CHK_RET(dstLinkSio->TxDataSignal(meshStreams_[1]));
         CHK_RET(dstLinkSio->RxDataSignal(meshStreams_[1]));
-    
+
     CHK_RET(SubRecordMain());
     CHK_RET(MainWaitSub());
 

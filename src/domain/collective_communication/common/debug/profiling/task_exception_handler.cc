@@ -1052,6 +1052,83 @@ void TaskExceptionHandler::PrintTaskAivInfo(const std::shared_ptr<std::deque<Tas
     return;
 }
 
+void splitAndPrintErrStr(const std::string &s)
+{
+    std::vector<string> parts;
+    std::istringstream iss(s);
+    std::string part;
+
+    // 将字符串按照空格分隔
+    while (iss >> part) {
+        parts.push_back(part);
+    }
+
+    // 每10组作为一行打印，暂不做通用化处理
+    constexpr u32 plen = 10;
+    for (size_t i = 0; i < parts.size(); i += plen) {
+        std::string line;
+        for (size_t j = i; j < i + plen && j < parts.size(); ++j) {
+            if (j != i) {
+                line += " ";
+            }
+            line += parts[j];
+        }
+        HCCL_ERROR("%s", line.c_str());
+    }
+}
+
+HcclResult TaskExceptionHandler::PrintCommAivInfo()
+{
+    /*  本函数的目的：在任务失败后，遍历当前device的所有通信域
+        对于通信域内存在AIV算子的情况进行统计和打印
+        提示用户如果有多个通信域存在AIV算子可能导致执行卡住
+    */
+    u32 groupHasAivCount = 0;
+    u32 groupNoAivCount = 0;
+    s32 deviceLogicId = -1;
+    std::stringstream groupHasAivInfo;
+    std::stringstream groupNoAivInfo;
+
+    HcclResult ret = hrtGetDevice(&deviceLogicId);
+    if (ret != HCCL_SUCCESS) {
+        HCCL_ERROR("[TaskExceptionHandler][PrintCommAivInfo]hrtGetDevice failed, ret[%d]", ret);
+        return HCCL_E_PARA;
+    }
+
+    // 轮询aivGroupIndexMap_[deviceLogicId]的group，确认是否此group内有aiv算子 对于存在aiv算子的，记录和打印group信息和aiv信息
+    if (aivGroupIndexMap_[deviceLogicId].size() == 0) {
+        HCCL_ERROR("[TaskExceptionHandler][PrintCommAivInfo] aiv group not record");
+        return HCCL_SUCCESS;
+    }
+
+    for (auto it = aivGroupIndexMap_[deviceLogicId].begin(); it != aivGroupIndexMap_[deviceLogicId].end(); it++) {
+        if (it->second == 0) {
+            groupNoAivInfo << "[" << it->first.c_str() << "] ";
+            groupNoAivCount++;
+        } else {
+            groupHasAivInfo << "[" << it->first.c_str() << "] ";
+            groupHasAivCount++;
+        }
+    }
+
+    // 如果遍历发现，存在通信域内执行过aiv算子，则提示有可能有卡死风险；大于0则提示，因为MC2也有可能有aiv算子。
+    if (groupHasAivCount != 0) {
+        HCCL_ERROR("[TaskExceptionHandler][PrintCommAivInfo] multi groups include aiv alg, may cause execution stuck."
+            " has aiv group count[%u]", groupHasAivCount);
+        HCCL_ERROR("groups has aiv list[groupName]:");
+        splitAndPrintErrStr(groupHasAivInfo.str());
+    }
+
+    // 通信域不包含aiv算子的，也一并提示
+    if (groupNoAivCount != 0) {
+        HCCL_ERROR("[TaskExceptionHandler][PrintCommAivInfo] no aiv alg group count[%u]", groupNoAivCount);
+        HCCL_ERROR("groups no aiv list[groupName]:");
+        splitAndPrintErrStr(groupNoAivInfo.str());
+    }
+
+    return HCCL_SUCCESS;
+}
+
 bool TaskExceptionHandler::DealExceptionTask(rtExceptionInfo *exceptionInfo)
 {
     std::unique_lock<std::mutex> lock(taskMapMutex[exceptionInfo->deviceid]);
@@ -1075,6 +1152,10 @@ bool TaskExceptionHandler::DealExceptionTask(rtExceptionInfo *exceptionInfo)
     if (!taskFound) {
         return false;
     }
+
+    // 检测是否存在多通信域有aiv算子情况，提示可能导致执行卡住
+    CHK_PRT_RET(PrintCommAivInfo(),
+        HCCL_ERROR("[TaskExceptionHandler] PrintCommAivInfo failed."), false);
 
     if (exceptionTaskInfo.isAlgInfo){
         PrintTaskAivBuffer(queIt);

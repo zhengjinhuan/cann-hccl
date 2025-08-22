@@ -84,12 +84,9 @@ HcclResult CollReduceScatterAivRdmaExecutor::CalBlockDim(u32& blockDim, u32 rank
     blockDim = rankSize; // 多机场景，单算子ReduceScatter使用rankSize个aiv
     u32 bestBlockDim = blockDim;
 
-    bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
-    if (isOpbase) {
-        CHK_PRT_RET(blockDim_ < blockDim,
-            HCCL_ERROR("[CollReduceScatterAivRdmaExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
-            blockDim_, blockDim), HCCL_E_PARA);
-    }
+    CHK_PRT_RET(blockDim_ < blockDim,
+        HCCL_ERROR("[CollReduceScatterAivRdmaExecutor][CalBlockDim]aivCore[%u] is less than need[%u].",
+        blockDim_, blockDim), HCCL_E_PARA);
     
     HCCL_INFO("[CollReduceScatterAivRdmaExecutor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u]",
         blockDim, blockDim_, bestBlockDim);
@@ -217,6 +214,7 @@ HcclResult CollReduceScatterAivRdmaExecutor::KernelRun(const OpParam &param, Exe
                 TemplateType::TEMPLATE_REDUCESCATTER_NHR, dispatcher_);
             CHK_SMART_PTR_NULL(innerExecutor);
             CHK_RET(innerExecutor->Prepare(reduceAttr, false));
+            innerExecutor->CloseBarrier();
             HCCL_INFO("reducescatter mesh: using nhr algo inter-server.");
         } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR_V1) {
             innerExecutor = AlgTemplateRegistry::Instance().GetAlgTemplate(

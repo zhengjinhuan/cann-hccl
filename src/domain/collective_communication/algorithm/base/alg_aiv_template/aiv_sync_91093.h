@@ -81,7 +81,7 @@ __aicore__ inline void AivSync91093::Process(GM_ADDR buffOut0, GM_ADDR commInfoA
     BatchRecordWaitWithClear(buffersOut, flagOffset, tag);
 }
 
-__aicore__ inline void aiv_sync_91093_inner(KERNEL_ARGS_DEF)
+__aicore__ inline void aiv_sync_91093_inner(KERNEL_ARGS_DEF_A3)
 {
     AivSync91093 op;
     op.Init(buffOut0, rank, rankSize);

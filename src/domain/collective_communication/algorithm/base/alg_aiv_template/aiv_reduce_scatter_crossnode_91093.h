@@ -115,15 +115,15 @@ __aicore__ inline void AivReduceScatterCrossNode91093::Process(GM_ADDR buffIn0, 
 }
 
 template<typename T>
-__aicore__ inline void aiv_reduce_scatter_crossnode_91093(KERNEL_ARGS_DEF)
+__aicore__ inline void aiv_reduce_scatter_crossnode_91093(KERNEL_ARGS_DEF_A3)
 {
     AivReduceScatterCrossNode91093 op;
 
     // 每张卡的CCLBuffer大小为bufferSize，平均分给ranksize块，每块的大小
-    uint64_t avgBufferCount = bufferSize / rankSize / sizeof(T);
+    uint64_t avgBufferCount = (uint64_t) bufferSize / rankSize / sizeof(T);
 
     op.Init<T>(buffOut0, rank, rankSize, avgBufferCount, len, reduceOp, true);
-    op.InitOpCounter(headCountMem, tailCountMem, addOneMem, counterMemSize, isEnableCounter);
+    op.InitOpCounter(headCountMem, tailCountMem, addOneMem, SIZE_OF_INT32, isEnableCounter);
     op.HeadCounter();
     op.Process<T>(buffIn0, buffOut0, buffOut1, input, output, tag, avgBufferCount, len);
     op.TailCounter();

@@ -122,25 +122,48 @@ HcclResult ReduceScatterVOperator::SelectAlgfor91093(const OpParam& param, std::
 
 HcclResult ReduceScatterVOperator::SelectAlgfor910B(const OpParam& param, std::string& algName)
 {
-    if(!isSingleMeshAggregation_) {
-        HCCL_ERROR("[ReduceScatterVOperator][SelectAlgforA2] ReduceScatterV only support one module.");
+    if(!isSingleMeshAggregation_ && GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB) {
+        HCCL_ERROR("[ReduceScatterVOperator][SelectAlgforA2] ReduceScatterV only support one module for offline mode.");
         return HCCL_E_NOT_SUPPORT;
     }
-
     const auto *countsPtr = static_cast<const u64*>(param.VDataDes.counts);
     auto countsPerRank = std::vector<u64>(countsPtr, countsPtr + userRankSize_);
     u64 maxCount = *std::max_element(countsPerRank.begin(), countsPerRank.end());
     u32 unitSize = SIZE_TABLE[param.VDataDes.dataType];
     u64 maxDataSize = maxCount * unitSize; // 单位：字节
     // 910B单机AIV模式下ReduceScatterV算子当前仅支持单卡数据量不大于256M的场景，大于256M暂不支持
-    bool isAivMode = topoMatcher_->GetAivModeConfig() && isSingleMeshAggregation_ && maxDataSize <= AIV_BIG_SIZE
+    bool isAivMode = (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE)
+        && topoMatcher_->GetAivModeConfig() 
+        && isSingleMeshAggregation_ 
+        && maxDataSize <= AIV_BIG_SIZE
         && IsSupportAIVReduce(param.VDataDes.dataType, param.reduceType)
         && topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_DISABLE;
     HCCL_INFO("[ReduceScatterVOperator][SelectAlgfor910B]isAivMode[%d], maxCount[%llu], maxDataSize[%llu], "
         "deterministic[%u], isSingleMeshAggregation[%d].", isAivMode, maxCount, maxDataSize,
         topoMatcher_->GetDeterministicConfig(), isSingleMeshAggregation_);
+    
+    // pipeline算法task数量多，如果超出FFTS子图限制，则重定向到NHR算法
+    if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_PIPELINE) {
+        u32 contextNum = CalcContextNumForPipeline(HcclCMDType::HCCL_CMD_REDUCE_SCATTER);
+        if (contextNum > HCCL_FFTS_CAPACITY) {
+            algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_NHR;
+            HCCL_WARNING("[ReduceScatterVOperator][SelectAlgfor910B] context num[%u] is out of capacity of FFTS+"
+                "graph[%u], reset algorithm to NHR.", contextNum, HCCL_FFTS_CAPACITY);
+        }
+    }
 
-    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && isAivMode) {
+    //Pipeline
+    if (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE 
+        && algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_PIPELINE
+        && topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_DISABLE 
+        && IsMultiMeshInlineReduce(cclBufferManager_.GetInCCLbuffer().ptr(),
+            cclBufferManager_.GetOutCCLbuffer().ptr(), param.VDataDes.dataType, param.reduceType)) {
+        algName = "ReduceScatterVMeshOpbasePipelineExecutor";
+        HCCL_INFO("[SelectAlgforA2] reduce_scatter_v SelectAlgforA2 is algName [%s]", algName.c_str());
+        return HCCL_SUCCESS;
+    } 
+
+    if (isAivMode) {
         if (maxDataSize > AIV_REDUCE_SCATTER_MID_SIZE) {
             algName = "ReduceScatterVAIVBigCountExecutor";
         } else {
@@ -150,6 +173,15 @@ HcclResult ReduceScatterVOperator::SelectAlgfor910B(const OpParam& param, std::s
         IsSupportSDMAReduce(cclBufferManager_.GetInCCLbuffer().ptr(),
             cclBufferManager_.GetOutCCLbuffer().ptr(), param.VDataDes.dataType, param.reduceType)) {
         algName = "ReduceScatterVMeshOpbaseExecutor";
+        
+        if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING ||
+            algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB || 
+            algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NHR)) {
+            //只支持server间ring,NB和NHR，默认需继续使用NHR
+            algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_NHR;
+            HCCL_WARNING("[ReduceScatterVOperator][SelectAlgforA2] only support ring, NB and NHR in AlgoLevel1 yet,"
+                " default is algType=NHR.");
+        }
     } else if (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB &&
         IsSupportSDMAReduce(param.inputPtr, param.outputPtr, param.VDataDes.dataType, param.reduceType)) {
         algName = "ReduceScatterVMeshExecutor";
@@ -157,6 +189,7 @@ HcclResult ReduceScatterVOperator::SelectAlgfor910B(const OpParam& param, std::s
         HCCL_ERROR("[ReduceScatterVOperator][SelectAlgforA2] ReduceScatterV only support inlinereduce.");
         return HCCL_E_NOT_SUPPORT;
     }
+
     HCCL_INFO("[SelectAlgforA2] reduce_scatter_v SelectAlgforA2 is algName [%s]", algName.c_str());
     return HCCL_SUCCESS;
 }

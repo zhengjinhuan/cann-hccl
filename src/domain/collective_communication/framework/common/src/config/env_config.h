@@ -35,7 +35,7 @@ struct EnvConfigParam {
     u32 maxValue;           // 最大值
     u32 baseValue;          // 基数（可选，默认配置为0）
 };
-constexpr s32 HCCL_MIN_CONNECT_FAULT_DETCTION_TIME  = 20; // HCCL探测最小超时时间设置为20s
+constexpr s32 HCCL_MIN_CONNECT_FAULT_DETECTION_TIME  = 20; // HCCL探测最小超时时间设置为20s
 HcclResult InitEnvConfig();
 
 bool GetExternalInputHostPortSwitch();
@@ -51,7 +51,7 @@ const bool& GetExternalInputHcclHeartBeatEnable();
 
 const bool& GetExternalInputStuckDetect();
 
-s32& GetExternalInputDfsConnectionFaultDetctionTime();
+s32& GetExternalInputDfsConnectionFaultDetectionTime();
 
 /*************** For Internal Use ***************/
 
@@ -68,7 +68,7 @@ struct EnvConfig {
     u32 rdmaServerLevel;
     bool enableClusterHeartBeat;
     bool opCounterEnable;
-    s32 dfsConnectionFaultDetctionTime;
+    s32 dfsConnectionFaultDetectionTime;
 
     // HCCL_ALGO环境变量参数
     bool specificAlgoMode;
@@ -94,7 +94,7 @@ struct EnvConfig {
         // 初始化 enableClusterHeartBeat 为默认值
         enableClusterHeartBeat = true;
         opCounterEnable = true;
-        dfsConnectionFaultDetctionTime = HCCL_MIN_CONNECT_FAULT_DETCTION_TIME;
+        dfsConnectionFaultDetectionTime = HCCL_MIN_CONNECT_FAULT_DETECTION_TIME;
         specificAlgoMode = false;
         for (u32 opType = 0; opType < static_cast<u32>(HcclCMDType::HCCL_CMD_MAX); opType++) {
             hcclAlgoConfig[static_cast<HcclCMDType>(opType)] =

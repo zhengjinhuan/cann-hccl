@@ -11,6 +11,10 @@
 #include "coll_reduce_scatter_mesh_aiv_for_910_93_executor.h"
 
 namespace hccl {
+
+constexpr u32 BUFFER_DIVIDE=2;
+constexpr u32 MAX_TARGET_NUM = 20;
+
 CollReduceScatterMeshAivFor91093Executor::CollReduceScatterMeshAivFor91093Executor(const HcclDispatcher dispatcher,
     std::unique_ptr<TopoMatcher> &topoMatcher): 
     CollReduceScatterExecutor(dispatcher, topoMatcher)
@@ -40,8 +44,17 @@ HcclResult CollReduceScatterMeshAivFor91093Executor::CalcCommInfo(std::vector<Le
 HcclResult CollReduceScatterMeshAivFor91093Executor::CalcTransportMemType(TransportMemType &inputType,
     TransportMemType &outputType)
 {
-    inputType = (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE ?
-        TransportMemType::CCL_INPUT : TransportMemType::PARAM_INPUT);
+    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB){
+        if(topoMatcher_->GetDeterministicConfig() != DETERMINISTIC_DISABLE){
+            // 图模式确定性
+            inputType = TransportMemType::SCRATCH;
+        }else{
+            inputType = TransportMemType::PARAM_INPUT;
+        }
+    }else{
+        inputType = TransportMemType::CCL_INPUT;
+    }
+
     outputType = TransportMemType::AIV_OUTPUT;
     HCCL_INFO("[CollReduceScatterMeshAivFor91093Executor][CalcTransportMemType] tag[%s] inputType[%d],"
         " outputType[%d].", tag_.c_str(), inputType, outputType);
@@ -65,8 +78,62 @@ HcclResult CollReduceScatterMeshAivFor91093Executor::CalcLevel0CommInfo(Transpor
     return HCCL_SUCCESS;
 }
 
+void CollReduceScatterMeshAivFor91093Executor::ParseParam(const OpParam& param)
+{
+    tag_ = param.tag;
+
+    u64 inputSize = param.DataDes.count * SIZE_TABLE[param.DataDes.dataType];
+
+    totalSize_ = BUFFER_DIVIDE * inputSize * topoAttr_.userRankSize;
+}
+
+HcclResult CollReduceScatterMeshAivFor91093Executor::CalcScratchMemSize(u64& scratchMemSize)
+{
+    scratchMemSize = totalSize_;
+    if (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) {
+        scratchMemSize = 0;
+    }
+    HCCL_INFO("[%s]tag[%s] scratchMemSize[%llu]", __func__, tag_.c_str(), scratchMemSize);
+    return HCCL_SUCCESS;
+}
+
+HcclResult CollReduceScatterMeshAivFor91093Executor::CalBlockDimDeter(u32& blockDim, u32 rankSize, u64 dataSize, HcclCMDType cmdType)
+{
+    // Step1. Calculate the best block dimension
+    u32 bestBlockDim = (rankSize < MAX_BLOCK_DIM ? rankSize : MAX_BLOCK_DIM);
+    u32 minBlockDim = (rankSize + MAX_TARGET_NUM - 1) / MAX_TARGET_NUM;
+
+    // Step2. Compare User Given blockDim_ with bestBlockDim 
+    u32 tmpBlockDim = bestBlockDim;
+    u32 originUserLimit = blockDim_;
+    bool isOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
+    if (isOpbase) {
+        CHK_PRT_RET(blockDim_ < BLOCK_DIM_FACTOR_TWO,
+            HCCL_ERROR("[CollReduceScatterMeshAivFor91093Executor][CalBlockDimDeter]aivCore[%u] is invalid, at lest need 2.",
+            blockDim_), HCCL_E_PARA);
+
+        if (blockDim_ < tmpBlockDim) {
+            tmpBlockDim = blockDim_ / BLOCK_DIM_FACTOR_TWO * BLOCK_DIM_FACTOR_TWO;
+        }
+        if (tmpBlockDim < minBlockDim){
+            HCCL_ERROR("[collAllReduceMeshAivFor91093Executor][CalBlockDimDeter] limit[%u], at least[%u]", originUserLimit, minBlockDim);
+            return HCCL_E_PARA;
+        }
+    }
+    
+    blockDim_ = tmpBlockDim;
+    blockDim = blockDim_;
+    HCCL_INFO("[CollReduceScatterMeshAivFor91093Executor][CalBlockDimDeter] blockDim is set to [%u], limit[%u], best[%u]",
+        blockDim_, originUserLimit, bestBlockDim);
+    return HCCL_SUCCESS;
+}
+
 HcclResult CollReduceScatterMeshAivFor91093Executor::CalBlockDim(u32& blockDim, u32 rankSize, u64 dataSize, HcclCMDType cmdType)
 {
+    if(topoMatcher_->GetDeterministicConfig() != DETERMINISTIC_DISABLE){
+        return CalBlockDimDeter(blockDim, rankSize, dataSize, cmdType);
+    }
+
     blockDim = rankSize; // 默认情况使用rankSize个AIV
 
     bool isOpBase = GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE;
@@ -98,24 +165,58 @@ HcclResult CollReduceScatterMeshAivFor91093Executor::CalBlockDim(u32& blockDim, 
     }
 
     u32 bestBlockDim = blockDim;
-    if (isOpBase) {
-        CHK_PRT_RET(rankSize > HALF_MAX_BLOCK_DIM && blockDim_ < BLOCK_DIM_FACTOR_TWO,
-            HCCL_ERROR("[CollReduceScatterMeshAivFor91093Executor][CalBlockDim]aivCore[%u] is invalid, at lest need 2.",
-            blockDim_), HCCL_E_PARA);
-        CHK_PRT_RET(rankSize <= HALF_MAX_BLOCK_DIM && blockDim_ < rankSize,
-            HCCL_ERROR("[CollReduceScatterMeshAivFor91093Executor][CalBlockDim]aivCore[%u] is invalid, at lest need [%u].",
-            blockDim_, rankSize), HCCL_E_PARA);
-        if (blockDim_ < blockDim) {
-            if (rankSize > HALF_MAX_BLOCK_DIM) {
-                blockDim = blockDim_ / BLOCK_DIM_FACTOR_TWO * BLOCK_DIM_FACTOR_TWO;
-            } else {
-                blockDim = blockDim_ / rankSize * rankSize;
-            }
+    CHK_PRT_RET(rankSize > HALF_MAX_BLOCK_DIM && blockDim_ < BLOCK_DIM_FACTOR_TWO,
+        HCCL_ERROR("[CollReduceScatterMeshAivFor91093Executor][CalBlockDim]aivCore[%u] is invalid, at lest need 2.",
+        blockDim_), HCCL_E_PARA);
+    CHK_PRT_RET(rankSize <= HALF_MAX_BLOCK_DIM && blockDim_ < rankSize,
+        HCCL_ERROR("[CollReduceScatterMeshAivFor91093Executor][CalBlockDim]aivCore[%u] is invalid, at lest need [%u].",
+        blockDim_, rankSize), HCCL_E_PARA);
+    if (blockDim_ < blockDim) {
+        if (rankSize > HALF_MAX_BLOCK_DIM) {
+            blockDim = blockDim_ / BLOCK_DIM_FACTOR_TWO * BLOCK_DIM_FACTOR_TWO;
+        } else {
+            blockDim = blockDim_ / rankSize * rankSize;
         }
     }
 
     HCCL_INFO("[CollReduceScatterMeshAivFor91093Executor][CalBlockDim] blockDim is set to [%u], limit[%u], best[%u]",
         blockDim, blockDim_, bestBlockDim);
+    return HCCL_SUCCESS;
+}
+
+HcclResult CollReduceScatterMeshAivFor91093Executor::CopyAivCommInfoToDevice(const CommPlane levelIndex, const u32 subLevelIndex,
+    AlgResourceResponse& algResource)
+{
+    algResResp_ = &algResource;
+    CHK_RET(CheckCommSize(levelIndex, subLevelIndex + 1));
+    SubCommInfo commInfo = GetSubCommInfo(levelIndex, subLevelIndex);
+    u32 localRank = commInfo.localRank;
+    u32 localRankSize = commInfo.localRankSize;
+
+    void* buffersInOut[MAX_RANK_SIZE_A3 * 2] = {};
+    bool isOpbaseMode = GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE;
+
+    for (u32 i = 0; i < localRankSize; i++) {
+        u32 idx = (i << 1);
+        if (i != localRank) {
+            CHK_RET(commInfo.links[i]->GetRemoteMem(UserMemType::INPUT_MEM, &(buffersInOut[idx])));
+            CHK_RET(commInfo.links[i]->GetRemoteMem(UserMemType::OUTPUT_MEM, &(buffersInOut[idx + 1])));
+        } else {
+            if(isOpbaseMode){
+                buffersInOut[idx] = algResource.cclInputMem.ptr();
+            }else{
+                if(topoMatcher_->GetDeterministicConfig() != DETERMINISTIC_DISABLE){
+                    buffersInOut[idx] = algResource.scratchMem.ptr();
+                }else{
+                    buffersInOut[idx] = algResource.paramInputMem.ptr();
+                }
+            }
+            buffersInOut[idx + 1] = algResource.aivOutputMem.ptr();
+        }
+    }
+    const u32 bufferNum = 2;
+    CHK_RET(hrtMemSyncCopy(algResource.aivCommInfoMem.ptr(), sizeof(u64) * localRankSize * bufferNum,
+        buffersInOut, sizeof(u64) * localRankSize * bufferNum, HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_HOST_TO_DEVICE));
     return HCCL_SUCCESS;
 }
 
@@ -138,8 +239,17 @@ HcclResult CollReduceScatterMeshAivFor91093Executor::Orchestrate(OpParam& param,
     execMem.inputPtr = param.inputPtr;
     execMem.outputPtr = param.outputPtr;
 
-    execMem.inputMem = (workflowMode_ != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE ?
-        algRes.paramInputMem : algRes.cclInputMem);
+    if (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB){
+        if(topoMatcher_->GetDeterministicConfig() != DETERMINISTIC_DISABLE){
+            // 图模式确定性 
+            execMem.inputMem = algRes.scratchMem;
+        }else{
+            execMem.inputMem = algRes.paramInputMem;
+        }
+    }else{
+        execMem.inputMem = algRes.cclInputMem;
+    }
+
     execMem.outputMem = algRes.aivOutputMem;
     HcclResult ret = KernelRun(param, execMem);
  
@@ -187,16 +297,22 @@ HcclResult CollReduceScatterMeshAivFor91093Executor::KernelRun(const OpParam &pa
         param.tag, param.stream.ptr(), buffersIn, buffersOut, execMem.inputMem.size(), blockDim_, param.aivTag
     };
     AivAlgArgs algArgs {};
+    if (topoMatcher_->GetDeterministicConfig() != DETERMINISTIC_DISABLE){
+        algArgs.deterministic = 1;
+    }
     struct AivProfilingInfo aivProfilingInfo;
     aivProfilingInfo.counter = opCounter_;
     if (aivClearEnable_) {
-        ClearAivSyncBuf(buffersOut, param.stream.ptr(), topoArgs);
+        ClearAivSyncBuf(buffersOut, param.stream.ptr(), topoArgs, algArgs.deterministic);
     }
 
     HcclResult ret = ExecuteKernelLaunch(opArgs, topoArgs, resourceArgs, algArgs, aivProfilingInfo);
     CHK_PRT_RET(ret != HCCL_SUCCESS,
         HCCL_ERROR("[CollReduceScatterMeshAivFor91093Executor][KernelRun]reducescatter aiv failed, return[%d]", ret),
         ret);
+
+    ExtraArgs extraArgs;
+    CHK_RET(SetOpCache(opArgs, topoArgs, resourceArgs, algArgs, extraArgs, aivProfilingInfo, true));
  
     HCCL_INFO("[CollReduceScatterMeshAivFor91093Executor][KernelRun]reducescatter aiv run success.");
     return HCCL_SUCCESS;

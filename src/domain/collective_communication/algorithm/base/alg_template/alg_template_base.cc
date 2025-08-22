@@ -385,6 +385,15 @@ HcclResult ExecutorBase::Prepare(void *inputMemPtr, DeviceMem &cclInMem, DeviceM
     return HCCL_E_PARA;
 }
 
+// Prepare for ReduceScatterVPipeline
+HcclResult ExecutorBase::Prepare(HcomCollOpInfo *opInfo, DeviceMem &cclBuffer, const u64 bufferSize,
+    const std::vector<Slice> &slices, const SubCommInfo &level0CommInfo, const SubCommInfo &level1CommInfo,
+    Stream &mainStream, std::vector<Stream> &subStream, std::vector<std::shared_ptr<LocalNotify>> &notifyMain,
+    std::vector<std::shared_ptr<LocalNotify>> &notifySub, u64 reduceAttrBitMap)
+{
+    return HCCL_E_PARA;
+}
+
 /* 12个参数 */
 // AlltoAllVFor310P
 HcclResult ExecutorBase::Prepare(DeviceMem &userInput, DeviceMem &userOutput, DeviceMem &cclInMem, DeviceMem &cclOutMem,
@@ -508,17 +517,17 @@ HcclResult ExecutorBase::Prepare(DeviceMem &inputMem, DeviceMem &outputMem, Devi
         const u64 reduceAttrBitMap, std::vector<Stream> &meshStreams, 
         std::vector<std::shared_ptr<LocalNotify>> &meshSignal, 
         std::vector<std::shared_ptr<LocalNotify>> &meshSignalAux, 
-        u32 userRank, SubCommInfo subCommInfoHccs, SubCommInfo subCommInfoSio)
+        u32 userRank, SubCommInfo subCommInfoHccs, SubCommInfo subCommInfoSio, HcomCollOpInfo *opInfo)
         {
             return HCCL_E_PARA;
         }
 
-        // AllGatherSioHccs
+        // AllGatherHccsSio
 HcclResult ExecutorBase::Prepare(SubCommInfo &outerCommInfoHccs, SubCommInfo &outerCommInfoSio,
-        DeviceMem &usrInMem, DeviceMem &usrOutMem, u32 totalCount, const HcclDataType dataType,
+        DeviceMem &usrInMem, DeviceMem &usrOutMem, u64 totalCount, const HcclDataType dataType,
         const Stream &mainStream, std::vector<Stream> &meshStreams,
         std::vector<std::shared_ptr<LocalNotify>> &meshSignal,
-        std::vector<std::shared_ptr<LocalNotify>> &meshSignalAux, u32 userRank)
+        std::vector<std::shared_ptr<LocalNotify>> &meshSignalAux, u32 userRank, HcomCollOpInfo *opInfo)
         {
             return HCCL_E_PARA;
         }
@@ -1023,6 +1032,9 @@ HcclResult ExecutorBase::CheckConcurrentDirectParameters(const u32 rank, const u
 HcclResult ExecutorBase::GetNslbAdjInfo(const u32 rank, const u32 rankSize,
                                         const std::vector<LINK> &links, AdjInfo& nslbAdjInfo)
 {
+    (void) rank;
+    (void) rankSize;
+    (void) nslbAdjInfo;
     return HCCL_SUCCESS;
 }
 }  // namespace hccl

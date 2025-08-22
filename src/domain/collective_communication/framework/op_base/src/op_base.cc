@@ -39,6 +39,7 @@
 #include "kernel_tiling/kernel_tiling.h"
 #include "external/runtime/rt_error_codes.h"
 #include "mmpa_api.h"
+#include "aicpu_operator_pub.h"
 #include "../nslbdp/hccl_nslbdp.h"
 
 #define DOUBLE_SIZE 2
@@ -46,9 +47,6 @@
 using namespace std;
 using namespace hccl;
 
-const int32_t MC2_TILING_VERSION_DEFAULT = 1;
-const int32_t MC2_TILING_VERSION_V2 = 2;
-const int64_t MC2_TILING_OFFSET = 1;
 const std::string HCCL_ALLTOALL = "ALLTOALL";
 const std::string HCCL_ALLTOALLV = "ALLTOALLV";
 const std::string HCCL_ALLTOALLVC = "ALLTOALLVC";
@@ -434,6 +432,7 @@ HcclResult InitCommClusterInfo(std::string &rankTableM, const uint32_t rank, con
             "device[%d], return[0x%016llx]", opBaseHcom.rankTable.rankNum, rank,
             opBaseHcom.params.serverId.c_str(), opBaseHcom.params.logicDevId, HCCL_ERROR_CODE(ret));
         (void)HcclCommDestroy(opBaseHcom.pComm.get());
+        *comm = nullptr;
         return ret;
     }
     if (hcclNslbDp::GetInstance().GetGlobalCommTaskId() != 0 && opBaseHcom.pComm->InitHccp() == HCCL_SUCCESS) {
@@ -848,6 +847,7 @@ HcclResult HcclGetCommName(HcclComm commHandle, char *commName)
 {
     CHK_PTR_NULL(commHandle);
     CHK_PTR_NULL(commName);
+
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(commHandle);
     s32 ret = strncpy_s(commName, ROOTINFO_INDENTIFIER_MAX_LENGTH, hcclComm->GetIdentifier().c_str(),
         hcclComm->GetIdentifier().size());
@@ -1396,6 +1396,38 @@ HcclResult HcclGetConfig(HcclConfig config, HcclConfigValue *configValue)
     return HCCL_SUCCESS;
 }
 
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcclSetCommConfig(HcclComm comm, HcclConfig config, HcclConfigValue configValue)
+{
+    if (config != HCCL_ACCELERATOR) {
+        HCCL_ERROR("[HcclSetCommConfig] config[%d] configValue[%d] not support", config, configValue);
+        return HCCL_E_NOT_SUPPORT;
+    }
+    HCCL_RUN_INFO("Entry-%s: comm[%s], config[%d], configValue[%d]", __func__, comm, config, configValue);
+    // 入参合法性校验
+    RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"HcclSetCommConfig", "comm", "nullptr", "please check comm"}));
+    CHK_PTR_NULL(comm);
+
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclGetCommConfig(HcclComm comm, HcclConfig config, HcclConfigValue *configValue)
+{
+    if (config != HCCL_ACCELERATOR) {
+        HCCL_ERROR("[HcclGetCommConfig] config[%d] configValue[%d] not support", config, configValue);
+        return HCCL_E_NOT_SUPPORT;
+    }
+    HCCL_RUN_INFO("Entry-%s: comm[%s], config[%d]", __func__, comm, config);
+    // 入参合法性校验
+    RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"HcclGetCommConfig", "comm", "nullptr", "please check comm"}));
+    CHK_PTR_NULL(comm);
+
+    return HCCL_SUCCESS;
+}
+#endif
+
 HcclResult HcclSetIfProfile()
 {
     bool ifOpbase = (GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE);
@@ -1420,8 +1452,6 @@ HcclResult HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint3
     if (!isCapture) {
         HcclSetIfProfile();
     }
-    s32 threadID = SalGetTid();
-    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     uint64_t beginTime = hrtMsprofSysCycleTime();
 
     CHK_PRT_RET(count == 0, HCCL_WARNING("input count is 0, return broadcast success"), HCCL_SUCCESS);
@@ -1439,6 +1469,8 @@ HcclResult HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint3
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
     const std::lock_guard<std::mutex> lock(hcclComm->operatorlock_);
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
+    s32 threadID = SalGetTid();
+    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     // 同通信域同算子复用tag
     const string tag = "Broadcast_" + hcclComm->GetIdentifier();
 
@@ -1469,7 +1501,6 @@ HcclResult HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint3
             ", capture status[" + to_string(captureStatus) + "], model id[" + to_string(modelId) + "].";
         CHK_RET_AND_PRINT_IDE(hcclComm->SaveTraceInfo(logInfo), tag.c_str());
     }
-    
 
     CHK_RET_AND_PRINT_IDE(SetWorkflowMode(HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE), tag.c_str());
 
@@ -1523,11 +1554,9 @@ HcclResult HcclReduceScatter(void *sendBuf, void *recvBuf, uint64_t recvCount, H
     if (!isCapture) {
         HcclSetIfProfile();
     }
-    s32 threadID = SalGetTid();
-    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     uint64_t beginTime = hrtMsprofSysCycleTime();
 
-    CHK_PRT_RET(recvCount == 0, HCCL_WARNING("input recvCount is 0, return reduce scatter success"), HCCL_SUCCESS);
+    CHK_PRT_RET(recvCount == 0, HCCL_WARNING("input recvCount is 0, return ReduceScatter success"), HCCL_SUCCESS);
     // 入参合法性校验
     RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
         std::vector<std::string>({"HcclReduceScatter", "comm", "nullptr", "please check comm"}));
@@ -1544,6 +1573,8 @@ HcclResult HcclReduceScatter(void *sendBuf, void *recvBuf, uint64_t recvCount, H
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
     const std::lock_guard<std::mutex> lock(hcclComm->operatorlock_);
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
+    s32 threadID = SalGetTid();
+    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     // 同通信域同算子复用tag
     const string tag = "ReduceScatter_" + hcclComm->GetIdentifier();
 
@@ -1667,7 +1698,7 @@ HcclResult HcclReduceScatterV(void *sendBuf, const void *sendCounts, const void 
         inputCount += counts[i];
         maxCount = std::max(maxCount, counts[i]);
     }
-    CHK_PRT_RET(inputCount == 0, HCCL_WARNING("The inputCount is 0, this reduce scatter v has no task to execute, "
+    CHK_PRT_RET(inputCount == 0, HCCL_WARNING("The inputCount is 0, this ReduceScatter v has no task to execute, "
         "returning success."), HCCL_SUCCESS);
     RPT_INPUT_ERR(sendBuf == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
         std::vector<std::string>({"HcclReduceScatterV", "sendBuf", "nullptr", "please check sendBuf"}));
@@ -1761,8 +1792,6 @@ HcclResult HcclScatter(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDat
     if (!isCapture) {
         HcclSetIfProfile();
     }
-    s32 threadID = SalGetTid();
-    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     uint64_t beginTime = hrtMsprofSysCycleTime();
 
     CHK_PRT_RET(recvCount == 0, HCCL_WARNING("input recvCount is 0, return scatter success"), HCCL_SUCCESS);
@@ -1771,6 +1800,8 @@ HcclResult HcclScatter(void *sendBuf, void *recvBuf, uint64_t recvCount, HcclDat
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
     const std::lock_guard<std::mutex> lock(hcclComm->operatorlock_);
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
+    s32 threadID = SalGetTid();
+    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     u32 commRank = INVALID_VALUE_RANKID;
     CHK_RET(hcclComm->GetUserRank(commRank));
     if (commRank == root) { // 本rank为root节点，send_buff不为空
@@ -1866,8 +1897,6 @@ HcclResult HcclAllGather(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclD
     if (!isCapture) {
         HcclSetIfProfile();
     }
-    s32 threadID = SalGetTid();
-    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     uint64_t beginTime = hrtMsprofSysCycleTime();
 
     CHK_PRT_RET(sendCount == 0, HCCL_WARNING("input sendCount is 0, return HcclAllGather success"), HCCL_SUCCESS);
@@ -1885,6 +1914,8 @@ HcclResult HcclAllGather(void *sendBuf, void *recvBuf, uint64_t sendCount, HcclD
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
     const std::lock_guard<std::mutex> lock(hcclComm->operatorlock_);
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
+    s32 threadID = SalGetTid();
+    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     // 同通信域同算子复用tag
     const std::string tag = "AllGather_" + hcclComm->GetIdentifier();
     CHK_RET_AND_PRINT_IDE(HcomCheckOpParam(tag.c_str(), sendCount, dataType, stream), tag.c_str());
@@ -1961,6 +1992,9 @@ HcclResult HcclAllGatherV(void *sendBuf, uint64_t sendCount, void *recvBuf,
     RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
         std::vector<std::string>({"HcclAllGatherV", "comm", "nullptr", "please check comm"}));
     CHK_PTR_NULL(comm);
+    RPT_INPUT_ERR(stream == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"HcclAllGatherV", "stream", "nullptr", "please check stream"}));
+    CHK_PTR_NULL(stream);
 
     if (UNLIKELY(sendCount > 0 && sendBuf == nullptr)) {
             RPT_INPUT_ERR(true, "EI0003",\
@@ -1992,7 +2026,7 @@ HcclResult HcclAllGatherV(void *sendBuf, uint64_t sendCount, void *recvBuf,
         outputCount += counts[i];
         maxCount = std::max(maxCount, counts[i]);
     }
-    CHK_PRT_RET(outputCount == 0, HCCL_WARNING("The outputCount is 0, this all gather v has no task to execute, "
+    CHK_PRT_RET(outputCount == 0, HCCL_WARNING("The outputCount is 0, this AllGatherV has no task to execute, "
         "returning success."), HCCL_SUCCESS);
     RPT_INPUT_ERR(recvBuf == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
         std::vector<std::string>({"HcclAllGatherV", "recvBuf", "nullptr", "please check recvBuf"}));
@@ -2070,8 +2104,6 @@ HcclResult HcclSend(void* sendBuf, uint64_t count, HcclDataType dataType, uint32
     if (!isCapture) {
         HcclSetIfProfile();
     }
-    s32 threadID = SalGetTid();
-    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     uint64_t beginTime = hrtMsprofSysCycleTime();
 
     CHK_PRT_RET(count == 0, HCCL_WARNING("input count is 0, return HcclSend success"), HCCL_SUCCESS);
@@ -2088,7 +2120,8 @@ HcclResult HcclSend(void* sendBuf, uint64_t count, HcclDataType dataType, uint32
 
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
-
+    s32 threadID = SalGetTid();
+    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     // 同算子复用tag，为实现通信域复用，根据srRank和dstRank构造Tag
     u32 localRank = INVALID_VALUE_RANKID;
     CHK_RET(hcclComm->GetGroupRank(localRank));
@@ -2150,8 +2183,6 @@ HcclResult HcclRecv(void* recvBuf, uint64_t count, HcclDataType dataType, uint32
     if (!isCapture) {
         HcclSetIfProfile();
     }
-    s32 threadID = SalGetTid();
-    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     uint64_t beginTime = hrtMsprofSysCycleTime();
 
     CHK_PRT_RET(count == 0, HCCL_WARNING("input count is 0, return HcclRecv success"), HCCL_SUCCESS);
@@ -2168,7 +2199,8 @@ HcclResult HcclRecv(void* recvBuf, uint64_t count, HcclDataType dataType, uint32
     
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
-
+    s32 threadID = SalGetTid();
+    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     // 同算子复用tag，为实现通信域复用，根据srRank和dstRank构造Tag
     u32 localRank = INVALID_VALUE_RANKID;
     CHK_RET(hcclComm->GetGroupRank(localRank));
@@ -2441,7 +2473,7 @@ HcclResult ReduceScatterLoop(const std::string &tag, void *inputPtr, void *outpu
         ret = hcclComm->ReduceScatter(tag, commInputPtr, commOutputPtr, curCount, dataType, op, stream);
 
         CHK_PRT_RET(ret != HCCL_SUCCESS,
-            HCCL_ERROR("[Loop][ReduceScatter]errNo[0x%016llx] op_base hcclComm reduce_scatter error, "\
+            HCCL_ERROR("[Loop][ReduceScatter]errNo[0x%016llx] op_base hcclComm ReduceScatter error, "\
             "tag[%s], input_ptr[%p], output_ptr[%p], count[%llu], data_type[%s], op[%s]",
             HCCL_ERROR_CODE(ret), tag.c_str(), commInputPtr, commOutputPtr, curCount,
             GetDataTypeEnumStr(dataType).c_str(), GetReduceOpEnumStr(op).c_str()), ret);
@@ -2523,12 +2555,10 @@ HcclResult HcclAlltoAll(const void *sendBuf, uint64_t sendCount, HcclDataType se
     if (!isCapture) {
         HcclSetIfProfile();
     }
-    s32 threadID = SalGetTid();
-    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     
     uint64_t beginTime = hrtMsprofSysCycleTime();
     CHK_PRT_RET(sendCount == 0 && recvCount == 0,
-        HCCL_WARNING("sendCount and recvCount are both 0, return alltoall success"), HCCL_SUCCESS);
+        HCCL_WARNING("sendCount and recvCount are both 0, return AllToAll success"), HCCL_SUCCESS);
     RPT_INPUT_ERR(sendBuf == nullptr, "EI0003",\
         std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
         std::vector<std::string>({"HcclAlltoAll", "sendBuf", "nullptr", "please check sendBuf"}));
@@ -2555,7 +2585,8 @@ HcclResult HcclAlltoAll(const void *sendBuf, uint64_t sendCount, HcclDataType se
 
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
-
+    s32 threadID = SalGetTid();
+    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     const std::string tag = HCCL_ALLTOALL + "_" + hcclComm->GetIdentifier();
     CHK_RET(HcomCheckOpParam(tag.c_str(), 0, sendType, stream));
     CHK_RET(HcomCheckDataType(recvType));
@@ -2619,8 +2650,6 @@ HcclResult HcclAlltoAllV(const void *sendBuf, const void *sendCounts, const void
     if (!isCapture) {
         HcclSetIfProfile();
     }
-    s32 threadID = SalGetTid();
-    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     uint64_t beginTime = hrtMsprofSysCycleTime();
 
     RPT_INPUT_ERR(sendCounts == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
@@ -2644,7 +2673,8 @@ HcclResult HcclAlltoAllV(const void *sendBuf, const void *sendCounts, const void
 
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
-
+    s32 threadID = SalGetTid();
+    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     u32 rankSize = 0;
     CHK_RET(hcclComm->GetRankSize(rankSize));
     CHK_RET(HcomCheckAlltoAllVExternalMem(sendBuf, sendCounts, recvBuf, recvCounts, rankSize));
@@ -2830,8 +2860,6 @@ HcclResult HcclReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType
     if (!isCapture) {
         HcclSetIfProfile();
     }
-    s32 threadID = SalGetTid();
-    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     uint64_t beginTime = hrtMsprofSysCycleTime();
 
     CHK_PRT_RET(count == 0, HCCL_WARNING("input count is 0, return reduce success"), HCCL_SUCCESS);
@@ -2850,6 +2878,8 @@ HcclResult HcclReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType
 
     hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
     StateGuard<hccl::hcclComm, HcclCommState> guard(hcclComm, HcclCommState::INUSE);
+    s32 threadID = SalGetTid();
+    ProfilingManagerPub::SetThreadCaptureStatus(threadID, isCapture);
     // 同通信域同算子复用tag
     const string tag = "Reduce_" + hcclComm->GetIdentifier();
     CHK_RET_AND_PRINT_IDE(HcomCheckOpParam(tag.c_str(), count, dataType, stream), tag.c_str());
@@ -3266,137 +3296,12 @@ HcclResult HcclCreateComResource(const char *commName, u32 streamMode, void** co
     return HCCL_SUCCESS;
 }
 
-HcclResult HcclAllocComResource(HcclComm comm, u32 streamMode, void** commContext, bool isMC2 = false)
-{
-    RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
-        std::vector<std::string>({"HcclCreateComResource", "comm", "nullptr", "please check comm"}));
-
-    RPT_INPUT_ERR(commContext == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
-        std::vector<std::string>({"HcclCreateComResource", "commContext", "nullptr", "please check commContext"}));
-    // 切换线程后获取不到hcom上下文，需重新刷新一次线程操作的deviceid
-
-    CHK_RET(HcclCreateComResourceByComm(comm, streamMode, true, commContext, isMC2));
-    return HCCL_SUCCESS;
-}
-
-HcclResult HcclAllocComResourceByTiling(HcclComm comm, void* stream, void* Mc2Tiling, void** commContext)
-{
-    // 校验
-    CHK_PTR_NULL(comm);
-    CHK_PTR_NULL(stream);
-    CHK_PTR_NULL(Mc2Tiling);
-    CHK_PTR_NULL(commContext);
-
-    HcclUs startut = TIME_NOW();
-    uint64_t streamMode = 0; //streamMode未使用，固定传0
-    // 兼容老版本
-    uint32_t *pVersion = reinterpret_cast<uint32_t *>(Mc2Tiling);
-    DevType devType;
-    CHK_RET(hrtGetDeviceType(devType));
-    HCCL_INFO("[%s]version ptr[%p] val[%u] devType[%u]", __func__, pVersion, *pVersion, devType);
-
-    if (*pVersion <= MC2_TILING_VERSION_DEFAULT || devType != DevType::DEV_TYPE_910_93) {
-        return HcclAllocComResource(comm, streamMode, commContext, true);
-    }
-
-    hccl::hcclComm* hcclComm = static_cast<hccl::hcclComm *>(comm);
-    string commIdentifier = hcclComm->GetIdentifier();
-    HCCL_INFO("[%s]commIdentifier[%s]", __func__, commIdentifier.c_str());
-
-    // 根据streamMode创建aicpuStream
-    rtStream_t aicpuStream{};
-    CHK_RET(hcclComm->Mc2AiCpuStreamAllocAndGet(streamMode, aicpuStream));
-
-    char stackLogBuffer[LOG_TMPBUF_SIZE];
-
-    u32 localRank = INVALID_VALUE_RANKID;
-    CHK_RET(hcclComm->GetUserRank(localRank));
-
-    /* 接口交互信息日志 */
-    if (GetExternalInputHcclEnableEntryLog()) {
-        s32 ret = snprintf_s(stackLogBuffer, LOG_TMPBUF_SIZE, LOG_TMPBUF_SIZE - 1U, "commIdentifier[%s], version[%u]",
-            commIdentifier.c_str(), *pVersion);
-        CHK_PRT_CONT(ret == -1, HCCL_WARNING("Failed to build log info, commIdentifier[%s].", commIdentifier.c_str()));
-        
-        std::string logInfo = "Entry-HcclMc2ComResourceByTiling:localRank[" + std::to_string(localRank)
-            + "]" + std::string(stackLogBuffer);
-        CHK_RET(hcclComm->SaveTraceInfo(logInfo));
-    }
-
-    CHK_RET(HcclMc2ComResourceByTiling(comm, pVersion, Mc2Tiling, aicpuStream));
-
-    // 获取 commContext
-    hcclComm->GetCommResource(*commContext);
-
-    if (GetExternalInputHcclEnableEntryLog()) {
-        HcclUs endut = TIME_NOW();
-        /* 关键状态记录 */
-        std::string endInfo = "HcclMc2ComResourceByTiling success, HcclMc2ComResourceByTiling take time ["
-            + std::to_string(DURATION_US(endut - startut).count()) + "]us, localRank["
-            + std::to_string(localRank) + "] " + std::string(stackLogBuffer);
-        CHK_RET(hcclComm->SaveTraceInfo(endInfo));
-    }
-    
-    return HCCL_SUCCESS;
-}
-
 #ifdef __cplusplus
 }
 #endif // __cplusplus
 
-constexpr uint32_t MAX_HCOM_NUM = 3U;
-static HcclResult HcclGetInitTilingList(const uint32_t *versionPtr, const void *mc2Tiling, const Mc2HcommCfg *p[],
-                                        uint32_t &cnt)
-{
-    const uint32_t version = *(versionPtr++);
-    cnt = *(versionPtr++);
-    CHK_PRT_RET(cnt > MAX_HCOM_NUM, HCCL_ERROR("Invalid hcom tiling number %u.", cnt), HCCL_E_PARA);
-
-    const Mc2ServerCfg *serverCfg = reinterpret_cast<const Mc2ServerCfg *>(versionPtr) + 1U;
-    for (uint32_t i = 0U; i < cnt; ++i) {
-        if (version == MC2_TILING_VERSION_V2) {
-            p[i] = reinterpret_cast<const Mc2HcommCfg *>(serverCfg) + i;
-        } else {
-            p[i] = reinterpret_cast<const Mc2HcommCfg *>(reinterpret_cast<const uint8_t *>(mc2Tiling) + versionPtr[i]);
-        }
-    }
-    return HCCL_SUCCESS;
-}
-
-HcclResult HcclMc2ComResourceByTiling(HcclComm comm, uint32_t *pVersion, void *mc2Tiling, rtStream_t &aicpuStream)
-{
-    const Mc2HcommCfg *tilingList[MAX_HCOM_NUM];
-    uint32_t tilingNum;
-    CHK_RET(HcclGetInitTilingList(pVersion, mc2Tiling, tilingList, tilingNum));
-
-    hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
-    string commIdentifier = hcclComm->GetIdentifier();
-    for (uint32_t i = 0U; i < tilingNum; ++i) {
-        const Mc2HcommCfg *tiling = tilingList[i];
-        if (tiling == nullptr || string(tiling->groupName) != commIdentifier) {
-            continue;
-        }
-
-        OpParam opParam;
-        opParam.tag = string(tiling->groupName) + to_string(tiling->opType) + string("_mc2");
-        opParam.stream = Stream(aicpuStream);
-        opParam.reduceType = static_cast<HcclReduceOp>(tiling->reduceType);
-        opParam.syncMode = SyncMode::DEFAULT_TIMEWAITSYNCMODE;
-        opParam.aicpuUnfoldMode = true;
-        opParam.opType = static_cast<HcclCMDType>(tiling->opType);
-        if (opParam.opType == HcclCMDType::HCCL_CMD_BATCH_WRITE) {
-            opParam.BatchWriteDataDes.queueNum = LOCAL_STREAM_MAX_NUM;
-            HCCL_INFO("Requiring %u queues for batch-write.", opParam.BatchWriteDataDes.queueNum);
-        }
-        HCCL_INFO("Comm resource will be created for group %s.", commIdentifier.c_str());
-        CHK_RET(hcclComm->AllocComResourceByTiling(tiling->algConfig, reinterpret_cast<void *>(&opParam)));
-    }
-
-    return HCCL_SUCCESS;
-}
-
 HcclResult HcclCreateComResourceByComm(HcclComm comm, u32 streamMode, bool isOpbaseMode,
-    void** commContext, bool isMC2)
+    void** commContext, bool isMC2, void* mc2Tiling)
 {
     HcclUs startut = TIME_NOW();
     RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
@@ -3411,10 +3316,19 @@ HcclResult HcclCreateComResourceByComm(HcclComm comm, u32 streamMode, bool isOpb
     // mc2算子更改tag 
     DevType devType;
     CHK_RET(hrtGetDeviceType(devType));
-    string tag = "CreatecomResource_" + hcclComm->GetIdentifier();
+    string commIdentifier = hcclComm->GetIdentifier();
+    string tag = "CreatecomResource_" + commIdentifier;
+    std::string algConfigMc2 = "";
     if (isMC2 && devType == DevType::DEV_TYPE_910B && 
         (moduleNum > HCCL_DEVICE_NUM_ONE)) {
         tag += HCCL_MC2_MULTISERVER_SUFFIX;
+        const void *tilingList[MAX_HCOM_NUM];
+        uint32_t tilingNum;
+        CHK_RET(HcclGetInitTilingList(mc2Tiling, tilingList, tilingNum));
+        const Mc2HcommCfg *tiling = static_cast<const Mc2HcommCfg *>(tilingList[0]);
+        if (tiling != nullptr && string(tiling->groupName) == commIdentifier) {
+            algConfigMc2 = string(tiling->algConfig);
+        }
     }
 
     if (LIKELY(hcclComm->GetCommResource(tag, commContext))) {
@@ -3445,7 +3359,7 @@ HcclResult HcclCreateComResourceByComm(HcclComm comm, u32 streamMode, bool isOpb
     HcclUs middleut1 = TIME_NOW();
     rtStream_t stream;
     CHK_RET(hcclComm->Mc2AiCpuStreamAllocAndGet(streamMode, stream));
-    CHK_RET(hcclComm->CreateCommResource(tag, stream, isOpbaseMode, commContext));
+    CHK_RET(hcclComm->CreateCommResource(tag, stream, isOpbaseMode, commContext, algConfigMc2));
 
     if (GetExternalInputHcclEnableEntryLog()) {
         HcclUs endut = TIME_NOW();
@@ -3779,6 +3693,130 @@ HcclResult HcclCommWorkingDevNicSet(HcclComm comm, uint32_t *ranks, bool *useBac
     return HCCL_SUCCESS;
 }
 
+HcclResult HcclCommRegister(HcclComm comm, void* addr, uint64_t size, void **handle, uint32_t flag)
+{
+    // 入参校验
+    CHK_PTR_NULL(comm);
+    CHK_PTR_NULL(addr);
+    CHK_PTR_NULL(handle);
+    CHK_PRT_RET(size == 0, HCCL_ERROR("[%s] size is 0, please check size value", __func__), HCCL_E_PARA);
+ 
+    hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
+    CHK_RET(hcclComm->RegisterCommUserMem(addr, size, handle));
+    HCCL_RUN_INFO("[%s]Register mem success, group[%s], handle ptr[%p], size[%llu]", __func__,
+        hcclComm->GetIdentifier().c_str(), *handle, size);
+    return HCCL_SUCCESS;
+}
+ 
+HcclResult HcclCommDeregister(HcclComm comm, void* handle)
+{
+    // 入参校验
+    CHK_PTR_NULL(comm);
+    CHK_PTR_NULL(handle);
+    hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
+    CHK_RET(hcclComm->DeregisterCommUserMem(handle));
+    HCCL_RUN_INFO("[%s]Deregister mem success, group[%s], handle ptr[%p]", __func__,
+        hcclComm->GetIdentifier().c_str(), handle);
+    return HCCL_SUCCESS;
+}
+ 
+HcclResult HcclCommExchangeMem(HcclComm comm, void* handle, uint32_t* peerRanks, uint32_t peerRankNum)
+{
+    HcclUs startut = TIME_NOW();
+    // 入参校验
+    CHK_PTR_NULL(comm);
+    CHK_PTR_NULL(handle);
+    CHK_PRT_RET((peerRankNum == 0 || peerRankNum > MAX_RANK_NUM_A3),
+        HCCL_ERROR("[%s]Invalid peerRankNum, valid range is (0, %u], peerRankNum[%u]",
+            __func__, MAX_RANK_NUM_A3, peerRankNum), HCCL_E_PARA);
+    hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
+    std::vector<u32> peerRanksVec(peerRanks, peerRanks + peerRankNum);
+    CHK_RET(hcclComm->ExchangeCommUserMem(handle, peerRanksVec));
+    HCCL_RUN_INFO("[%s] success, take time [%lld]us, group[%s]", __func__, DURATION_US(TIME_NOW() - startut),
+        hcclComm->GetIdentifier().c_str());
+    return HCCL_SUCCESS;
+}
+
+HcclResult CommGetLocalCCLBuf(HcclComm comm, void **addr, uint32_t *size)
+{
+    RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"CommGetLocalCCLBuf", "comm", "nullptr", "please check comm"}));
+    CHK_PTR_NULL(comm);
+    RPT_INPUT_ERR(addr == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"CommGetLocalCCLBuf", "addr", "nullptr", "please check ranks"}));
+    CHK_PTR_NULL(size);
+    RPT_INPUT_ERR(size == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"CommGetLocalCCLBuf", "size", "nullptr", "please check us eBackup"}));
+    CHK_PTR_NULL(size);
+ 
+    hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
+    HcclResult ret = hcclComm->GetLocalCCLBuf(addr, size);
+    CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("CommGetLocalCCLBuf fail, comm[%s]",
+        hcclComm->GetIdentifier().c_str()), ret);
+ 
+    HCCL_RUN_INFO("CommGetLocalCCLBuf success, comm[%s]", hcclComm->GetIdentifier().c_str());
+    return HCCL_SUCCESS;
+}
+ 
+HcclResult CommGetRemoteCCLBuf(HcclComm comm, uint32_t remoteRank, void **addr, uint32_t *size)
+{
+    RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"CommGetRemoteCCLBuf", "comm", "nullptr", "please check comm"}));
+    CHK_PTR_NULL(comm);
+    RPT_INPUT_ERR(addr == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"CommGetRemoteCCLBuf", "addr", "nullptr", "please check ranks"}));
+    CHK_PTR_NULL(addr);
+    RPT_INPUT_ERR(size == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"CommGetRemoteCCLBuf", "size", "nullptr", "please check us eBackup"}));
+    CHK_PTR_NULL(size);
+ 
+    hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
+    HcclResult ret = hcclComm->GetRemoteCCLBuf(remoteRank, addr, size);
+    CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("CommGetRemoteCCLBuf fail, comm[%s], remoteRank[%u]",
+        hcclComm->GetIdentifier().c_str(), remoteRank), ret);
+ 
+    HCCL_RUN_INFO("CommGetRemoteCCLBuf success, comm[%s], remoteRank[%u]", hcclComm->GetIdentifier().c_str(), remoteRank);
+    return HCCL_SUCCESS;
+}
+HcclResult CommGetKFCWorkSpace(HcclComm comm, void **addr, uint32_t *size)
+{
+    RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"CommGetKFCWorkSpace", "comm", "nullptr", "please check comm"}));
+    CHK_PTR_NULL(comm);
+    RPT_INPUT_ERR(addr == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"CommGetKFCWorkSpace", "addr", "nullptr", "please check ranks"}));
+    CHK_PTR_NULL(addr);
+    RPT_INPUT_ERR(size == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"CommGetKFCWorkSpace", "size", "nullptr", "please check us eBackup"}));
+    CHK_PTR_NULL(size);
+ 
+    hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
+    HcclResult ret = hcclComm->GetKFCWorkSpace(addr, size);
+    CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("CommGetKFCWorkSpace fail, comm[%s]",
+        hcclComm->GetIdentifier().c_str()), ret);
+ 
+    HCCL_RUN_INFO("CommGetKFCWorkSpace success, comm[%s]", hcclComm->GetIdentifier().c_str());
+    return HCCL_SUCCESS;
+}
+HcclResult CommGetCCLBufSizeCfg(HcclComm comm, uint32_t *cclBufSize)
+{
+    RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"CommGetCCLBufSizeCfg", "comm", "nullptr", "please check comm"}));
+    CHK_PTR_NULL(comm);
+    RPT_INPUT_ERR(cclBufSize == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
+        std::vector<std::string>({"CommGetCCLBufSizeCfg", "cclBufSize", "nullptr", "please check ranks"}));
+    
+    hccl::hcclComm *hcclComm = static_cast<hccl::hcclComm *>(comm);
+    uint32_t buffSize = 0;
+    if (0 == hcclComm->GetConfigInCCLbufferSize()) {
+        buffSize = GetExternalInputCCLBuffSize();
+    }else {
+        buffSize = hcclComm->GetConfigInCCLbufferSize();
+    }
+    HCCL_RUN_INFO("CommGetCCLBufSizeCfg success, comm[%s], size[%u]", hcclComm->GetIdentifier().c_str(),
+        buffSize);
+    return HCCL_SUCCESS;
+}
 #ifdef __cplusplus
 }
 #endif // __cplusplus
