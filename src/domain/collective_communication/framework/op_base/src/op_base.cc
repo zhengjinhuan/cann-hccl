@@ -9,6 +9,7 @@
  */
 
 #include "op_base.h"
+#include <chrono>
 #include <algorithm>
 #include <future>
 #include <map>
@@ -3755,6 +3756,8 @@ HcclResult HcclCommDeactivateCommMemory(HcclComm comm, void *virPtr)
 
 HcclResult HcclCommWorkingDevNicSet(HcclComm comm, uint32_t *ranks, bool *useBackup, uint32_t nRanks)
 {
+    auto start = std::chrono::high_resolution_clock::now();
+
     RPT_INPUT_ERR(comm == nullptr, "EI0003", std::vector<std::string>({"ccl_op", "parameter", "value", "tips"}),\
         std::vector<std::string>({"HcclCommWorkingDevNicSet", "comm", "nullptr", "please check comm"}));
     CHK_PTR_NULL(comm);
@@ -3776,6 +3779,10 @@ HcclResult HcclCommWorkingDevNicSet(HcclComm comm, uint32_t *ranks, bool *useBac
 
     HCCL_RUN_INFO("HcclCommWorkingDevNicSet success, comm[%s], rank[%u], nRanks[%u] switch nic success.",
         hcclComm->GetIdentifier().c_str(), localRank, nRanks);
+
+    auto end = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
+    HCCL_RUN_ERROR("HcclCommWorkingDevNicSet execute duration is %d microseconds", duration.count);
     return HCCL_SUCCESS;
 }
 

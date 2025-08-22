@@ -802,6 +802,7 @@ HcclResult SwitchNicAgentWaitCmd::ParseCommand(RetryContext* retryCtx, RetryComm
 
 HcclResult SwitchNicAgentWaitCmd::ProcessEvent(RetryContext* retryCtx)
 {
+    auto start = std::chrono::high_resolution_clock::now();
     HCCL_RUN_INFO("[SwitchNic][Agent] rank[%u] begin to wait server cmd, set state to wait", retryCtx->rankId_);
     RetryState curState = retryCtx->localRetryInfo_.retryState;
     RetryState nextState = RETRY_STATE_RESERVED;
@@ -831,6 +832,9 @@ HcclResult SwitchNicAgentWaitCmd::ProcessEvent(RetryContext* retryCtx)
         }
     }
     CHK_RET(CreateOpRetryAgentByState(nextState, retryCtx));
+    auto end = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
+    HCCL_RUN_ERROR("agent wait server_cmd duration is %d microseconds", duration.count);
     return HCCL_SUCCESS;
 }
 
@@ -877,6 +881,7 @@ HcclResult SwitchNicAgentSendSwitchInfo::CheckLocalPortStatus(RetryContext* retr
 // RETRY_STATE_SEND_SWITCH_INFO
 HcclResult SwitchNicAgentSendSwitchInfo::ProcessEvent(RetryContext* retryCtx)
 {
+    auto start = std::chrono::high_resolution_clock::now();
     HCCL_RUN_INFO("[SwitchNic][Agent] rank[%u] begin to send switch info, set state to switch", retryCtx->rankId_);
 
     ActiveSwitchInfo &switchInfo = retryCtx->switchInfo_;
@@ -948,6 +953,9 @@ HcclResult SwitchNicAgentSendSwitchInfo::ProcessEvent(RetryContext* retryCtx)
     } else {
         CHK_RET(CreateOpRetryAgentByState(RETRY_STATE_WAIT_CMD_SEND_AICPU, retryCtx));
     }
+    auto end = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
+    HCCL_RUN_ERROR("op_retry_agent send switchInfo to op_retry_server duration is %d microseconds", duration.count);
     return HCCL_SUCCESS;
 }
 
