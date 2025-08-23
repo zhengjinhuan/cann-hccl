@@ -45,7 +45,7 @@ using AivSuperKernelArgs = struct AivSuperKernelArgsDef {
     uint64_t dataType;
     uint64_t reduceOp;
     int64_t blockdim;
-    int64_t tag; // 第几次调用，定时重置成1
+    int32_t tag; // 第几次调用，定时重置成1
     int64_t clearEnable;
 };
 enum class AivNotifyType {
