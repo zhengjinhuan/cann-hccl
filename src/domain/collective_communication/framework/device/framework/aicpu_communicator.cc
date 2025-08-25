@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <chrono>
 #include "dispatcher.h"
 #include "aicpu_hccl_process.h"
 #include "coll_alg_exec_registry.h"
@@ -4867,9 +4868,15 @@ HcclResult HcclCommAicpu::SwitchNicWaitResult(std::unordered_map<std::string, Op
 
 HcclResult HcclCommAicpu::SwitchNic()
 {
+    auto switchNicStart = std::chrono::high_resolution_clock::now();
     KfcStatus state = KfcStatus::kSwitchError;
     std::unordered_map<std::string, OpCommTransport> reservedLinks;
     HcclResult ret = RefreshRoceTransportsForSwitchNic(reservedLinks);
+    auto switchNicEnd = std::chrono::high_resolution_clock::now();
+    auto switchNicDuration = std::chrono::duration_cast<std::chrono::microseconds>(switchNicEnd - switchNicStart);
+    HCCL_RUN_ERROR("switchNic execute duration is %d microseconds", duration.count);
+
+    auto checkNicStart = std::chrono::high_resolution_clock::now();
     if (ret != HCCL_SUCCESS) {
         HCCL_ERROR("[HcclCommAicpu][%s] comm identifier[%s], rank[%u], refresh roce transports failed.",
             __func__, identifier_.c_str(), localUserRank_);
@@ -4889,7 +4896,12 @@ HcclResult HcclCommAicpu::SwitchNic()
 
     CHK_RET(SwitchNicWaitHandleCommand(reservedLinks));
 
-    return SwitchNicWaitResult(reservedLinks);
+    HcclResult ret = SwitchNicWaitResult(reservedLinks);
+    auto checkNicEnd = std::chrono::high_resolution_clock::now();
+    auto checkNicDuration = std::chrono::duration_cast<std::chrono::microseconds>(checkNicEnd - checkNicStart);
+    HCCL_RUN_ERROR("checkNic execute duration is %d microseconds", duration.count);
+
+    return ret;
 }
 
 HcclResult HcclCommAicpu::ResumeChangeLink()
