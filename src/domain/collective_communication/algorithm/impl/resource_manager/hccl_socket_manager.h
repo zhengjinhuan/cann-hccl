@@ -125,6 +125,7 @@ public:
     HcclResult SetStopFlag(bool value);
     bool GetStopFlag();
     HcclResult WaitLinkEstablish(std::shared_ptr<HcclSocket> socket, std::function<bool()> needStop = []() { return false; });
+    HcclResult ServerDeInit(const HcclIpAddress& localIp, u32 port);
 private:
     HcclResult AddWhiteList(const std::string &commTag, bool isInterLink, NicType socketType,
         const HcclIpAddress &localIp, const std::map<u32, HcclRankLinkInfo> &whiteListMap);

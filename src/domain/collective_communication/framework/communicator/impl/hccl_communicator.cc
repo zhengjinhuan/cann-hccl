@@ -419,6 +419,13 @@ HcclResult HcclCommunicator::DeInitOneSidedServiceNetDevCtx()
             __func__, nicDeployment_, userRankSize_);
         return HCCL_E_INTERNAL;
     }
+    if (isOneSidedServiceNicStartListen_) {
+        socketManager_->DestroySockets();
+        u32 port = GetLocalNicPort(NicType::DEVICE_NIC_TYPE);
+        CHK_RET(socketManager_->ServerDeInit(onesidedServiceNicIpAddr_, port));
+        isOneSidedServiceNicStartListen_ = false;
+        HCCL_INFO("[HcclCommunicator][%s] DeInit socket server success.tag[%s].",  __func__, identifier_.c_str());
+    }
     u32 intraRoceSwitch = GetExternalInputIntraRoceSwitch();
     if (isOneSidedServiceNicInited) {
         // 1. close sockets
@@ -432,6 +439,57 @@ HcclResult HcclCommunicator::DeInitOneSidedServiceNetDevCtx()
     }
     isOneSidedServiceNetDevCtxInited = false;
     HCCL_DEBUG("[%s]nicDeployment_[%d], intraRoceSwitch[%u]", __func__, nicDeployment_, intraRoceSwitch);
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclCommunicator::OneSidedServiceStartListen(NicType nicType, HcclNetDevCtx netDevCtx)
+{
+    HCCL_INFO("[HcclCommunicator][%s] Start prepare netDevCtx.", __func__);
+    u32 port = GetLocalNicPort(nicType);
+    CHK_RET(socketManager_->ServerInit(netDevCtx, port));
+    if (nicType == NicType::DEVICE_NIC_TYPE) {
+        CHK_RET(HcclNetDevGetLocalIp(netDevCtx, onesidedServiceNicIpAddr_));
+        isOneSidedServiceNicStartListen_ = true;
+    }
+    isOneSidedServiceNetDevCtxInited = true;
+    HCCL_INFO("[HcclCommunicator][%s] netDevCtx[%p] port[%u] server init success.", __func__, netDevCtx, port);
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclCommunicator::GetOneSidedServiceDevIpAndPort(NicType nicType, HcclIpAddress &ipAddress, u32& port)
+{
+    if (nicDeployment_ != NICDeployment::NIC_DEPLOYMENT_DEVICE) {
+        // 单边操作当前只支持Device网卡，不支持host
+        HCCL_ERROR("[%s]nicDeployment_[%d], userRankSize_[%u], do not support oneSidedService.",
+            __func__, nicDeployment_, userRankSize_);
+        return HCCL_E_INTERNAL;
+    }
+    port = GetLocalNicPort(nicType);
+    if (nicType == NicType::VNIC_TYPE) {
+        ipAddress = localVnicIp_;
+        HCCL_INFO("[GetOneSidedServiceDevIpAddr] vnic ipAddress[%s] get success.", ipAddress.GetReadableAddress());
+        return HCCL_SUCCESS;
+    } else if (nicType == NicType::DEVICE_NIC_TYPE) {
+        u32 nicNum = devIpAddr_.size();
+        for (u32 i = 0; i < nicNum; i++) {
+            if (devIpAddr_[i].IsInvalid()) {
+                HCCL_INFO("[GetOneSidedServiceDevIpAddr]nic num[%u] deviceip is invalid, total nicNum[%u]", i, nicNum);
+                continue;
+            }
+            ipAddress = devIpAddr_[i];
+            HCCL_INFO("[GetOneSidedServiceDevIpAddr] nic ipAddress[%s] get success.", ipAddress.GetReadableAddress());
+            return HCCL_SUCCESS;
+        }
+    }
+    HCCL_ERROR("[HcclCommunicator][%s] ipAddress get fail. tag[%s]", __func__, identifier_.c_str());
+    return HCCL_E_NOT_FOUND;
+}
+
+HcclResult HcclCommunicator::DeinitOneSidedService()
+{
+    if (oneSideService_ != nullptr) {
+        CHK_RET(oneSideService_->DeInit());
+    }
     return HCCL_SUCCESS;
 }
 

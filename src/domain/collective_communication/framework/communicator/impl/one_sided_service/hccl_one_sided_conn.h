@@ -21,6 +21,7 @@
 #include "exception_handler.h"
 
 namespace hccl {
+constexpr u32 MAX_REMOTE_MEM_NUM = 256;
 
 class HcclOneSidedConn {
 public:
@@ -51,6 +52,13 @@ public:
     void BatchWrite(const HcclOneSideOpDesc* oneSideDescs, u32 descNum, const rtStream_t& stream);
     void BatchRead(const HcclOneSideOpDesc* oneSideDescs, u32 descNum, const rtStream_t& stream);
 
+    HcclResult ConnectWithRemote(const std::string &commIdentifier, ProcessInfo localProcess, s32 timeoutSec);
+    HcclResult GetRemoteProcessInfo(ProcessInfo& remoteProcess);
+
+    HcclResult ExchangeMemDesc(const HcclMemDescs &localMemDescs);
+    HcclResult EnableMemAccess();
+    HcclResult DisableMemAccess();
+
 private:
     HcclNetDevCtx netDevCtx_{};
 
@@ -65,6 +73,10 @@ private:
     std::shared_ptr<TransportMem> transportMemPtr_{};
 
     bool useRdma_{true};
+
+    ProcessInfo remoteProcess_{};
+    std::vector<TransportMem::RmaMemDesc> remoteMemDescsVec_{};
+    u32 actualNumOfRemote_;
 };
 }
 #endif

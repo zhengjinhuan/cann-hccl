@@ -2342,7 +2342,13 @@ HcclResult HcclOneSidedCommDestroy(HcclComm comm, s32 deviceLogicId, HcclUs star
                 HCCL_E_PARA);
     HCCL_RUN_INFO("Entry-%s: deviceLogicId[%d], commName[%s]",
                   __func__, deviceLogicId, group.c_str());
-
+#if (!defined(HCCD)) && (!defined(CCL_KERNEL_AICPU))
+    HcclResult ret = hcclComm->DeinitOneSidedService();
+    CHK_PRT_RET(ret != HCCL_SUCCESS,
+                HCCL_ERROR("[HcclCommDestroy][HcclOneSidedCommDestroy] Deinit one sided service"
+                " failed, commName[%s].", group.c_str()),
+                ret);
+#endif
     HcclOpInfoCtx &opBaseHcom = GetOneSidedOpInfoCtx(deviceLogicId, hcclComm->GetIdentifier());
 
     g_oneSidedCommSet.erase(comm);
