@@ -262,7 +262,10 @@ public:
     #if (!defined(HCCD)) && (!defined(CCL_KERNEL_AICPU))
     HcclResult GetOneSidedService(IHcclOneSidedService** service);
     HcclResult InitOneSidedServiceNetDevCtx(u32 remoteRankId);
+    HcclResult OneSidedServiceStartListen(NicType nicType, HcclNetDevCtx netDevCtx);
+    HcclResult GetOneSidedServiceDevIpAndPort(NicType nicType, HcclIpAddress& ipAddress, u32& port);
     HcclResult DeInitOneSidedServiceNetDevCtx();
+    HcclResult DeinitOneSidedService();
     #endif
 
     u32 GetUserRank();
@@ -865,10 +868,12 @@ private:
 
     #if (!defined(HCCD)) && (!defined(CCL_KERNEL_AICPU))
     std::unique_ptr<IHcclOneSidedService> oneSideService_ = {nullptr};
+    HcclIpAddress onesidedServiceNicIpAddr_;
     #endif
     HcclRankLinkInfo hcclRankLinkInfo_{};
     std::atomic<bool> isOneSidedServiceNetDevCtxInited{false};
     std::atomic<bool> isOneSidedServiceNicInited{false};
+    std::atomic<bool> isOneSidedServiceNicStartListen_{false};
 #if (!defined(HCCD)) && (!defined(CCL_KERNEL_AICPU))
     std::unique_ptr<OpRetryManager> opRetryManager_ = { nullptr };
     std::shared_ptr<HcclOpStreamRes> opRetryStreamPtr_;

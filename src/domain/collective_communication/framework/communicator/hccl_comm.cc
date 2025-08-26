@@ -1384,25 +1384,42 @@ HcclResult hcclComm::GetCommRankTable(RankTable_t &rankTable)
     return HCCL_SUCCESS;
 }
 
+#if (!defined(HCCD)) && (!defined(CCL_KERNEL_AICPU))
+HcclResult hcclComm::OneSidedServiceStartListen(NicType nicType, HcclNetDevCtx netDevCtx)
+{
+    CHK_SMART_PTR_NULL(communicator_);
+    CHK_RET(communicator_->OneSidedServiceStartListen(nicType, netDevCtx));
+    return HCCL_SUCCESS;
+}
+
+HcclResult hcclComm::GetOneSidedServiceDevIpAndPort(NicType nicType, HcclIpAddress& ipAddress, u32& port)
+{
+    CHK_SMART_PTR_NULL(communicator_);
+    CHK_RET(communicator_->GetOneSidedServiceDevIpAndPort(nicType, ipAddress, port));
+    return HCCL_SUCCESS;
+}
+
+HcclResult hcclComm::DeinitOneSidedService()
+{
+    CHK_SMART_PTR_NULL(communicator_);
+    CHK_RET(communicator_->DeinitOneSidedService());
+    return HCCL_SUCCESS;
+}
+
 HcclResult hcclComm::RegistTaskAbortHandler() const
 {
-#if (!defined(HCCD)) && (!defined(CCL_KERNEL_AICPU))
     HCCL_INFO("RegistTaskAbortHandler begin");
     CHK_RET(TaskAbortHandler::Init(communicator_.get()));
-
-#endif
     return HCCL_SUCCESS;
 }
 
 HcclResult hcclComm::UnRegistTaskAbortHandler() const
 {
-#if (!defined(HCCD)) && (!defined(CCL_KERNEL_AICPU))
     HCCL_INFO("UnRegistTaskAbortHandler begin");
     CHK_RET(TaskAbortHandler::DeInit(communicator_.get()));
-
-#endif
     return HCCL_SUCCESS;
 }
+#endif
 
 HcclResult hcclComm::Suspend()
 {

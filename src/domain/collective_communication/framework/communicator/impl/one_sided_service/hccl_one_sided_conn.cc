@@ -40,6 +40,7 @@ HcclOneSidedConn::~HcclOneSidedConn()
 
 HcclResult HcclOneSidedConn::Connect(const std::string &commIdentifier, s32 timeoutSec)
 {
+    const auto startTime = TIME_NOW();
     // 创建socket用于交换数据
     std::string newTag;
     if (localRankInfo_.userRank < remoteRankInfo_.userRank) {
@@ -61,8 +62,21 @@ HcclResult HcclOneSidedConn::Connect(const std::string &commIdentifier, s32 time
         newTag += "_QP";
         CHK_RET(socketManager_->CreateSingleLinkSocket(newTag, netDevCtx_, remoteRankInfo_, connectSockets, true, true));
         CHK_RET(transportMemPtr_->SetSocket(connectSockets[0]));
-        // Transport建链：notify资源创建+QP建链
-        CHK_RET(transportMemPtr_->Connect(timeoutSec));
+
+        if (timeoutSec == -1) {
+            // timeout为-1，超时时间设为最大值
+            CHK_RET(transportMemPtr_->Connect(INT_MAX));
+        } else {
+            // 超时时间减去已消耗的时间，避免接口整体耗时超过入参的秒数
+            const auto timeCostSec = std::chrono::duration_cast<std::chrono::seconds>(TIME_NOW() - startTime).count();
+            const auto timeLeft = timeoutSec - timeCostSec;
+            CHK_PRT_RET(timeLeft <= 0,
+                HCCL_ERROR("[HcclOneSidedConn][Connect] Connect timeout. comm[%s], timeoutSec[%d]",
+                    commIdentifier.c_str(), timeoutSec), HCCL_E_TIMEOUT);
+                    
+            // Transport建链：notify资源创建+QP建链
+            CHK_RET(transportMemPtr_->Connect(timeLeft));
+        }
     }
     
     return HCCL_SUCCESS;
@@ -121,6 +135,8 @@ void HcclOneSidedConn::BatchWrite(const HcclOneSideOpDesc* oneSideDescs, u32 des
         EXCEPTION_THROW_IF_ERR(SalGetDataTypeSize(oneSideDescs[i].dataType, unitSize),
             "[HcclOneSidedConn][BatchWrite] Get dataType size failed!");
         u64 byteSize = oneSideDescs[i].count * unitSize;
+        HCCL_DEBUG("[HcclOneSidedConn][BatchWrite] Desc[%u], localMem[%p], remoteMem[%p], size[%llu]",
+            i, oneSideDescs[i].localAddr, oneSideDescs[i].remoteAddr, byteSize);
         TransportMem::RmaOpMem remoteMem = {oneSideDescs[i].remoteAddr, byteSize};
         TransportMem::RmaOpMem localMem = {oneSideDescs[i].localAddr, byteSize};
         EXCEPTION_THROW_IF_ERR(transportMemPtr_->Write(remoteMem, localMem, stream),
@@ -139,12 +155,75 @@ void HcclOneSidedConn::BatchRead(const HcclOneSideOpDesc* oneSideDescs, u32 desc
         EXCEPTION_THROW_IF_ERR(SalGetDataTypeSize(oneSideDescs[i].dataType, unitSize),
             "[HcclOneSidedConn][BatchRead] Get dataType size failed!");
         u64 byteSize = oneSideDescs[i].count * unitSize;
+        HCCL_DEBUG("[HcclOneSidedConn][BatchRead] Desc[%u], localMem[%p], remoteMem[%p], size[%llu]",
+            i, oneSideDescs[i].localAddr, oneSideDescs[i].remoteAddr, byteSize);
         TransportMem::RmaOpMem remoteMem = {oneSideDescs[i].remoteAddr, byteSize};
         TransportMem::RmaOpMem localMem = {oneSideDescs[i].localAddr, byteSize};
         EXCEPTION_THROW_IF_ERR(transportMemPtr_->Read(localMem, remoteMem, stream),
             "[HcclOneSidedConn][BatchRead] transportMem ReadAsync failed.");
     }
     EXCEPTION_THROW_IF_ERR(transportMemPtr_->AddOpFence(stream), "[HcclOneSidedConn][BatchRead] AddOpFence failed.");
+}
+
+HcclResult HcclOneSidedConn::ConnectWithRemote(const std::string &commIdentifier, ProcessInfo localProcess,
+    s32 timeoutSec)
+{
+    CHK_RET(Connect(commIdentifier, timeoutSec));
+    if (!useRdma_) {
+        CHK_RET(ExchangeIpcProcessInfo(localProcess, remoteProcess_));
+    }
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclOneSidedConn::GetRemoteProcessInfo(ProcessInfo& remoteProcess)
+{
+    remoteProcess = remoteProcess_;
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclOneSidedConn::ExchangeMemDesc(const HcclMemDescs &localMemDescs)
+{
+    remoteMemDescsVec_.resize(MAX_REMOTE_MEM_NUM);
+    TransportMem::RmaMemDesc *localMemDescArray =
+        static_cast<TransportMem::RmaMemDesc *>(static_cast<void *>(localMemDescs.array));
+    TransportMem::RmaMemDescs localRmaMemDescs = {localMemDescArray, localMemDescs.arrayLength};
+    TransportMem::RmaMemDesc *remoteMemDescArray =
+        static_cast<TransportMem::RmaMemDesc *>(static_cast<void *>(remoteMemDescsVec_.data()));
+    TransportMem::RmaMemDescs remoteRmaMemDescs = {remoteMemDescArray, MAX_REMOTE_MEM_NUM};
+ 
+    return transportMemPtr_->ExchangeMemDesc(
+        localRmaMemDescs, remoteRmaMemDescs, actualNumOfRemote_);
+}
+
+HcclResult HcclOneSidedConn::EnableMemAccess()
+{
+    CHK_PRT_RET(actualNumOfRemote_ > remoteMemDescsVec_.size(),
+        HCCL_ERROR(
+            "[HcclOneSidedConn][EnableMemAccess] actualNumOfRemote[%u] is larger than remoteMemDescsVec.size[%zu]",
+            actualNumOfRemote_, remoteMemDescsVec_.size()),
+        HCCL_E_INTERNAL);
+ 
+    TransportMem::RmaMem remoteRmaMem;
+    for (u32 i = 0; i < actualNumOfRemote_; i++) {
+        EXCEPTION_THROW_IF_ERR(transportMemPtr_->EnableMemAccess(remoteMemDescsVec_.at(i), remoteRmaMem),
+            "[HcclOneSidedConn][EnableMemAccess] Enable memory access failed.");
+    }
+    return HCCL_SUCCESS;
+}
+
+HcclResult HcclOneSidedConn::DisableMemAccess()
+{
+    CHK_PRT_RET(actualNumOfRemote_ > remoteMemDescsVec_.size(),
+        HCCL_ERROR(
+            "[HcclOneSidedConn][DisableMemAccess] actualNumOfRemote[%u] is larger than remoteMemDescsVec.size[%zu]",
+            actualNumOfRemote_, remoteMemDescsVec_.size()),
+        HCCL_E_INTERNAL);
+ 
+    for (u32 i = 0; i < actualNumOfRemote_; i++) {
+        EXCEPTION_THROW_IF_ERR(transportMemPtr_->DisableMemAccess(remoteMemDescsVec_.at(i)),
+            "[HcclOneSidedConn][EnableMemAccess] Disable memory access failed.");
+    }
+    return HCCL_SUCCESS;
 }
 
 }

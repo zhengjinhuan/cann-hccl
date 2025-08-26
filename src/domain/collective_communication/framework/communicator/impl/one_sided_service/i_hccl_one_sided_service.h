@@ -32,6 +32,9 @@ public:
     virtual HcclResult Config(const HcclDispatcher &dispatcher,
         const HcclRankLinkInfo &localRankInfo, const RankTable_t *rankTable);
 
+     // 析构时要处理的逻辑
+    virtual HcclResult DeInit();
+
     virtual HcclResult SetNetDevCtx(const HcclNetDevCtx &netDevCtx, bool useRdma);
     virtual HcclResult GetNetDevCtx(HcclNetDevCtx &netDevCtx, bool useRdma);
     void SetTCAndSL(u32 trafficClass, u32 serviceLevel);
