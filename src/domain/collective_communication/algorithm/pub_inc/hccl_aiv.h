@@ -184,7 +184,7 @@ using AivSuperKernelArgs = struct AivSuperKernelArgsDef {
 
 HcclResult RegisterKernel(DevType deviceType);
 
-HcclResult ClearAivSyncBuf(void** cclBuffersOut, rtStream_t stream, const AivTopoArgs &topoArgs);
+HcclResult ClearAivSyncBuf(void** cclBuffersOut, rtStream_t stream, const AivTopoArgs &topoArgs, u32 deterministic = 0);
 
 inline s32 GetNextAivTag(s32 curTag, s32 tagIncre = 1) { return (curTag + tagIncre - 1) % TAG_RESET_COUNT + 1; }
 

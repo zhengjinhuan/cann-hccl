@@ -40,7 +40,7 @@ __aicore__ inline void AivReduceScatterRdma910B::Process(GM_ADDR input, GM_ADDR 
         }
         // 本地拷贝 & 卡间同步
         pipe_barrier(PIPE_ALL);
-        Record1vN(tag, CommPattern::interRank);  // 本卡该片数据已可以被跨片读取（也可累加）
+        Record1vN(tag, CommPattern::intraRank);  // 本卡该片数据已可以被跨片读取（也可累加）
     } else {                    // 其余block,先将数据从input搬至ccl，再从其他卡的ccl读数据至本卡ccl
         for (uint32_t i = 0; i < serverNum; i++) {    //循环处理每个服务器需要的数据
             CpGM2GM(cclGMSelf + block_idx * LengthPerPlane + i * count,
@@ -52,7 +52,7 @@ __aicore__ inline void AivReduceScatterRdma910B::Process(GM_ADDR input, GM_ADDR 
 
         // 检查对端数据就绪且本端就绪 & 跨片搬运
         Wait(tag, block_idx, AivNotifyType::ACK);
-        WaitNv1(tag, block_idx);
+        WaitNv1(tag, rank_);
         pipe_barrier(PIPE_ALL);
         CpGM2GM(cclGMSelf + LengthPerPlane * rank_,
                 cclGMOther + LengthPerPlane * rank_, count * serverNum, true, reduceOp_);

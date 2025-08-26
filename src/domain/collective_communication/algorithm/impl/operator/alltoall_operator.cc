@@ -490,7 +490,7 @@ bool AlltoAllOperator::IsSatisfyAlltoAllAivCondition(const OpParam& param)
     bool isBufferEnough = !isOpbase ||
         cclBufferManager_.GetInCCLbufferSize() >= AIV_ALL_TO_ALL_BIG_SIZE * MAX_RANK_SIZE;
     bool isSupportAiv = topoMatcher_->GetAivModeConfig() && IsSupportAIVCopy(param.All2AllDataDes.sendType) &&
-                        userRankSize_ > 1 && isBufferEnough;
+                        userRankSize_ > 1 && isBufferEnough && (!retryEnable_);
     if (deviceType_ == DevType::DEV_TYPE_910B) {
         bool isModuleSatisfy = false;
         if (param.opType == HcclCMDType::HCCL_CMD_ALLTOALL) {

@@ -34,9 +34,9 @@ HcclDataCountType AllReduceOperator::GetCountTypeForDeterAllReduce(const u64 cou
 {
     u64 dataSize = SIZE_TABLE[dataType] * count;
     if ((GetWorkflowMode() == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OPS_KERNEL_INFO_LIB)) {
-        if (dataSize <= HCCL_SMALL_COUNT_GRAPH_64_KB) {
+        if (dataSize <= HCCL_SMALL_COUNT_128_KB) { // 单算子图模式一致性规避
             return HcclDataCountType::HCCL_COUNT_SMALL;
-        } else if ((dataSize <= HCCL_MEDIUM_COUNT_GRAPH_4_MB) && (deviceNumPerAggregation_ == DEVICE_EIGHT)) {
+        } else if (deviceNumPerAggregation_ == DEVICE_EIGHT) {
             return HcclDataCountType::HCCL_COUNT_MEDIUM;
         } else {
             return HcclDataCountType::HCCL_COUNT_HUGE;
@@ -100,9 +100,15 @@ HcclResult AllReduceOperator::GetAllReduceScratchSize(const u32 count, const Hcc
     if (algConfigurator_->SupportDeterministicOptim()) {
         CHK_RET(GetScratchSizeForDeterAllReduce(count, dataType, deviceNumPerAggregation_, scratchSize));
     } else {
-        scratchSize = 0;
+        u64 reservedSize = (userRankSize_ + 1) * (userRankSize_ + 1) * SIZE_TABLE[dataType];
+
+        scratchSize = count * SIZE_TABLE[dataType] * DEVICE_TWO + reservedSize;
     }
 
+    const u64 MAX_SCRATCH_SIZE = 16 * 1024 * 1024 * 4;
+    scratchSize = scratchSize < MAX_SCRATCH_SIZE ? scratchSize : MAX_SCRATCH_SIZE;
+
+    HCCL_INFO("[AllReduceOperator][GetAllReduceScratchSize] scratchSize %llu, count %llu", scratchSize, count);
     return HCCL_SUCCESS;
 }
 
@@ -516,8 +522,22 @@ HcclResult AllReduceOperator::SelectAlgfor91093(const OpParam& param, std::strin
 
     u64 dataSizePerRank = dataSize / deviceNumPerAggregation_;
     bool isOpbase = workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE;
+
+    // A3 AIV确定性 超节点内(单机与跨机) 支持单算子与图模式 限制单卡数据量8MB
+    bool isSupportAivDeter = (superPodNum_ == 1) &&  topoMatcher_->GetAivModeConfig() &&
+                        IsSupportAIVReduce(param.DataDes.dataType, param.reduceType) &&
+                        (topoMatcher_->GetDeterministicConfig() != DETERMINISTIC_DISABLE) &&
+                        (dataSize < HCCL_SMALL_COUNT_8_MB) &&
+                        (!retryEnable_) && userRankSize_ > 1;
+
     bool isAivMode = topoMatcher_->GetAivModeConfig() && IsSupportAIVReduce(param.DataDes.dataType, param.reduceType) &&
                      serverNum_ == 1 && ((isOpbase && dataSizePerRank <= AIV_ALL_REDUCE_A3_ENTRY_SIZE) || !isOpbase) && topoMatcher_->GetDeterministicConfig() == DETERMINISTIC_DISABLE;
+    if (isSupportAivDeter){
+        algName = "AllReduceMeshAivFor91093Executor";
+        HCCL_INFO("[SelectAlgfor91093] allreduce SelectAlgfor91093 algName [%s].", algName.c_str());
+        return HCCL_SUCCESS;
+    }
+
     if (isAivMode) {
         HCCL_INFO("[SelectAlgfor91093] dataSize[%llu], dataSizePerRank[%llu], deviceNumPerAggregation[%u]",
             dataSize, dataSizePerRank, deviceNumPerAggregation_);
@@ -536,22 +556,7 @@ HcclResult AllReduceOperator::SelectAlgfor91093(const OpParam& param, std::strin
         (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_AHC_BROKE)) {
         CHK_RET(SelectAlgforAHC(dataSize, AHCOpType::AHC_OP_TYPE_ALLREDUCE));
     }
-    void *commInputPtr = nullptr;
-    u64 commInputSize = 0;
-    CHK_RET(cclBufferManager_.GetInCCLbuffer(commInputPtr, commInputSize));
-    bool cclLimit = (workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) &&
-        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] > (commInputSize / HCCL_MEMSIZE_HD_FACTOR));
 
-    bool isSupportInlineReduce = IsSupportSDMAReduce(param.inputPtr, param.outputPtr, param.DataDes.dataType, param.reduceType);
-    bool smallCountOptimSingleServer =
-        (!retryEnable_) &&
-        (serverNum_ == 1) &&
-        ((workflowMode_ == HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE) ||
-        (workflowMode_ != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE && !param.aicpuUnfoldMode)) &&
-        isSupportInlineReduce &&
-        (deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) &&
-        (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_512_KB * userRankSize_) &&
-        !cclLimit;
     bool smallCountOptimMultiServer =
         (deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) && (serverNum_ != 1) && (superPodNum_ == 1) &&
         (param.DataDes.count * SIZE_TABLE[param.DataDes.dataType] <= HCCL_SMALL_COUNT_1_MB * deviceNumPerAggregation_);
@@ -560,24 +565,10 @@ HcclResult AllReduceOperator::SelectAlgfor91093(const OpParam& param, std::strin
     } else if (smallCountOptimMultiServer) {
         algName = "AllReduceComm";
         algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_NHR;
-    } else if (smallCountOptimSingleServer) {
-        algName = "AllReduceMeshSmallCountExecutor";
-    } else if (GetExternalInputEnableRdmaSdmaConcurrent() && topoType_ == TopoType::TOPO_TYPE_NP_DOUBLE_RING &&
-        !param.aicpuUnfoldMode && (GetWorkflowMode() != HcclWorkflowMode::HCCL_WORKFLOW_MODE_OP_BASE)) {
-        if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB)) {
-            algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_RING;
-            HCCL_WARNING("[AllReduceOperator][SelectAlgfor91093] concurrent only support ring or NB in AlgoLevel1 "\
-                "yet, default is ring.");
-        }
-        algName = "AllReduceDoubleRingConcurrentExecutor";
-    } else if (param.supportZeroCopy) {
+    } else if (param.supportZeroCopy) { // 暂不开启零拷贝！
         algName = "AllReduceRingZerocopyExecutor";
     } else {
-        if (GetExternalInputEnableRdmaSdmaConcurrent()) {
-            if (!(algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_RING || algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_NB)) {
-                algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_RING;
-            }
-        } else if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_HD) {
+        if (algType_.algoLevel1 == AlgTypeLevel1::ALG_LEVEL1_HD) {
             algType_.algoLevel1 = AlgTypeLevel1::ALG_LEVEL1_NHR;
             HCCL_WARNING("[AllReduceOperator][SelectAlgfor91093] only support ring, NB and NHR in AlgoLevel1 yet, "\
                 "default is algType=NHR.");

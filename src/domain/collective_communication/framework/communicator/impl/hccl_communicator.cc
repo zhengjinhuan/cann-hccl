@@ -1711,7 +1711,7 @@ HcclResult HcclCommunicator::GetWorkspaceSubStreamNum(u64 &streamNum, u64 dataSi
     if (serverNum_ == 1 && deviceType_ == DevType::DEV_TYPE_910_93 && gapMap.find(opType) != gapMap.end() &&
         dataSize <= gapMap[opType] &&
         deviceNumPerAggregation_ > HCCL_DEVICE_NUM_TWO) {
-        streamNum = deviceNumPerAggregation_ - HCCL_SUB_STREAM_NP_MESH;
+        streamNum = deviceNumPerAggregation_ - 1;
         HCCL_DEBUG("[GetWorkspaceSubStreamNum]DEV_TYPE_910_93 Single Server, the streamNum is %llu", streamNum);
         return HCCL_SUCCESS;
     }
@@ -6704,12 +6704,6 @@ HcclResult HcclCommunicator::AllocAlgResource(const std::string &newTag, HcclCMD
             }
         } else if (resRequest.scratchMemSize > 0) {
             algResResponse.scratchMem = GetWorkspaceScracthMem(opParam.tag, resRequest.scratchMemSize);
-            if (opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
-                // cce reduce地址32字节对齐，截取32字节对齐后的内存地址
-                u32 addOffset = (reinterpret_cast<uintptr_t>(algResResponse.scratchMem.ptr())) % CCE_REDUCE_ALIGN_SIZE;
-                u64 totalSize = userRankSize_ * opParam.DataDes.count * SIZE_TABLE[opParam.DataDes.dataType];
-                algResResponse.scratchMem = algResResponse.scratchMem.range(addOffset, totalSize);
-            }
         }
         
         if (resRequest.streamNum > 0) {

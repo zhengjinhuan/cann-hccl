@@ -15,6 +15,8 @@
 
 using namespace AscendC;
 
+constexpr uint32_t SYNCALL_BUFF_START = 2560 * 1024;
+
 class AivCrossNode91093Base {
 public:
     __aicore__ inline AivCrossNode91093Base() {}
@@ -23,6 +25,10 @@ public:
 
     __aicore__ inline void Init(GM_ADDR buffOut0, uint32_t rank, uint32_t rankSize,
         bool useDoubleBuffer); // ALL2ALL的init
+
+    template<typename T>
+    __aicore__ inline void InitDeter(GM_ADDR buffOut0, uint32_t rank, uint32_t rankSize,
+        uint32_t reduceOp, bool useDoubleBuffer);
 
     template<typename T>
     __aicore__ inline void Init(GM_ADDR buffOut0, uint32_t rank, uint32_t rankSize,
@@ -37,6 +43,8 @@ public:
     __aicore__ inline void InitSetCheckClearArgsTensor();
     
     __aicore__ inline void CalcNumTargetsAndTargetRanks();
+
+    __aicore__ inline void CalcNumTargetsAndTargetRanksDeter();
 
     template<typename T>
     __aicore__ inline void SetAtomicOp(uint32_t atomicOp);
@@ -93,7 +101,14 @@ public:
     __aicore__ inline void Wait1vN(uint32_t tag, CommPattern pattern, bool ifClear = true,
         AivNotifyType notifyType = AivNotifyType::ACK);
 
-    __aicore__ inline void InitOpCounter(GM_ADDR headCountMem, GM_ADDR tailCountMem, GM_ADDR addOneMem, 
+    __aicore__ inline void SetSyncRecord(int32_t value, GM_ADDR setAddr,
+        int32_t offAddr, int32_t setBlock, bool ifPingpong=false);
+
+    __aicore__ inline void WaitSyncFlag(int32_t value, GM_ADDR waitAddr,
+        int32_t offAddr, int32_t waitBlock, bool ifPingpong=false);
+
+    __aicore__ inline void IntraSync(int32_t curTag, int32_t offset, int32_t blockIdx, bool ifPingpong = false);
+    __aicore__ inline void InitOpCounter(GM_ADDR headCountMem, GM_ADDR tailCountMem, GM_ADDR addOneMem,
         uint32_t counterMemSize, bool isEnableCounter)
     {
         headCountMem_ = headCountMem;
@@ -144,12 +159,17 @@ public:
     uint32_t targetRanks[MAX_TARGET_NUM] = {}; // 最多768/48 = 16 次（一次代表服务48张卡）
     uint32_t blockNumPerGroup = 1; // 多少个aiv服务一个rank
     uint32_t blockIdxInGroup = 0; // 同一组中的aiv编号
+    uint64_t groupMid_ = 0; // 一组aiv负责搬运的数据量, 区分中间轮和尾轮
+    uint64_t groupTail_ = 0;
+    uint64_t groupTailLast_ = 0;  // 尾轮对应lastRank的一组aiv负责的数据量
     uint64_t countMid; // 中间轮一个aiv负责搬运的数据量（一轮代表一次ccl buffer装满）
     uint64_t countTail; // 尾轮一个aiv负责搬运的数据量
+    uint64_t countTailLast_ = 0;
     uint64_t blockOffsetMid; // 数据块offset，区分中间轮和尾轮
     uint64_t blockOffsetTail;
     uint32_t flagOffsetInGroup; // 标志位offset，不区分中间轮和尾轮
     uint64_t blockOffset; // 数据块offset，不区分中间轮和尾轮
+    uint64_t blockOffsetTailLast_ = 0;
     uint64_t countPerCore; // 每个核负责的数据块大小，不区分中间轮和尾轮
 
     // 维测相关
@@ -178,11 +198,13 @@ __aicore__ inline uint64_t AivCrossNode91093Base::CalActualCount(uint32_t sliceI
 {
     if (sliceIdx == sliceCount - 1) {
         return tailLength;
-    } else if (sliceIdx < sliceCount - 1) {
-        return avgLengthPerSlice;
-    } else {
-        return 0;
     }
+
+    if (sliceIdx < sliceCount - 1) {
+        return avgLengthPerSlice;
+    }
+
+    return 0;
 }
 
 __aicore__ inline void AivCrossNode91093Base::CalCountAndBlockOffset(uint64_t len, uint32_t blockNumPerGroup, 
@@ -240,7 +262,25 @@ __aicore__ inline void AivCrossNode91093Base::InitSetCheckClearArgsTensor()
     localClearTensor.SetValue(0, 0);
     pipe.InitBuffer(bufferArgsBuf, UB_FLAG_SIZE * MAX_TARGET_NUM);
     bufferArgsTensor = bufferArgsBuf.Get<uint64_t>();
-    pipe.InitBuffer(inOutQue, DOUBLE, UB_DB_DATA_BATCH_SIZE);
+    if (useDoubleBuffer_){
+        pipe.InitBuffer(inOutQue, DOUBLE, UB_DB_DATA_BATCH_SIZE);
+    }else{
+        pipe.InitBuffer(inOutQue, 1, UB_DB_DATA_BATCH_SIZE);
+    }
+}
+
+__aicore__ inline void AivCrossNode91093Base::CalcNumTargetsAndTargetRanksDeter()
+{
+    numTargets = (rankSize_) / usedBlockNum_;
+    uint32_t tailRankSize = (rankSize_) % usedBlockNum_;
+    if (tailRankSize > 0 && block_idx < tailRankSize) {
+        numTargets += 1;
+    }
+
+    for (uint32_t i = 0; i < numTargets; i++) {
+        uint32_t targetRank =  (block_idx + i * usedBlockNum_) % rankSize_;
+        targetRanks[i] = targetRank;
+    }
 }
 
 // sync的init
@@ -251,6 +291,7 @@ __aicore__ inline void AivCrossNode91093Base::Init(GM_ADDR buffOut0, uint32_t ra
     rank_ = rank;
     rankSize_ = rankSize;
     usedBlockNum_ = block_num - block_num % DOUBLE; // 确保为偶数
+    useDoubleBuffer_ = true;
 
     InitSetCheckClearArgsTensor();
     CalcNumTargetsAndTargetRanks();
@@ -285,6 +326,27 @@ __aicore__ inline void AivCrossNode91093Base::InitOffset()
     }
     localOffset = (notifyArea * FLAG_BUF_NUM) * FLAG_SIZE;
     multiOffset = MAX_BLOCK_DIM * DOUBLE * FLAG_SIZE+ localOffset;
+}
+
+template<typename T>
+__aicore__ inline void AivCrossNode91093Base::InitDeter(GM_ADDR buffOut0, uint32_t rank, uint32_t rankSize,
+    uint32_t reduceOp, bool useDoubleBuffer)
+{
+    flagAddrSelf_ = buffOut0;
+    rank_ = rank;
+    rankSize_ = rankSize;
+    reduceOp_ = reduceOp;
+    useDoubleBuffer_ = useDoubleBuffer;
+    usedBlockNum_ = block_num;
+    pingpongOffset = 0;
+
+    InitSetCheckClearArgsTensor();
+    if (rankSize > block_num ) {
+        blockNumPerGroup = 1;
+    }else{
+        blockNumPerGroup = block_num / rankSize_; // 多少个aiv服务一个rank
+    }
+    InitOffset();
 }
 
 // AG、RS单算子的Init
@@ -578,5 +640,38 @@ __aicore__ inline void AivCrossNode91093Base::Wait1vN(uint32_t tag, CommPattern 
     }
 }
 
+// 卡内全Aiv同步
+__aicore__ inline void AivCrossNode91093Base::IntraSync(int32_t tag, int32_t offset, int32_t blockIdx, bool ifPingpong)
+{
+    SetSyncRecord(tag, flagAddrSelf_, offset, blockIdx, ifPingpong);
+    for (uint32_t i = 0; i < usedBlockNum_; i++) {
+        if ( i == blockIdx){
+            continue;
+        }
+        WaitSyncFlag(tag, flagAddrSelf_, offset, i, ifPingpong);
+    }
+}
+
+__aicore__ inline void AivCrossNode91093Base::SetSyncRecord(int32_t value, GM_ADDR setAddr,
+    int32_t highOrderOff, int32_t lowOrderOff, bool ifPingpong)
+{
+    int32_t ppOffset = ifPingpong ? pingpongOffset : 0;
+
+    int32_t recordOffset = (highOrderOff * MAX_BLOCK_DIM + lowOrderOff) * FLAG_SIZE;
+
+    __gm__ int32_t *ctrlFlagGM = (__gm__ int32_t *)(setAddr + localOffset + ppOffset + recordOffset);
+    SetSignalValue(ctrlFlagGM, localSetTensor, value);
+}
+
+__aicore__ inline void AivCrossNode91093Base::WaitSyncFlag(int32_t value, GM_ADDR waitAddr,
+    int32_t highOrderOff, int32_t lowOrderOff, bool ifPingpong)
+{
+    int32_t ppOffset = ifPingpong ? pingpongOffset : 0;
+
+    int32_t waitOffset = (highOrderOff * MAX_BLOCK_DIM + lowOrderOff) * FLAG_SIZE;
+
+    __gm__ int32_t *ctrlFlagGM = (__gm__ int32_t *)(waitAddr + localOffset + ppOffset + waitOffset);
+    WaitSignalValue(ctrlFlagGM, localCheckTensor, value);
+}
 
 #endif  /* AIV_CROSSNODE_91093_BASE_H */

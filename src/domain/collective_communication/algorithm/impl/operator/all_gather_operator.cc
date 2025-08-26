@@ -259,7 +259,7 @@ HcclResult AllGatherOperator::SelectAlgfor91093(const OpParam& param, std::strin
                     (dataSize <= AIV_ALL_GATHER_A3_LARGE_RANKSIZE_ENTRY_SIZE));
     bool isAivMode = topoMatcher_->GetAivModeConfig() && IsSupportAIVCopy(param.DataDes.dataType) && ((serverNum_ == 1 &&
                      ((isOpbase && dataSize <= AIV_ALL_GATHER_A3_ENTRY_SIZE) ||
-                     (!isOpbase && dataSize <= AIV_ALL_GATHER_A3_GRAPH_ENTRY_SIZE))) || isAivCrossnodeMode);
+                     (!isOpbase && dataSize <= AIV_ALL_GATHER_A3_GRAPH_ENTRY_SIZE))) || isAivCrossnodeMode && (!retryEnable_));
     if (isAivMode) {
         if (isAivCrossnodeMode) {
             algName = "AllGatherMeshAivFor91093Executor"; 
