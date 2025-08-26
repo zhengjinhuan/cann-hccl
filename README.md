@@ -172,16 +172,6 @@ bash build.sh --nlohmann_path /home/nlohmann_json/include
 
 安装完成后，用户编译生成的HCCL软件包会替换已安装CANN开发套件包中的HCCL相关软件。
 
-## LLT测试
-安装完编译生成的HCCL软件包后，可通过如下命令执行LLT用例。
-```shell
-sh build.sh --nlohmann_path ${JSON头文件所在目录的绝对路径} --test
-```
-如果想使能地址消毒器，可添加参数“--asan”，命令如下：
-```shell
-sh build.sh --nlohmann_path ${JSON头文件所在目录的绝对路径} --test --asan
-```
-
 ## 上板测试
 
 HCCL软件包安装完成后，开发者可通过HCCL Test工具进行集合通信功能与性能的测试，HCCL Test工具的使用流程如下：
