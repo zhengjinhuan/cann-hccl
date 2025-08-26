@@ -234,10 +234,6 @@ HcclResult CommConfig::SetConfigOpExpansionMode(const CommConfigHandle &config)
         case COMM_CONFIG_OPEXPANSION_AIV:
             aivMode_ = true;
             HCCL_INFO("CommConfig is set to 3(aivMode), aicpuUnfold_ is [%d] and aivMode_ is [%d].", aicpuUnfold_, aivMode_);
-            if (deterministic_ != DETERMINISTIC_DISABLE) {
-                // Aiv模式不支持确定性计算的场景，保证确定性计算优先
-                HCCL_WARNING("Deterministic is [%d], the Aiv mode does not support when the deterministic is enabled.", deterministic_);
-            }
             break;
         default:
             // 目前opExpansionMode的合法值为[0,3]，值不合法时回退为环境变量配置
