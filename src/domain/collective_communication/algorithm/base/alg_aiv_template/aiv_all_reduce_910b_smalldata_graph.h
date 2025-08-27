@@ -34,7 +34,7 @@ __aicore__ inline void AivAllReduceSmallGraph910B::Process(GM_ADDR input, GM_ADD
         PipeBarrier<PIPE_MTE3>();
         
         // 卡内同步
-        Record1vN(tag, CommPattern::interRank);
+        Record1vN(tag, CommPattern::intraRank);
     } else {
         __gm__ T *cclGMOther = (__gm__ T *)(GM_IN[block_idx]);
         __gm__ T *outputGM = (__gm__ T *)output;
@@ -54,7 +54,7 @@ __aicore__ inline void AivAllReduceSmallGraph910B::Process(GM_ADDR input, GM_ADD
         LocalTensor<T> localOut = inOutQue.DeQue<T>();
 
         // 卡内同步
-        WaitNv1(tag, block_idx);
+        WaitNv1(tag, rank_);
 
         PipeBarrier<PIPE_ALL>();
 
